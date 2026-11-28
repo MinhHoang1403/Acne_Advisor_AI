@@ -4,7 +4,7 @@ Script này không phải benchmark lâm sàng và không đánh giá entailment
 lời. Nó chỉ ghi nhận một fact đã xác định có xuất hiện trong danh sách RRF,
 packed context, hoặc evidence đưa vào generation hay không. ``--live-retrieval``
 chỉ đọc Qdrant; ``--live-agent`` gọi runtime với ``bypass_cache=True`` để thu
-trace đầy đủ. Cả hai chế độ không thay đổi dữ liệu Phase 1.
+trace đầy đủ. Cả hai chế độ không thay đổi kho tri thức đã build.
 """
 
 from __future__ import annotations

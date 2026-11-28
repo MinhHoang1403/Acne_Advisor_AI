@@ -198,7 +198,7 @@ async def run_local_services() -> dict[str, Any]:
     checks.append(check("docker_compose_ps", compose_ps["passed"], {"stdout": compose_ps["stdout"]}))
 
     readiness = run_json_script(["scripts/inspect_runtime_readiness.py"], timeout=120)
-    checks.append(check("phase2_readiness", readiness["passed"], readiness["summary"]))
+    checks.append(check("runtime_readiness", readiness["passed"], readiness["summary"]))
     counts = extract_data_counts(readiness["summary"])
     checks.append(check("data_counts", counts["passed"], counts))
 
@@ -375,26 +375,15 @@ def extract_data_counts(summary: dict[str, Any]) -> dict[str, Any]:
     for item in current_checks:
         name = item.get("name")
         details = item.get("details", {})
-        if name == "frozen_phase1_manifest":
+        if name == "active_knowledge_manifest":
             manifest_counts = details.get("counts", {})
             counts["acne_entities"] = manifest_counts.get("entities")
-        elif name == "qdrant_frozen_knowledge":
+        elif name == "qdrant_active_knowledge":
             counts["acne_knowledge"] = details.get("points_count")
-        elif name == "neo4j_frozen_graph":
+        elif name == "neo4j_active_graph":
             counts["neo4j_nodes"] = details.get("nodes")
             counts["neo4j_relationships"] = details.get("relationships")
 
-    # Preserve compatibility with older readiness artifacts used by operators.
-    for item in summary.get("phase1_state_checks", []):
-        name = item.get("name")
-        details = item.get("details", {})
-        if name == "qdrant_chunk_schema_and_points":
-            counts["acne_knowledge"] = details.get("points_count")
-        elif name == "qdrant_entity_schema_and_points":
-            counts["acne_entities"] = details.get("points_count")
-        elif name == "neo4j_deterministic_graph":
-            counts["neo4j_nodes"] = details.get("nodes")
-            counts["neo4j_relationships"] = details.get("relationships")
     counts["passed"] = all(
         counts[key] in expected if isinstance(expected, set) else counts[key] == expected
         for key, expected in EXPECTED_COUNTS.items()
@@ -480,7 +469,7 @@ async def api_server(*, test_mode: bool, health_double: bool):
         env["RELEASE_READINESS_TEST_MODE"] = "http_double"
     if health_double:
         env["RELEASE_READINESS_HEALTH_DOUBLE"] = "true"
-    env.setdefault("PHASE2_DEBUG_METADATA", "false")
+    env.setdefault("API_DEBUG_METADATA", "false")
     command = [
         sys.executable,
         "-m",

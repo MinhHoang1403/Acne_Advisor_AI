@@ -69,15 +69,15 @@ def test_extract_data_counts_reads_current_readiness_schema() -> None:
     summary = {
         "checks": [
             {
-                "name": "frozen_phase1_manifest",
+                "name": "active_knowledge_manifest",
                 "details": {"counts": {"entities": expected_entities}},
             },
             {
-                "name": "qdrant_frozen_knowledge",
+                "name": "qdrant_active_knowledge",
                 "details": {"points_count": expected_knowledge},
             },
             {
-                "name": "neo4j_frozen_graph",
+                "name": "neo4j_active_graph",
                 "details": {"nodes": expected_nodes, "relationships": expected_rels},
             },
         ]

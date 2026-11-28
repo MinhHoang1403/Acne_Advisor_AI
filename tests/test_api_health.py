@@ -281,7 +281,7 @@ async def test_chat_metadata_exposes_requested_and_actual_model(monkeypatch):
 
     monkeypatch.setattr("src.api.app.run_clinical_agent", fake_run_clinical_agent)
     monkeypatch.setenv("RELEASE_READINESS_TEST_MODE", "")
-    monkeypatch.setenv("PHASE2_DEBUG_METADATA", "true")
+    monkeypatch.setenv("API_DEBUG_METADATA", "true")
     monkeypatch.setattr("src.api.app._persist_chat_to_db", fake_persist_chat_to_db)
 
     async with AsyncClient(
@@ -319,7 +319,7 @@ async def test_chat_metadata_exposes_requested_and_actual_model(monkeypatch):
     assert body["source_metadata"][0]["source_id"] == "fixture.pdf"
     assert metadata["used_retrieval"] is True
     assert metadata["retrieval"] == "dense_bm25_rrf"
-    timings = metadata["phase2_debug"]["performance_timings"]
+    timings = metadata["debug_metadata"]["performance_timings"]
     assert timings["agent_total"] == 1.25
     assert timings["persistence"] >= 0
     assert timings["total_request"] >= timings["persistence"]
@@ -462,7 +462,7 @@ async def test_chat_creates_and_propagates_canonical_request_id(monkeypatch, tmp
     assert captured_db["db_metadata"]["request_id"] == request_id
     assert captured_db["request_id"] == request_id
 
-    files = list(tmp_path.glob("phase2_traces-*.jsonl"))
+    files = list(tmp_path.glob("request_traces-*.jsonl"))
     assert len(files) == 1
     event = json.loads(files[0].read_text(encoding="utf-8").splitlines()[0])
     assert event["request_id"] == request_id

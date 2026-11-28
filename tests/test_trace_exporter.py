@@ -37,7 +37,7 @@ def test_exporter_writes_jsonl_when_enabled(tmp_path):
 
     exported = export_observability_event(event, output_dir=tmp_path, enabled=True)
 
-    files = list(tmp_path.glob("phase2_traces-*.jsonl"))
+    files = list(tmp_path.glob("request_traces-*.jsonl"))
     assert exported is True
     assert len(files) == 1
     payload = json.loads(files[0].read_text(encoding="utf-8").splitlines()[0])
