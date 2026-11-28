@@ -10,9 +10,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 \
     && rm -rf /var/lib/apt/lists/* \
     && useradd --uid 10001 --create-home app
 WORKDIR /app
-COPY requirements.runtime.lock.txt ./
+COPY requirements-runtime.txt ./
 RUN python -m pip install --no-cache-dir pip==26.1.2 \
-    && python -m pip install --no-cache-dir -r requirements.runtime.lock.txt \
+    && python -m pip install --no-cache-dir -r requirements-runtime.txt \
     && python -m pip check
 COPY --chown=10001:10001 src/ ./src/
 COPY --chown=10001:10001 data/ ./data/

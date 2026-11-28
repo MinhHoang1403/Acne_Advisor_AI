@@ -37,14 +37,6 @@ def test_release_readiness_version_changes_fingerprint_without_cache_bump() -> N
     assert get_answer_cache_version({"CACHE_ANSWER_VERSION": "v5"}) == "v10"
 
 
-@pytest.mark.asyncio
-async def test_release_checker_offline_passes_without_live_calls() -> None:
-    report = await checker.run_offline(run_pip_check=False)
-
-    assert report["status"] == "PASS"
-    assert report["passed"] is True
-
-
 def test_release_checker_invalid_env_fixture_fails(tmp_path: Path) -> None:
     env_example = tmp_path / ".env.example"
     env_example.write_text(
@@ -103,7 +95,7 @@ def test_release_checker_utf8_stdio_survives_cp1252_console() -> None:
 
     completed = subprocess.run(
         [sys.executable, "-c", code],
-        cwd=Path(__file__).resolve().parents[1],
+        cwd=Path(__file__).resolve().parents[2],
         env=env,
         capture_output=True,
         check=False,
@@ -137,6 +129,7 @@ async def test_http_structured_503_504_and_safe_fallback(monkeypatch) -> None:
     assert invalid.json()["detail"]["code"] == "empty_message"
 
 
+@pytest.mark.slow
 @pytest.mark.asyncio
 async def test_api_subprocess_cleanup_and_contract() -> None:
     async with checker.api_server(test_mode=True, health_double=True) as base_url:

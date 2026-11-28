@@ -30,10 +30,10 @@ def test_resolve_cache_model_key_normalizes_provider_aliases():
     assert model == "qwen3.5:9b"
 
     g_provider, g_model = _resolve_cache_model_key(
-        {"llm_provider": "gemini", "llm_model": "gemini-1.5-flash"}
+        {"llm_provider": "gemini", "llm_model": "gemini-3.1-flash-lite"}
     )
     assert g_provider == "gemini"
-    assert g_model != "gemini-1.5-flash"
+    assert g_model == "gemini-3.1-flash-lite"
 
 
 @pytest.mark.asyncio

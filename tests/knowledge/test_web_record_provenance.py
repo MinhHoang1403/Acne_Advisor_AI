@@ -16,7 +16,7 @@ from src.ingestion.source_manifest import (
 )
 
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 MANIFEST = ROOT / "data" / "sources" / "manifest.yaml"
 
 

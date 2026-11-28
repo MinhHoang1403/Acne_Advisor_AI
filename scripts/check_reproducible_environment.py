@@ -86,10 +86,11 @@ def check_reproducible_environment(root: Path = PROJECT_ROOT, *, run_pip_check: 
     python_ok = sys.version_info[:2] == (3, 11)
     add("python_3_11", python_ok, {"version": sys.version.split()[0]})
 
-    requirements = root / "requirements.txt"
-    lock = root / "requirements.lock.txt"
-    add("requirements_txt_exists", requirements.exists())
-    add("requirements_lock_exists", lock.exists())
+    # requirements.txt là bản khóa đầy đủ; requirements-runtime.txt là bản khóa của image.
+    lock = root / "requirements.txt"
+    runtime_lock = root / "requirements-runtime.txt"
+    add("requirements_txt_exists", lock.exists())
+    add("requirements_runtime_exists", runtime_lock.exists())
 
     lock_report = inspect_lock_file(lock)
     for key, value in lock_report["checks"].items():

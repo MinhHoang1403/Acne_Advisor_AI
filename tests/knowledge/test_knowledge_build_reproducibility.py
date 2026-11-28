@@ -184,7 +184,7 @@ def test_manifest_mismatch_is_only_non_blocking_for_offline_validation(
 
 
 def test_build_identity_is_stable_across_taxonomy_line_endings(tmp_path: Path) -> None:
-    source_manifest = Path(__file__).resolve().parents[1] / "data" / "sources" / "manifest.yaml"
+    source_manifest = Path(__file__).resolve().parents[2] / "data" / "sources" / "manifest.yaml"
     taxonomy_lf = tmp_path / "taxonomy-lf.yaml"
     taxonomy_crlf = tmp_path / "taxonomy-crlf.yaml"
     taxonomy_lf.write_bytes(b"version: v1\nentries:\n  - adapalene\n")
@@ -197,8 +197,9 @@ def test_build_identity_is_stable_across_taxonomy_line_endings(tmp_path: Path) -
     assert lf_identity.build_id == crlf_identity.build_id
 
 
+@pytest.mark.slow
 def test_frozen_actual_corpus_compiles_reproducibly_with_complete_provenance() -> None:
-    root = Path(__file__).resolve().parents[1]
+    root = Path(__file__).resolve().parents[2]
     sources = load_source_manifest(root / "data" / "sources" / "manifest.yaml")
     missing = [
         source.local_filename

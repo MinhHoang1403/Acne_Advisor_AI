@@ -225,7 +225,7 @@ def test_response_origin_distinguishes_llm_and_deterministic_safety() -> None:
 
 
 def test_removed_medical_engines_cannot_reenter_normal_runtime() -> None:
-    root = Path(__file__).resolve().parents[1]
+    root = Path(__file__).resolve().parents[2]
     formatter = (root / "src/agent/answer_formatting.py").read_text(encoding="utf-8")
     verifier = (root / "src/quality/answer_verifier.py").read_text(encoding="utf-8")
     assert "DrugEntityNormalizer" not in formatter
