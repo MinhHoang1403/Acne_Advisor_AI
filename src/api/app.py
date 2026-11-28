@@ -252,7 +252,9 @@ class HealthResponse(BaseModel):
     checks: Optional[dict[str, Any]] = None
 
 class ChatHistoryMessage(BaseModel):
-    role: str
+    # Chỉ nhận hai vai trò hội thoại thật. Role được chèn nguyên văn vào prompt và safety
+    # chỉ xét lượt "user", nên một role tùy ý (ví dụ "system") không được lọt vào.
+    role: Literal["user", "assistant"]
     content: str
 
 class ChatRequest(BaseModel):
@@ -700,7 +702,7 @@ async def health_check():
 
 @app.get("/retrieve", response_model=RetrieveResponse)
 async def retrieve_endpoint(q: str, top_k: int = 5):
-    """Debug endpoint for the canonical Dense + BM25 + RRF retrieval path."""
+    """Debug endpoint for the canonical Dense + BM25 + Graph, RRF and rerank retrieval path."""
     if not _env_enabled("ENABLE_DIAGNOSTIC_RETRIEVE"):
         raise HTTPException(status_code=404, detail="Not found.")
     query = q.strip()

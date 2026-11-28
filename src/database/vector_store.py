@@ -65,10 +65,11 @@ def qdrant_client_kwargs() -> dict[str, Any]:
 def _embed_sync(text: str, *, request_timeout: float | None = None) -> list[float]:
     """Gửi một query tới Gemini embedding provider theo lời gọi đồng bộ.
 
-    Gemini Embedding 2 không nhận ``task_type`` qua API. Document và query hiện
-    dùng chung model/index contract, không thêm retrieval-specific instruction
-    vào text; đây là cấu hình hiện tại chứ không phải lựa chọn đã chứng minh tối
-    ưu cho corpus.
+    Gemini Embedding 2 không nhận ``task_type`` qua API; tài liệu chính thức khuyến
+    nghị đưa chỉ dẫn tác vụ vào text. ``active_query_embedding_text`` bọc query
+    thành ``task: question answering | query: {content}``, khớp contract của
+    document trong build hiện hành. Đây là cấu hình đã chọn qua so sánh giới hạn
+    của project, không phải lựa chọn đã chứng minh tối ưu cho corpus.
     """
     from src.integrations.google_genai import embed_texts_sync
 

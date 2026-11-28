@@ -134,3 +134,13 @@ async def test_stalled_optional_database_work_cannot_stall_chat(persisted_api, m
     if stage == "persistence":
         async with sessions() as session:
             assert (await session.execute(text("SELECT count(*) FROM chat_messages"))).scalar_one() == 0
+
+
+def test_chat_history_rejects_roles_other_than_user_and_assistant() -> None:
+    import pydantic
+
+    from src.api.app import ChatRequest
+
+    ChatRequest(message="x", conversation_history=[{"role": "assistant", "content": "y"}])
+    with pytest.raises(pydantic.ValidationError):
+        ChatRequest(message="x", conversation_history=[{"role": "system", "content": "y"}])
