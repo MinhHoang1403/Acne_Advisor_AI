@@ -28,7 +28,6 @@ from src.ingestion.index import (
     entity_physical_collection,
     knowledge_physical_collection,
     resolve_embeddings,
-    seed_embedding_cache_from_collection,
     switch_alias,
 )
 from src.ingestion.manifest import (
@@ -67,7 +66,6 @@ DEFAULT_TAXONOMY = Path("data/taxonomy/drug_aliases.yaml")
 DEFAULT_PARSED_CACHE = Path("data/cache/phase1/parsed")
 DEFAULT_EMBEDDING_CACHE = Path("data/cache/phase1/embeddings")
 DEFAULT_BUILD_MANIFEST = Path("data/knowledge_build_manifest.json")
-LEGACY_INGESTION_MANIFEST = Path("data/ingestion_manifest.json")
 KNOWLEDGE_LOGICAL_COLLECTION = "acne_knowledge"
 ENTITY_LOGICAL_COLLECTION = "acne_entities"
 # Số điểm Qdrant kỳ vọng luôn đọc từ ``counts`` của build manifest đang kích hoạt; không giữ
@@ -281,17 +279,7 @@ async def build_knowledge(
     cards = prepared["cards"]
     cache = EmbeddingCache(DEFAULT_EMBEDDING_CACHE)
     qdrant = AsyncQdrantClient(**qdrant_client_kwargs())
-    legacy_reuse = {"loaded": 0, "unreadable": 0, "incompatible": 0}
     try:
-        names = {item.name for item in (await qdrant.get_collections()).collections}
-        if "acne_knowledge" in names and LEGACY_INGESTION_MANIFEST.is_file():
-            legacy_reuse = await seed_embedding_cache_from_collection(
-                qdrant,
-                collection_name="acne_knowledge",
-                point_ids=_legacy_point_ids(LEGACY_INGESTION_MANIFEST),
-                cache=cache,
-            )
-
         api_key = os.getenv("GOOGLE_API_KEY", "").strip()
         knowledge_vectors, knowledge_embedding_stats = await resolve_embeddings(
             [
@@ -361,7 +349,6 @@ async def build_knowledge(
         cache_stats={
             "parsed_hits": prepared["parsed_cache_hits"],
             "parsed_total": len(prepared["sources"]),
-            "legacy_dense_reuse": legacy_reuse,
             "knowledge_embeddings": knowledge_embedding_stats,
             "entity_embeddings": entity_embedding_stats,
         },
@@ -815,14 +802,6 @@ async def knowledge_status(manifest_path: Path = DEFAULT_BUILD_MANIFEST) -> dict
         "graph_relationships": len(prepared["graph_records"]["relationships"]),
         "offline_validation": prepared["offline_validation"]["passed"],
     }
-
-
-def _legacy_point_ids(path: Path) -> list[str]:
-    raw = json.loads(path.read_text(encoding="utf-8"))
-    identifiers: list[str] = []
-    for entry in (raw.get("documents") or {}).values():
-        identifiers.extend(str(value) for value in entry.get("qdrant_point_ids", []))
-    return identifiers
 
 
 async def _verify_empty_bootstrap_state() -> None:

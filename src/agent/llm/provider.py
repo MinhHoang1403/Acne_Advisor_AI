@@ -29,6 +29,18 @@ logger = logging.getLogger(__name__)
 DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
 DEFAULT_GEMINI_FALLBACK_MODELS = ("gemini-3.1-flash-lite",)
 DEFAULT_OLLAMA_MODEL = "qwen3:8b"
+# Model Gemini đã ngừng dùng có thể vẫn nằm trong localStorage của trình duyệt hoặc
+# .env cũ; ánh xạ về model mặc định hiện hành tại một chỗ duy nhất.
+RETIRED_GEMINI_MODELS = frozenset({"gemini-1.5-flash"})
+
+
+def canonical_gemini_model(model: Optional[str] = None) -> str:
+    """Trả model Gemini thực sự dùng: model được yêu cầu, ``GOOGLE_MODEL`` hoặc mặc định."""
+
+    resolved = (model or os.getenv("GOOGLE_MODEL", DEFAULT_GEMINI_MODEL) or "").strip()
+    if not resolved or resolved in RETIRED_GEMINI_MODELS:
+        return DEFAULT_GEMINI_MODEL
+    return resolved
 
 def _retry_policy(settings: RuntimeResilienceSettings) -> RetryPolicy:
     return RetryPolicy(
@@ -43,10 +55,7 @@ def _resolve_model(provider: str, model: Optional[str]) -> tuple[str, str]:
     if provider == "local":
         provider = "ollama"
     if provider == "gemini":
-        resolved = model or os.getenv("GOOGLE_MODEL", DEFAULT_GEMINI_MODEL)
-        if resolved == "gemini-1.5-flash":
-            resolved = DEFAULT_GEMINI_MODEL
-        return provider, resolved
+        return provider, canonical_gemini_model(model)
     if provider == "ollama":
         configured_model = os.getenv("OLLAMA_MODEL", DEFAULT_OLLAMA_MODEL)
         resolved = model or configured_model
@@ -69,9 +78,7 @@ def parse_google_fallback_models(
     else:
         candidates = [item.strip() for item in raw.split(",")]
 
-    primary = (primary_model or os.getenv("GOOGLE_MODEL", DEFAULT_GEMINI_MODEL)).strip()
-    if primary == "gemini-1.5-flash":
-        primary = DEFAULT_GEMINI_MODEL
+    primary = canonical_gemini_model(primary_model)
 
     seen: set[str] = set()
     parsed: list[str] = []
@@ -474,6 +481,7 @@ async def generate_llm_response(
 
 __all__ = [
     "DEFAULT_GEMINI_FALLBACK_MODELS",
+    "canonical_gemini_model",
     "DEFAULT_GEMINI_MODEL",
     "DEFAULT_OLLAMA_MODEL",
     "generate_llm_response",

@@ -11,6 +11,7 @@ from __future__ import annotations
 import os
 from typing import Any
 
+from src.agent.llm.provider import canonical_gemini_model
 from src.agent.state import ClinicalState
 from src.agent.text_encoding import repair_mojibake
 from src.cache.exact_cache import get_exact_cache, normalize_question, set_answer_cache
@@ -29,10 +30,7 @@ def _resolve_cache_model_key(state: ClinicalState) -> tuple[str, str]:
         provider = "ollama"
     model = state.get("llm_model")
     if provider == "gemini":
-        resolved = model or os.getenv("GOOGLE_MODEL", "gemini-3.5-flash-lite")
-        if resolved == "gemini-1.5-flash":
-            resolved = "gemini-3.5-flash-lite"
-        return provider, resolved
+        return provider, canonical_gemini_model(model)
     if provider == "ollama":
         resolved = model or os.getenv("OLLAMA_MODEL", "qwen3:8b")
         return "ollama", resolved if ":" in resolved else f"{resolved}:latest"

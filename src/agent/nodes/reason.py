@@ -91,11 +91,10 @@ def _prioritize_supporting_contexts(
 
 
 def _select_answer_contexts(
-    contexts: list[dict[str, Any]], limit: int = 5, query: str = ""
+    contexts: list[dict[str, Any]], limit: int = 5
 ) -> list[dict[str, Any]]:
     """Giữ nguyên fused order của context packer khi lấy tối đa ``limit`` item."""
 
-    del query
     return [dict(context) for context in contexts[:limit]]
 
 
@@ -130,7 +129,7 @@ async def generate_answer_node(state: ClinicalState) -> dict:
         )
         packed_items = packed_context.get("items") or []
         context_limit = len(packed_items) if packed_items else 5
-        answer_contexts = _select_answer_contexts(contexts, limit=context_limit, query=question)
+        answer_contexts = _select_answer_contexts(contexts, limit=context_limit)
         if isinstance(supporting_ids, list) and supporting_ids and answer_contexts:
             from src.agent.source_presentation import build_source_allowlist
 
