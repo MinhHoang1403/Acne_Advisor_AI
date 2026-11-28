@@ -508,10 +508,6 @@ def _invalid_action_abstention() -> AgentDecision:
     return AgentDecision.model_validate(_proposal_payload(invalid_action_proposal()))
 
 
-def _comparison_key(value: str) -> str:
-    return comparison_key(value)
-
-
 def _proposal_payload(proposal: ActionProposal) -> dict[str, Any]:
     return {
         "action": proposal.action,
@@ -621,7 +617,7 @@ def _history_for_current_question(
     """Bỏ các lượt hỏi lặp lại liền kề ở cuối hội thoại nhưng giữ nguyên chủ đề mới nhất phía trước."""
 
     history = _bounded_history(state)
-    current_key = _comparison_key(current_question)
+    current_key = comparison_key(current_question)
     if not current_key:
         return history
     cutoff: int | None = None
@@ -629,7 +625,7 @@ def _history_for_current_question(
         item = history[index]
         if str(item.get("role") or "") != "user":
             continue
-        if _comparison_key(str(item.get("content") or "")) == current_key:
+        if comparison_key(str(item.get("content") or "")) == current_key:
             cutoff = index
         else:
             break

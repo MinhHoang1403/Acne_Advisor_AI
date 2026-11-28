@@ -731,12 +731,10 @@ async def retrieve_endpoint(q: str, top_k: int = 5):
 async def list_models():
     """List available LLM models."""
     from src.agent.llm.ollama_client import list_ollama_models
-    from src.agent.llm.provider import DEFAULT_GEMINI_MODEL, parse_google_fallback_models
-    
+    from src.agent.llm.provider import canonical_gemini_model, parse_google_fallback_models
+
     ollama_models = await list_ollama_models()
-    gemini_model = os.getenv("GOOGLE_MODEL", DEFAULT_GEMINI_MODEL).strip() or DEFAULT_GEMINI_MODEL
-    if gemini_model == "gemini-1.5-flash":
-        gemini_model = DEFAULT_GEMINI_MODEL
+    gemini_model = canonical_gemini_model()
     gemini_fallback_models = parse_google_fallback_models(primary_model=gemini_model)
     configured_ollama_model = os.getenv("OLLAMA_MODEL", "qwen3:8b").strip() or "qwen3:8b"
     short_ollama_names = {str(m).split(":")[0] for m in ollama_models if m}
@@ -1047,9 +1045,9 @@ async def _execute_locked_chat_turn(
             )
         result["request_id"] = request_id
         
-        model_name = os.getenv("GOOGLE_MODEL", "gemini-3.5-flash-lite")
-        if model_name == "gemini-1.5-flash":
-            model_name = "gemini-3.5-flash-lite"
+        from src.agent.llm.provider import canonical_gemini_model
+
+        model_name = canonical_gemini_model()
             
         is_in_domain = result.get("is_in_domain")
         used_retrieval = _used_retrieval(result, is_in_domain)

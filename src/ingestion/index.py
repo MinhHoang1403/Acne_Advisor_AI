@@ -30,7 +30,6 @@ from src.ingestion.embedding import (
     EMBEDDING_DIMENSIONS,
     EmbeddingCache,
     embed_documents,
-    format_embedding_document,
 )
 from src.knowledge.entity_cards import entity_card_to_text
 from src.knowledge.entity_identity import entity_point_id
@@ -50,68 +49,6 @@ def knowledge_physical_collection(build_id: str) -> str:
 
 def entity_physical_collection(build_id: str) -> str:
     return f"acne_entities__{build_id}"
-
-
-async def seed_embedding_cache_from_collection(
-    client: AsyncQdrantClient,
-    *,
-    collection_name: str,
-    point_ids: list[str],
-    cache: EmbeddingCache,
-) -> dict[str, int]:
-    """Nạp lại exact Dense vectors và cô lập từng point không đọc được."""
-
-    loaded = 0
-    failed = 0
-    incompatible = 0
-    for start in range(0, len(point_ids), 64):
-        points, batch_failed = await _retrieve_dense_resilient(
-            client, collection_name, point_ids[start:start + 64]
-        )
-        failed += batch_failed
-        for point in points:
-            payload = point.payload or {}
-            text = str(payload.get("text") or payload.get("content") or "")
-            title = str(payload.get("source_title") or payload.get("canonical_name") or "")
-            vector = point.vector.get(DENSE_VECTOR_NAME) if isinstance(point.vector, dict) else None
-            if payload.get("embedding_contract_id") != EMBEDDING_CONTRACT_ID:
-                incompatible += 1
-                continue
-            if text and title and isinstance(vector, list) and len(vector) == EMBEDDING_DIMENSIONS:
-                cache.put(format_embedding_document(text, title=title), vector)
-                loaded += 1
-    return {"loaded": loaded, "unreadable": failed, "incompatible": incompatible}
-
-
-async def _retrieve_dense_resilient(
-    client: AsyncQdrantClient,
-    collection_name: str,
-    point_ids: list[str],
-) -> tuple[list[Any], int]:
-    """Chia đôi batch lỗi để giữ lại các vector cũ vẫn đọc được."""
-
-    if not point_ids:
-        return [], 0
-    try:
-        points = await client.retrieve(
-            collection_name,
-            ids=point_ids,
-            with_payload=True,
-            with_vectors=[DENSE_VECTOR_NAME],
-        )
-        return list(points), 0
-    except Exception as exc:
-        if len(point_ids) == 1:
-            logger.warning("Unable to reuse legacy point %s: %s", point_ids[0], type(exc).__name__)
-            return [], 1
-        middle = len(point_ids) // 2
-        left, left_failed = await _retrieve_dense_resilient(
-            client, collection_name, point_ids[:middle]
-        )
-        right, right_failed = await _retrieve_dense_resilient(
-            client, collection_name, point_ids[middle:]
-        )
-        return [*left, *right], left_failed + right_failed
 
 
 async def resolve_embeddings(
@@ -334,6 +271,5 @@ __all__ = [
     "entity_physical_collection",
     "knowledge_physical_collection",
     "resolve_embeddings",
-    "seed_embedding_cache_from_collection",
     "switch_alias",
 ]

@@ -152,7 +152,9 @@ boundary, not to a hidden runtime verifier model.
 | BGE load/inference/timeout failure | Preserve deterministic pre-reranker RRF order and record the fallback. |
 | No provenance-complete packed evidence | Retry when legally proposed and budget remains; otherwise abstain. |
 | Generation provider failure | Use only the configured bounded provider fallback, then a safe owned fallback. |
-| Invalid citation/source/critical response contract | Remove invalid source presentation or use a safe fallback according to severity. |
+| Invalid citation/source mention | Remove the invalid source mention from the presented answer. |
+| Blocking generation structure (empty, truncated, incomplete final sentence, empty heading, malformed sentence join) | Replace the draft with the owned safe fallback before presentation. |
+| Verifier error (requested-entity omission, off-scope entity, missing provenance) | Keep the answer, mark the report failed, skip the answer-cache write and expose the issue codes in response metadata; the verifier is structural and does not override generation. |
 | Cache write or telemetry sink failure | Keep the completed response and report the non-semantic operational failure. |
 
 No fallback changes Qdrant, Neo4j, the active knowledge build, or benchmark truth.
