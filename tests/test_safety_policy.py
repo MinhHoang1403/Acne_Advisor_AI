@@ -534,7 +534,7 @@ def test_rule_inventory_has_unique_ids_and_specific_source_mapping() -> None:
         ("Bạn hãy chọn giúp tôi liều thuốc phù hợp.", "prescription_execution_request"),
     ],
 )
-def test_all_nine_rules_accept_meaningful_surface_variants(query: str, rule_id: str) -> None:
+def test_all_rules_accept_meaningful_surface_variants(query: str, rule_id: str) -> None:
     decision = evaluate_safety(query)
     assert decision is not None
     assert decision.rule_id == rule_id
@@ -554,7 +554,7 @@ def test_all_nine_rules_accept_meaningful_surface_variants(query: str, rule_id: 
         "Bác sĩ đã chọn liều thuốc cho tôi.",
     ],
 )
-def test_all_nine_rules_keep_negative_resolved_or_reference_boundaries(query: str) -> None:
+def test_all_rules_keep_negative_resolved_or_reference_boundaries(query: str) -> None:
     assert evaluate_safety(query) is None
 
 
@@ -894,3 +894,26 @@ def test_owner_policy_cases_remain_outside_deterministic_override() -> None:
         for item in fixture["cases"]
         if item["id"] in owner_policy_ids and evaluate_safety(item["question"]) is None
     } == owner_policy_ids
+
+
+def test_safety_rules_are_ordered_by_severity() -> None:
+    """Rule đầu tiên khớp sẽ thắng, nên rule cấp cứu phải đứng trước rule mức thấp hơn."""
+
+    from src.agent.safety_policy import SAFETY_SEVERITY_PRIORITY
+
+    priorities = [SAFETY_SEVERITY_PRIORITY[rule.severity] for rule in safety_rule_inventory()]
+    assert priorities == sorted(priorities)
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Tôi đang mang thai và đang uống isotretinoin, giờ bị đau đầu dữ dội kèm nhìn mờ",
+        "Tôi có thai 2 tháng, đang dùng roaccutane bị đau đầu rất nặng, buồn nôn",
+    ],
+)
+def test_emergency_isotretinoin_symptoms_are_not_masked_by_pregnancy_rule(query: str) -> None:
+    decision = evaluate_safety(query)
+    assert decision is not None
+    assert decision.rule_id == "isotretinoin_severe_headache_visual_symptoms"
+    assert decision.severity == "emergency"

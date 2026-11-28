@@ -506,6 +506,16 @@ FACET_BY_KEY: dict[str, ClinicalFacetSpec] = {
 
 # Các tương tác / phối hợp thuốc chuẩn hóa theo guideline lâm sàng (AAD / NICE / Bộ Y tế).
 # Dùng kiểu quan hệ riêng CLINICAL_INTERACTION để không làm thay đổi bộ đếm 27 quan hệ gốc.
+# Nguồn:
+# - Isotretinoin + tetracycline đường uống (tăng áp lực nội sọ lành tính): Medication
+#   Guide isotretinoin (DAILYMED_ISOTRETINOIN_MEDICATION_GUIDE trong safety policy).
+#   Chỉ khai báo cho từng tetracycline cụ thể, không cho cả nhóm ``oral_antibiotic`` vì
+#   nhóm đó còn gồm erythromycin, không thuộc nhóm cyclin.
+# - Kháng sinh bôi/uống luôn phối hợp benzoyl peroxide hoặc retinoid bôi để hạn chế đề
+#   kháng: aad_acne_guideline_2024 (Reynolds et al., JAAD 2024) và nice_ng198_2026_08.
+# - Adapalene ổn định hóa học khi phối hợp benzoyl peroxide; benzoyl peroxide có thể oxy
+#   hóa tretinoin dạng thường: aad_acne_guideline_2024.
+# Cạnh chỉ dùng để mở rộng truy xuất; nội dung câu trả lời vẫn chỉ đến từ evidence.
 CLINICAL_INTERACTION_CATALOG: tuple[dict[str, str], ...] = (
     {
         "source_label": "ActiveIngredient",
@@ -530,14 +540,6 @@ CLINICAL_INTERACTION_CATALOG: tuple[dict[str, str], ...] = (
         "target_name": "sarecycline",
         "interaction_type": "contraindicated_cotherapy",
         "clinical_note": "Chống chỉ định phối hợp kháng sinh nhóm tetracycline (sarecycline) đường uống với isotretinoin do nguy cơ tăng áp lực nội sọ lành tính.",
-    },
-    {
-        "source_label": "ActiveIngredient",
-        "source_name": "isotretinoin",
-        "target_label": "DrugClass",
-        "target_name": "oral_antibiotic",
-        "interaction_type": "contraindicated_cotherapy",
-        "clinical_note": "Tránh phối hợp isotretinoin với kháng sinh nhóm cyclin đường uống.",
     },
     {
         "source_label": "ActiveIngredient",
@@ -638,6 +640,16 @@ _COMPILED_FACET_PATTERNS = _build_compiled_facet_patterns()
 # Cầu nối biệt dược thương mại phổ biến tại Việt Nam & quốc tế sang thực thể chuẩn
 # trên Neo4j mà KHÔNG sửa đổi file đóng băng data/taxonomy/drug_aliases.yaml
 # (bảo toàn tuyệt đối mã định danh build b768fae999391f47760a).
+# Thành phần hoạt chất lấy theo nhãn/hồ sơ sản phẩm. Các biệt dược ít phổ biến đã
+# được đối chiếu ngày 2026-11-29:
+# - Azaduo (adapalene 0,1% + benzoyl peroxide 2,5%, SĐK QLĐB-684-18):
+#   https://www.pharmacity.vn/azaduo-hop-1-tuyp-15g.html
+# - Derma Forte (thành phần chính azelaic acid):
+#   https://www.pharmacity.vn/derma-forte-gel-ho-tro-giam-mun-ngua-vet-tham-15g.html
+# - Acnelyse (tretinoin): https://incidecoder.com/products/acnelyse-tretinoin-0-025
+# - Tretiheal (tretinoin): https://skinsort.com/products/healing-pharma/tretiheal-0-025
+# Bảng chỉ dùng để tìm điểm neo truy xuất và mở rộng rerank query; nội dung y khoa
+# của câu trả lời vẫn chỉ đến từ evidence đã truy xuất.
 EXTENDED_CLINICAL_BRAND_SYNONYMS: tuple[tuple[str, tuple[str, ...], tuple[tuple[str, str], ...]], ...] = (
     (
         "Klenzit-C",

@@ -109,8 +109,9 @@ full-union invariant is retained because an evaluated depth cap discarded a
 reviewed required candidate before the reranker could score it.
 
 The BGE owner is one process-wide `CandidateReranker`. The requested production
-configuration is CUDA BF16, batch 4, with current CrossEncoder max-length
-behavior. Unsupported BF16 or CPU execution uses FP32 and records requested and
+configuration is CUDA BF16 with current CrossEncoder max-length behavior; the
+internal benchmark measured batch 4 while the current default is batch 16
+(`RERANKER_BATCH_SIZE`, not re-measured). Unsupported BF16 or CPU execution uses FP32 and records requested and
 effective settings. Load, inference, timeout, or runtime failure preserves the
 deterministic RRF order; it does not create a second reranking implementation.
 

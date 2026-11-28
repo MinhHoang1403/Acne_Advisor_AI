@@ -19,6 +19,12 @@ from src.knowledge.versioning import (
     DEFAULT_ACTIVE_KNOWLEDGE_MANIFEST,
     resolve_active_knowledge_build_id,
 )
+from src.retrieval.contracts import (
+    RERANK_PRUNE_MIN_SCORE_DEFAULT,
+    RERANK_PRUNE_RELATIVE_RATIO_DEFAULT,
+    RETRIEVAL_CONTEXT_MAX_CHARS_DEFAULT,
+    retrieval_architecture_name,
+)
 from src.retrieval.graph_retriever import GRAPH_RAG_ENABLED_DEFAULT, GRAPH_RAG_WEIGHT_DEFAULT
 from src.retrieval.reranker import canonical_reranker_precision
 
@@ -73,6 +79,9 @@ def build_pipeline_version_manifest(
     graph_rag_neighbor_expansion = _env_bool(
         value("GRAPH_RAG_NEIGHBOR_EXPANSION_ENABLED", "true"), True
     )
+    graph_rag_anchor_coverage = _env_bool(
+        value("GRAPH_RAG_ANCHOR_COVERAGE_ENABLED", "true"), True
+    )
     active_manifest_path = knowledge_manifest_path or DEFAULT_ACTIVE_KNOWLEDGE_MANIFEST
     active_build_id = resolve_active_knowledge_build_id(active_manifest_path)
     from src.ingestion.manifest import load_build_manifest
@@ -86,8 +95,9 @@ def build_pipeline_version_manifest(
         "architecture_version": ARCHITECTURE_VERSION,
         "architecture_frozen": ARCHITECTURE_FROZEN,
         "orchestrator": "langgraph",
-        "retrieval_architecture": (
-            "dense_bm25_rrf_local_reranker" if reranker_enabled else "dense_bm25_rrf"
+        "retrieval_architecture": retrieval_architecture_name(
+            graph_enabled=graph_rag_enabled,
+            reranker_enabled=reranker_enabled,
         ),
         "dense_vector_name": "dense",
         "bm25_vector_name": "bm25",
@@ -98,16 +108,38 @@ def build_pipeline_version_manifest(
             "enabled": graph_rag_enabled,
             "weight": round(graph_rag_weight, 4) if graph_rag_enabled else None,
             "neighbor_expansion": graph_rag_neighbor_expansion if graph_rag_enabled else False,
+            "anchor_coverage": graph_rag_anchor_coverage if graph_rag_enabled else False,
         },
         "reranker": {
             "enabled": reranker_enabled,
             "model": reranker_model if reranker_enabled else None,
             "precision": reranker_precision,
         },
+        # Ngưỡng lọc đuôi sau rerank quyết định đoạn nào được đóng gói, nên phải nằm
+        # trong cache identity; nếu không, đổi ngưỡng vẫn trả câu trả lời cache cũ.
+        "rerank_pruning": (
+            {
+                "min_score": _bounded_unit_float(
+                    value("RETRIEVAL_RERANK_MIN_SCORE", RERANK_PRUNE_MIN_SCORE_DEFAULT),
+                    RERANK_PRUNE_MIN_SCORE_DEFAULT,
+                ),
+                "relative_ratio": _bounded_unit_float(
+                    value(
+                        "RETRIEVAL_RERANK_RELATIVE_RATIO", RERANK_PRUNE_RELATIVE_RATIO_DEFAULT
+                    ),
+                    RERANK_PRUNE_RELATIVE_RATIO_DEFAULT,
+                ),
+            }
+            if reranker_enabled
+            else None
+        ),
         "context_packer_version": "bounded_whole_chunk_admission",
         "retrieval_candidate_limit": _env_int(value("RETRIEVAL_CANDIDATE_LIMIT", "16"), 16),
         "retrieval_context_max_items": _env_int(value("RETRIEVAL_CONTEXT_MAX_ITEMS", "9"), 9),
-        "retrieval_context_max_chars": _env_int(value("RETRIEVAL_CONTEXT_MAX_CHARS", "10000"), 10000),
+        "retrieval_context_max_chars": _env_int(
+            value("RETRIEVAL_CONTEXT_MAX_CHARS", RETRIEVAL_CONTEXT_MAX_CHARS_DEFAULT),
+            RETRIEVAL_CONTEXT_MAX_CHARS_DEFAULT,
+        ),
         "max_retrieval_attempts": 2,
         "retry_evidence_policy": "retain_deduplicate_retry_query_rerank_repack",
         "agent_decision_version": "direct_proposition_support_action_decision",
@@ -268,6 +300,12 @@ def _env_float(value: Any, default: float) -> float:
         return float(value)
     except (TypeError, ValueError):
         return default
+
+
+def _bounded_unit_float(value: Any, default: float) -> float:
+    """Đọc số thực và kẹp vào [0, 1] giống hệt cách retriever đọc biến môi trường."""
+
+    return round(min(1.0, max(0.0, _env_float(value, default))), 4)
 
 
 def _env_bool(value: Any, default: bool) -> bool:

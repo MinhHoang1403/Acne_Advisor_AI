@@ -1,13 +1,20 @@
-"""Điều phối Dense/BM25, RRF, local reranking và whole-chunk packing.
+"""Điều phối Dense/BM25/Neo4j Graph, RRF, local reranking và whole-chunk packing.
 
 Data flow của một lần retrieval:
-``query -> Dense và BM25 song song -> RRF -> reranker -> packer -> evidence``.
+``query -> Dense, BM25 và Graph song song -> RRF -> reranker -> các bước sau rerank
+(mở rộng bảng NEXT_CHUNK, sắp xếp theo độ phủ điểm neo, lọc đuôi) -> packer -> evidence``.
 Project gửi query tới Gemini để nhận Dense vector; Qdrant thực thi cosine search
-và BM25 search; Python hợp nhất rank và áp resource budget cho context.
+và BM25 search; Neo4j trả các ``KnowledgeChunk`` khớp điểm neo của câu hỏi; Python
+hợp nhất rank và áp resource budget cho context.
 
-Hai channel có timeout độc lập. Lỗi của một channel không làm mất evidence đã
-nhận từ channel còn lại. Service không generate answer, không xác minh clinical
-truth và không dùng EntityCards hay Neo4j để grounding câu trả lời thông thường.
+Mỗi channel có timeout độc lập. Lỗi của một channel không làm mất evidence đã
+nhận từ các channel còn lại; kênh Graph là fail-open. Mọi candidate từ Neo4j đều
+ánh xạ 1-1 tới chunk Qdrant đã kích hoạt (EntityCards không vào prompt). Service
+không generate answer và không xác minh clinical truth.
+
+Các hệ số của bước sau rerank chưa có nguồn kiểm chứng; chúng được phân loại là
+engineering policy và đo bằng ablation trong ``evaluation/ablation.py``
+(xem ``docs/METHODS_AND_FORMULAS.md``).
 
 Điểm thường cần chỉnh sửa:
 - RRF defaults: các hằng số ``RRF_*`` trong module này.
@@ -32,7 +39,14 @@ from pydantic import BaseModel, Field
 from src.database.vector_store import QdrantVectorStore, embed_query
 from src.quality.safe_fallback import sanitize_fallback_reason
 from src.retrieval.context_packer import pack_context, packed_context_to_response_contexts
-from src.retrieval.contracts import NormalizedQuery, RetrievedCandidate
+from src.retrieval.contracts import (
+    RERANK_PRUNE_MIN_SCORE_DEFAULT,
+    RERANK_PRUNE_RELATIVE_RATIO_DEFAULT,
+    RETRIEVAL_CONTEXT_MAX_CHARS_DEFAULT,
+    NormalizedQuery,
+    RetrievedCandidate,
+    retrieval_architecture_name,
+)
 from src.retrieval.graph_retriever import (
     GRAPH_RAG_ENABLED_DEFAULT,
     GRAPH_RAG_WEIGHT_DEFAULT,
@@ -149,8 +163,9 @@ class EvidenceRetriever:
 
         candidate_limit = _bounded_env("RETRIEVAL_CANDIDATE_LIMIT", 16, 1, 50)
         context_items = min(top_k, _bounded_env("RETRIEVAL_CONTEXT_MAX_ITEMS", 9, 1, 20))
-        # Cho phép đóng gói 6-8 đoạn chứng cứ trọn vẹn nhằm giảm nguy cơ thiếu chi tiết và phải retry.
-        context_chars = _bounded_env("RETRIEVAL_CONTEXT_MAX_CHARS", 10000, 512, 20000)
+        context_chars = _bounded_env(
+            "RETRIEVAL_CONTEXT_MAX_CHARS", RETRIEVAL_CONTEXT_MAX_CHARS_DEFAULT, 512, 20000
+        )
         effective_graph_weight = (
             float(graph_weight)
             if graph_weight is not None
@@ -316,6 +331,8 @@ class EvidenceRetriever:
             and graph_results
             and rerank_outcome.status in {"succeeded", "ok"}
             and not rerank_outcome.fallback_used
+            # Công tắc riêng để ablation đo đóng góp của bước sắp xếp theo độ phủ điểm neo.
+            and _bool_env("GRAPH_RAG_ANCHOR_COVERAGE_ENABLED", True)
         ):
             reordered_candidates = _reorder_for_graph_anchor_coverage(
                 reranked_candidates,
@@ -325,8 +342,12 @@ class EvidenceRetriever:
         packed_input_candidates = _prune_low_relevance_reranked_candidates(
             reordered_candidates,
             rerank_status=rerank_outcome.status,
-            min_score=_bounded_float_env("RETRIEVAL_RERANK_MIN_SCORE", 0.18, 0.0, 1.0),
-            relative_ratio=_bounded_float_env("RETRIEVAL_RERANK_RELATIVE_RATIO", 0.22, 0.0, 1.0),
+            min_score=_bounded_float_env(
+                "RETRIEVAL_RERANK_MIN_SCORE", RERANK_PRUNE_MIN_SCORE_DEFAULT, 0.0, 1.0
+            ),
+            relative_ratio=_bounded_float_env(
+                "RETRIEVAL_RERANK_RELATIVE_RATIO", RERANK_PRUNE_RELATIVE_RATIO_DEFAULT, 0.0, 1.0
+            ),
         )
         kept_after_prune_ids = {item.candidate_id for item in packed_input_candidates}
         pruned_low_score_ids = {
@@ -401,18 +422,10 @@ class EvidenceRetriever:
             pruned_ids=pruned_low_score_ids,
         )
 
-        if self._graph_enabled:
-            architecture_name = (
-                "tri_channel_hybrid_graphrag_local_reranker"
-                if self._reranker_settings.enabled
-                else "tri_channel_hybrid_graphrag"
-            )
-        else:
-            architecture_name = (
-                "dense_bm25_rrf_local_reranker"
-                if self._reranker_settings.enabled
-                else "dense_bm25_rrf"
-            )
+        architecture_name = retrieval_architecture_name(
+            graph_enabled=self._graph_enabled,
+            reranker_enabled=self._reranker_settings.enabled,
+        )
 
         trace = {
             "architecture": architecture_name,
@@ -633,7 +646,7 @@ async def retrieve_evidence(
     rerank_query: str | None = None,
     retrieval_attempt: int = 1,
 ) -> dict[str, Any]:
-    """Retrieve bounded medical source evidence with Dense + BM25 + RRF."""
+    """Retrieve bounded medical source evidence with Dense + BM25 + Graph, RRF and reranking."""
 
     retriever = EvidenceRetriever()
     try:
@@ -958,8 +971,8 @@ def _prune_low_relevance_reranked_candidates(
     candidates: list[RetrievedCandidate],
     *,
     rerank_status: str,
-    min_score: float = 0.18,
-    relative_ratio: float = 0.22,
+    min_score: float = RERANK_PRUNE_MIN_SCORE_DEFAULT,
+    relative_ratio: float = RERANK_PRUNE_RELATIVE_RATIO_DEFAULT,
     min_keep: int = 2,
 ) -> list[RetrievedCandidate]:
     """Loại bỏ các đoạn nhiễu ở đuôi danh sách sau khi cross-encoder chấm điểm thấp.

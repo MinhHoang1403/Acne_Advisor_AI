@@ -39,38 +39,86 @@ score(t,d) = IDF(t) * tf(t,d) * (k1 + 1)
              / (tf(t,d) + k1 * (1 - b + b * |d| / avgdl))
 ```
 
+## Neo4j Graph Channel
+
+When `GRAPH_RAG_ENABLED=true` (default) a third channel runs concurrently with
+Dense and BM25 (`src/retrieval/graph_retriever.py`). Query anchors (active
+ingredients, brands, drug classes, safety contexts, clinical facets) are
+extracted from the question; the Cypher query returns `KnowledgeChunk` nodes that
+mirror activated Qdrant chunks (`chunk_id == point_id`). Each chunk's graph score
+sums the matched hit weights: direct entity/facet matches use the edge weight
+stored at graph build (`MENTIONS_ENTITY` 1.0 when matched in text, 1.25 when in
+chunk metadata, +0.15 for products and active ingredients; `HAS_CLINICAL_FACET`
+1.05 text / 1.3 metadata); one-hop expansions use fixed weights
+`HAS_ACTIVE_INGREDIENT 1.10`, `CONTRAINDICATED_IN 0.88`, class membership `0.72`,
+`CLINICAL_INTERACTION 0.65`; a co-mention bonus adds `0.85 x (n-1)` for `n >= 2`
+direct anchors, `0.35` for one direct anchor plus an expansion, and `0.55` for two
+or more expansions only. Only the resulting order enters RRF.
+
+These weights are `ENGINEERING_POLICY` values without an external source or a
+project measurement. The brand-to-ingredient bridge table and the clinical
+interaction edges are medical data and carry their sources in
+`src/knowledge/lexical_graph.py`; they only steer retrieval and never enter the
+prompt as evidence. The channel as a whole is measured by the `dense_bm25_rerank`
+vs `full_graphrag` ablation (`evaluation/ablation.py`); the individual weights are
+not separately validated. The channel is fail-open: timeout or Neo4j failure
+leaves Dense + BM25 evidence intact.
+
 ## Reciprocal Rank Fusion
 
-Dense and BM25 results are fused only by rank in `src/retrieval/rrf.py`:
+Channel results are fused only by rank in `src/retrieval/rrf.py`:
 
 ```text
 RRF(d) = sum_r w_r / (k + rank_r(d))
 ```
 
-The runtime uses `k=60`, `w_dense=1.0`, and `w_bm25=1.0`. The RRF paper supports
-rank-based reciprocal fusion; it does not establish those project constants as
-optimal. Equal weights are an explicit engineering policy, not a clinical
-constant. Metadata and structural-store scores do not modify RRF.
+The runtime uses `k=60`, `w_dense=1.0`, `w_bm25=1.0` and `w_graph=0.85`
+(`GRAPH_RAG_WEIGHT`). The RRF paper (Cormack et al., 2009) supports rank-based
+reciprocal fusion with `k=60` and unweighted channels; it does not establish the
+graph down-weight. `0.85` is an `ENGINEERING_POLICY` value under measurement by
+the `full_equal_rrf_weights` ablation. Raw channel scores never modify RRF.
 
 ## Local Cross-Encoder Reranking
 
-After RRF, the enabled runtime sends the standalone retrieval query and fused
-candidate text to a locally available `BAAI/bge-reranker-v2-m3` cross-encoder.
-The model score is used only to sort candidates. It is not calibrated as a
-probability, semantic-sufficiency threshold, or medical-confidence score.
+After RRF, the enabled runtime sends the retrieval query and fused candidate text
+to a locally available `BAAI/bge-reranker-v2-m3` cross-encoder. When the graph
+channel resolves a brand to its active ingredients, those ingredient names are
+appended to the rerank query (for example `Epiduo` -> `adapalene, benzoyl
+peroxide`), using the curated taxonomy edge `HAS_ACTIVE_INGREDIENT`.
 
-Inference has a finite timeout and uses local files only. If the local model is
-unavailable, times out, or fails inference, the service preserves deterministic
-pre-reranker candidate order. No provider call, metadata boost, EntityCard score,
-or Neo4j score participates in this step.
+The model score is not a calibrated probability, semantic-sufficiency threshold,
+or medical-confidence score. Inference has a finite timeout and uses local files
+only. If the model is unavailable, times out, or fails inference, the service
+preserves the deterministic pre-reranker order and skips every post-rerank step
+below.
+
+### Post-rerank steps
+
+These steps run only after a successful rerank. Their constants have no external
+source and no project measurement yet; they are classified `ENGINEERING_POLICY`
+and each has a leave-one-out ablation config in `evaluation/ablation.py`.
+
+| Step | Rule | Ablation config |
+| --- | --- | --- |
+| Table continuation (`NEXT_CHUNK`) | if the top score >= 0.35, up to 3 adjacent table chunks of the top-3 table candidates are reranked and kept when score >= max(0.28, 0.40 x top score) | `full_no_neighbor_expansion` |
+| Graph-anchor coverage order | keeps rank 1, then greedily prefers candidates with score >= max(0.18, 0.22 x top) by `score + 0.22 x new-anchor coverage + up to 0.05 graph bonus` | `full_no_anchor_coverage` |
+| Tail pruning | when the top score >= 0.18, drops candidates below max(0.18, 0.22 x top), keeping at least 2 | `full_no_rerank_pruning` |
+
+Tail pruning uses the reranker score as a relevance threshold, which the model
+card does not calibrate. `RETRIEVAL_RERANK_MIN_SCORE` and
+`RETRIEVAL_RERANK_RELATIVE_RATIO` override its two thresholds and are part of the
+pipeline fingerprint.
 
 ## Context and Evidence Contracts
 
 `src/retrieval/context_packer.py` preserves its input order after reranking (or
 the deterministic fallback order), deduplicates only by stable item identity,
-retains provenance, and enforces finite item/character budgets. The defaults are
-9 packed items and 7000 characters from an initial candidate pool of 16. These
-are resource policies, not relevance thresholds.
+retains provenance, and enforces finite item/character budgets. The runtime
+defaults are 9 packed items and 10000 characters from an initial candidate pool
+of 16. The bounded packing study selected 9 items / 7000 characters; the later
+increase to 10000 characters has no recorded measurement and is under test by the
+`full_context_7000` ablation. These are resource policies, not relevance
+thresholds.
 Evidence is marked usable only when at least one packed item has both
 text and a source identifier. This is a deterministic presence/provenance check,
 not a semantic sufficiency or entailment claim. The exact bounded
@@ -90,7 +138,8 @@ drop reason; they do not add another ranking stage, entailment check, or medical
 verdict.
 
 Each Dense and BM25 channel is independently bounded by
-`RETRIEVAL_TIMEOUT_SECONDS`, and the agent remains bounded to two retrieval
+`RETRIEVAL_TIMEOUT_SECONDS` and the graph channel by `GRAPH_RAG_TIMEOUT_SECONDS`;
+the agent remains bounded to two retrieval
 executions. These are engineering safety/latency policies. A timed-out channel
 does not discard evidence already returned by the other channel. Failure to
 obtain provenance-complete evidence results in explicit abstention. One failed
@@ -178,7 +227,7 @@ pattern; it does not prescribe this project's exact retry count or timing values
 
 In the normal runtime, the Agent decision model sees every item from the
 generator's bounded `PackedContext`, with full chunk text and evidence IDs.
-The shared packing limits default to 9 items and 7000 rendered characters.
+The shared packing limits default to 9 items and 10000 rendered characters.
 The compatibility path used when no packed context exists exposes at most the
 first 8 contexts; it does not apply a 1200-character excerpt limit. These are
 engineering visibility boundaries, not evidence-sufficiency guarantees.
@@ -206,10 +255,14 @@ the normal unique-result formula and ordering unchanged. Seeded generated packin
 cases check whole-text preservation, budget bounds, unique IDs and stable source
 identity. These software invariants do not establish better evidence recall.
 
-`src/agent/safety_policy.py` owns nine narrow deterministic overrides mapped to
+`src/agent/safety_policy.py` owns ten narrow deterministic overrides mapped to
 clinical/public-health sources or an explicit no-prescription engineering
 policy. It is not a general medical reasoner. Ordinary answer meaning remains
-`source evidence -> LLM synthesis`.
+`source evidence -> LLM synthesis`. The first matching rule wins, so rules are
+ordered by severity (emergency, urgent, policy): an emergency sign is never
+masked by a lower-severity response. Offline recall on the labelled adversarial
+set (`evaluation/safety_adversarial.py`) is 17/29 any-rule and 16/29 exact-rule
+with 1/10 false alarms; the rules are a narrow backstop, not full coverage.
 
 Safety composition prioritizes the current direct question. Informational,
 hypothetical, resolved, negated, and explicit third-person clauses do not become
@@ -242,9 +295,11 @@ overlap as optimal.
 | Dense dimensions | 3072 | provider/index compatibility contract |
 | BM25 `k1`, `b`, `avg_len` | 1.2, 0.75, 256 | indexed provider configuration |
 | RRF `k` | 60 | runtime engineering policy |
-| channel weights | 1.0 / 1.0 | runtime engineering policy |
+| channel weights (Dense / BM25 / Graph) | 1.0 / 1.0 / 0.85 | engineering policy; graph weight under ablation |
+| graph Cypher hit weights and co-mention bonus | 1.10 / 0.88 / 0.72 / 0.65; 0.85(n-1) / 0.35 / 0.55 | engineering policy, not validated |
+| post-rerank table expansion, anchor coverage, tail pruning | see Post-rerank steps | engineering policy under leave-one-out ablation |
 | retrieval candidates | default 16 | runtime resource policy |
-| context items/chars | defaults 9 / 7000 | runtime resource policy selected by bounded packing comparison |
+| context items/chars | defaults 9 / 10000 | items from the packing comparison; 10000 chars under ablation (study chose 7000) |
 | retrieval attempts | maximum 2 | bounded safety/latency policy |
 | decision evidence visibility | all normally packed items; compatibility path at most 8 contexts | runtime engineering policy |
 | agent action schema | 4 semantic actions | implemented research method + engineering contract |
@@ -255,7 +310,7 @@ overlap as optimal.
 | Gemini/Ollama call deadlines | 45 / 160 seconds | engineering resilience policy |
 | LLM retries | 1 retry, 1-second base, 4-second cap, 0.1 jitter | engineering resilience policy |
 | Ollama truncation retry | 1 compact retry; 160-word instruction bound | provider-specific engineering policy |
-| safety overrides | 9 source-mapped rules | clinical safety sources + engineering policy |
+| safety overrides | 10 source-mapped rules, severity-ordered | clinical safety sources + engineering policy |
 | answer shape parsing | requested table/column/item/style only | structural engineering policy |
 | source allowlist | evidence source IDs only | provenance engineering contract |
 | core preflight | Qdrant, query embedding, generation provider | architecture dependency contract |

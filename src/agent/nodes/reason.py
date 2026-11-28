@@ -150,7 +150,6 @@ async def generate_answer_node(state: ClinicalState) -> dict:
         )
         system_prompt = build_medical_system_instruction(
             question,
-            response_contract=state.get("response_contract"),
             request_shape=state.get("request_shape"),
         )
         prompt_budget = observe_medical_prompt_budget(prompt)

@@ -19,7 +19,7 @@ def test_retrieval_trace_and_packed_context_have_one_obvious_contract() -> None:
     )
     packed = pack_context(query, [candidate])
     trace = {
-        "architecture": "dense_bm25_rrf_local_reranker",
+        "architecture": "tri_channel_hybrid_graphrag_local_reranker",
         "channels": {"dense": {"count": 1}, "bm25": {"count": 1}},
         "reranker": {
             "enabled": True,

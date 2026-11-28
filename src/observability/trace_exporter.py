@@ -78,7 +78,7 @@ def build_observability_event(
     result: dict[str, Any] | None = None,
     session_id: str | None = None,
     request_id: str | None = None,
-    event_type: str = "phase2_chat_trace",
+    event_type: str = "chat_trace",
     pipeline_manifest: dict[str, Any] | None = None,
     pipeline_fingerprint: str | None = None,
     safe_payload: dict[str, Any] | None = None,
@@ -225,7 +225,7 @@ def build_observability_event(
 
 def export_observability_event(
     event: ObservabilityEvent,
-    output_dir: str | Path = "logs/phase2_traces",
+    output_dir: str | Path = "logs/request_traces",
     *,
     enabled: bool | None = None,
 ) -> bool:
@@ -238,7 +238,7 @@ def export_observability_event(
     try:
         target_dir = Path(output_dir)
         target_dir.mkdir(parents=True, exist_ok=True)
-        target = target_dir / f"phase2_traces-{datetime.now(timezone.utc):%Y%m%d}.jsonl"
+        target = target_dir / f"request_traces-{datetime.now(timezone.utc):%Y%m%d}.jsonl"
         with target.open("a", encoding="utf-8") as handle:
             handle.write(json.dumps(event.model_dump(mode="json"), ensure_ascii=False, sort_keys=True) + "\n")
         return True
@@ -288,7 +288,7 @@ def emit_request_completion(
         )
         file_exported = export_observability_event(
             event,
-            output_dir=os.getenv("OBSERVABILITY_TRACE_DIR", "logs/phase2_traces"),
+            output_dir=os.getenv("OBSERVABILITY_TRACE_DIR", "logs/request_traces"),
             enabled=True,
         )
         langfuse_exported = export_event_to_langfuse(event, handle=langfuse_handle)

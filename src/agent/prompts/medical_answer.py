@@ -43,7 +43,6 @@ POLICY:
 
 def build_medical_system_instruction(
     question: str,
-    response_contract: str | None = None,
     request_shape: RequestShape | dict[str, Any] | None = None,
 ) -> str:
     """Ghép policy và answer-shape instructions cho system channel của provider."""
@@ -56,14 +55,6 @@ def build_medical_system_instruction(
             request_shape=request_shape,
         ).strip(),
     ]
-    if response_contract == "evidence_gap_with_related_context":
-        parts.append(
-            "STRUCTURED RESPONSE CONTRACT: action=abstain, reason=evidence_gap. "
-            "Hãy nói rõ EVIDENCE hiện có không xác lập mệnh đề cốt lõi được hỏi; "
-            "việc không tìm thấy hỗ trợ không đồng nghĩa mệnh đề đó đã được chứng minh là sai. "
-            "Sau giới hạn này, có thể cung cấp ngắn gọn thông tin liên quan được EVIDENCE hỗ trợ, "
-            "nhưng không biến thông tin liên quan thành câu khẳng định cho mệnh đề cốt lõi."
-        )
     return "\n\n".join(part for part in parts if part)
 
 

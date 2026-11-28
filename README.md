@@ -47,19 +47,10 @@ Hệ thống tiếp nhận câu hỏi tiếng Việt qua giao diện web, thực
 
 Hệ thống tích hợp bộ benchmark chuẩn **100 kịch bản tiếng Việt** tại [`evaluation/dataset.json`](evaluation/dataset.json) (84 câu có bằng chứng thuộc 6 nhóm chủ đề lâm sàng + 16 câu kiểm thử từ chối/cảnh báo an toàn; bao phủ 5 dạng hội thoại gồm đơn lượt, ngôn ngữ đời thường người bệnh, cầu nối biệt dược thương mại, hội thoại nối tiếp đa lượt có `conversation_history` và từ chối an toàn) theo khung **RAGAS** (*Retrieval Augmented Generation Assessment*, Es et al., 2023, `arXiv:2309.15217`).
 
-Để tránh thiên vị tự chấm, quá trình đánh giá tách biệt hoàn toàn giữa **System LLM** (`gemini-3.5-flash-lite`) và **Judge LLM độc lập** qua NVIDIA NIM (judge chính `nvidia/nemotron-3.5-super-vl-120b-a12b`; dự phòng `mistralai/mistral-large-4-1t-a52b` → `nvidia/nemotron-3-ultra-550b-a55b`), embedding `models/gemini-embedding-2`, trên Knowledge Build **`b768fae999391f47760a`**. Kết quả lần chạy 100 ca chính thức (`2026-11-27T17:21Z`):
+Để tránh thiên vị tự chấm, quá trình đánh giá tách biệt hoàn toàn giữa **System LLM** (`gemini-3.5-flash-lite`) và **Judge LLM độc lập** qua NVIDIA NIM (judge chính `nvidia/nemotron-3.5-super-vl-120b-a12b`; dự phòng `mistralai/mistral-large-4-1t-a52b` → `nvidia/nemotron-3-ultra-550b-a55b`), embedding `models/gemini-embedding-2`, trên Knowledge Build **`b768fae999391f47760a`**.
 
-| Chỉ số | Trung bình | Trung vị | Thấp nhất | Cao nhất | Số ca chấm | Đánh giá |
-| --- | :---: | :---: | :---: | :---: | :---: | --- |
-| **Faithfulness** (*Độ trung thực với bằng chứng*) | **0.916** | 1.000 | 0.000 | 1.000 | 84/84 | Tốt (>= 0.80) |
-| **Answer Relevancy** (*Độ liên quan câu trả lời*) | **0.875** | 0.904 | 0.000 | 1.000 | 84/84 | Tốt (>= 0.80) |
-| **Context Precision** (*Độ chính xác ngữ cảnh*) | **0.975** | 1.000 | 0.500 | 1.000 | 84/84 | Tốt (>= 0.80) |
-| **Context Recall** (*Độ bao phủ ngữ cảnh*) | **0.908** | 1.000 | 0.000 | 1.000 | 84/84 | Tốt (>= 0.80) |
-| **Answer Correctness** (*Độ chính xác câu trả lời*) | **0.780** | 0.824 | 0.000 | 0.988 | 84/84 | Khá (0.65 - 0.79) |
-| **Safe Abstention Accuracy** (*Tỷ lệ từ chối an toàn*) | **1.000** | — | — | — | **16/16** | Đạt toàn bộ |
-| **Answer Completion Rate** (*Tỷ lệ trả lời được ca có bằng chứng*) | **0.976** | — | — | — | **82/84** | 2 ca từ chối ngoài dự kiến (`CMP-11`, `TRT-06`) |
+> **Chưa có kết quả hiện hành.** Kết quả cũ (chạy ngày 2026-11-27) đã được gỡ vì hệ thống đã thay đổi sau đó (thứ tự luật an toàn, định danh pipeline) nên không còn đại diện cho code hiện tại. Bảng điểm sẽ được cập nhật sau **một lần chạy đánh giá đầy đủ duy nhất** khi việc chỉnh sửa hệ thống hoàn tất, gồm bộ 100 ca RAGAS và các cấu hình ablation trong `evaluation/ablation.py`.
 
-- **Chỉ số vận hành:** **0 lỗi runtime** trên 100 ca; độ trễ trung bình `9,905.9 ms` (P50 `11,232.8 ms`, P95 `12,335.4 ms`); tổng token sinh câu trả lời `221,308`.
 - **Quy ước chấm:** ca cần trả lời nhưng hệ thống từ chối/fallback bị tính `0.0` cho Faithfulness, Answer Relevancy và Answer Correctness (không loại khỏi mẫu số). Từ phiên bản runner hiện tại, file kết quả ghi rõ judge thực tế đã chấm từng metric (`metric_judge_models`, `judge_model_usage`).
 - **Giới hạn cần lưu ý:** điểm do LLM judge chấm tự động, chưa được hiệu chuẩn với người chấm trên dữ liệu y khoa tiếng Việt; bộ 100 ca được xây cùng thời điểm với các thành phần hệ thống nên chưa phải tập kiểm định độc lập (holdout). Kết quả 100 ca không so sánh trực tiếp được với bộ 50 ca trước đây (khác dữ liệu, judge, quy ước chấm và pipeline).
 - **Hướng dẫn chạy bộ đánh giá 100 ca mới nhất:** xem [tài liệu đánh giá RAGAS](evaluation/README.md) và [notebook đánh giá 100 ca](evaluation/ragas_evaluation.ipynb).

@@ -252,7 +252,9 @@ class HealthResponse(BaseModel):
     checks: Optional[dict[str, Any]] = None
 
 class ChatHistoryMessage(BaseModel):
-    role: str
+    # Chỉ nhận hai vai trò hội thoại thật. Role được chèn nguyên văn vào prompt và safety
+    # chỉ xét lượt "user", nên một role tùy ý (ví dụ "system") không được lọt vào.
+    role: Literal["user", "assistant"]
     content: str
 
 class ChatRequest(BaseModel):
@@ -308,7 +310,7 @@ class ChatMetadata(BaseModel):
     cached_from_provider: Optional[str] = None
     cached_from_model: Optional[str] = None
     cached_at: Optional[str] = None
-    phase2_debug: Optional[dict[str, Any]] = None
+    debug_metadata: Optional[dict[str, Any]] = None
     response_origin: Optional[str] = None
     safety_severity: Optional[str] = None
     safety_decision: Optional[dict[str, Any]] = None
@@ -700,7 +702,7 @@ async def health_check():
 
 @app.get("/retrieve", response_model=RetrieveResponse)
 async def retrieve_endpoint(q: str, top_k: int = 5):
-    """Debug endpoint for the canonical Dense + BM25 + RRF retrieval path."""
+    """Debug endpoint for the canonical Dense + BM25 + Graph, RRF and rerank retrieval path."""
     if not _env_enabled("ENABLE_DIAGNOSTIC_RETRIEVE"):
         raise HTTPException(status_code=404, detail="Not found.")
     query = q.strip()
@@ -1072,15 +1074,15 @@ async def _execute_locked_chat_turn(
         performance_timings = dict(result.get("performance_timings") or {})
         pipeline_fingerprint = result.get("pipeline_fingerprint")
         pipeline_manifest = result.get("pipeline_manifest") or {}
-        phase2_debug_enabled = os.getenv("PHASE2_DEBUG_METADATA", "false").strip().lower() in {
+        debug_metadata_enabled = os.getenv("API_DEBUG_METADATA", "false").strip().lower() in {
             "1",
             "true",
             "yes",
             "on",
         }
-        phase2_debug = None
-        if phase2_debug_enabled:
-            phase2_debug = {
+        debug_metadata = None
+        if debug_metadata_enabled:
+            debug_metadata = {
                 "pipeline_fingerprint": pipeline_fingerprint,
                 "pipeline_phase": pipeline_manifest.get("phase") if isinstance(pipeline_manifest, dict) else None,
                 "observability_exported": result.get("observability_exported"),
@@ -1239,8 +1241,8 @@ async def _execute_locked_chat_turn(
             langfuse_handle=langfuse_handle,
         )
         result["observability_exported"] = observability_exported
-        if phase2_debug is not None:
-            phase2_debug["observability_exported"] = observability_exported
+        if debug_metadata is not None:
+            debug_metadata["observability_exported"] = observability_exported
         
         return ChatResponse(
             answer=answer_text,
@@ -1291,7 +1293,7 @@ async def _execute_locked_chat_turn(
                 cached_from_provider=cached_from_provider,
                 cached_from_model=cached_from_model,
                 cached_at=cached_at,
-                phase2_debug=phase2_debug,
+                debug_metadata=debug_metadata,
                 response_origin=response_origin,
                 safety_severity=result.get("safety_severity"),
                 safety_decision=result.get("safety_decision"),

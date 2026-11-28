@@ -94,15 +94,15 @@ def _knowledge_manifest_check() -> dict[str, Any]:
             and counts.get("graph_nodes") == 32
             and counts.get("graph_relationships") == 27
         )
-        return {"name": "frozen_phase1_manifest", "passed": passed, "details": details}
+        return {"name": "active_knowledge_manifest", "passed": passed, "details": details}
     except ValueError as exc:
         return {
-            "name": "frozen_phase1_manifest",
+            "name": "active_knowledge_manifest",
             "passed": False,
             "details": {"error": str(exc)},
         }
     except Exception as exc:
-        return {"name": "frozen_phase1_manifest", "passed": False, "details": {"error": exc.__class__.__name__}}
+        return {"name": "active_knowledge_manifest", "passed": False, "details": {"error": exc.__class__.__name__}}
 
 
 def _qdrant_check() -> dict[str, Any]:
@@ -152,9 +152,9 @@ def _qdrant_check() -> dict[str, Any]:
             and sorted(sparse) == ["bm25"]
             and active_target == expected_target
         )
-        return {"name": "qdrant_frozen_knowledge", "passed": passed, "details": details}
+        return {"name": "qdrant_active_knowledge", "passed": passed, "details": details}
     except Exception as exc:
-        return {"name": "qdrant_frozen_knowledge", "passed": False, "details": {"error": exc.__class__.__name__}}
+        return {"name": "qdrant_active_knowledge", "passed": False, "details": {"error": exc.__class__.__name__}}
 
 
 def _neo4j_check() -> dict[str, Any]:
@@ -190,12 +190,12 @@ def _neo4j_check() -> dict[str, Any]:
             "lexical_relationships": max(0, total_rels - relationships),
         }
         return {
-            "name": "neo4j_frozen_graph",
+            "name": "neo4j_active_graph",
             "passed": nodes == 32 and relationships == 27,
             "details": details,
         }
     except Exception as exc:
-        return {"name": "neo4j_frozen_graph", "passed": False, "details": {"error": exc.__class__.__name__}}
+        return {"name": "neo4j_active_graph", "passed": False, "details": {"error": exc.__class__.__name__}}
 
 
 def _architecture_check() -> dict[str, Any]:

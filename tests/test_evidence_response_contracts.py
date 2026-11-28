@@ -7,7 +7,6 @@ import pytest
 from src.agent import action_decision as decision_module
 from src.agent.action_decision import select_agent_action
 from src.agent.nodes import workflow
-from src.agent.prompts.medical_answer import build_medical_system_instruction
 
 
 def _evidence_state(question: str) -> dict:
@@ -271,16 +270,3 @@ async def test_abstention_source_request_keeps_the_fallback_after_finalization()
     finalized = await workflow.finalize_node({**state, **abstained})
     assert finalized["final_answer"] == abstained["draft_answer"]
     assert finalized["source_validation"]["allowlist_source_ids"] == []
-
-
-def test_evidence_gap_generation_instruction_preserves_epistemic_boundary() -> None:
-    instruction = build_medical_system_instruction(
-        "Câu hỏi synthetic",
-        response_contract="evidence_gap_with_related_context",
-    )
-
-    assert "action=abstain" in instruction
-    assert "reason=evidence_gap" in instruction
-    assert "không xác lập" in instruction
-    assert "không đồng nghĩa mệnh đề đó đã được chứng minh là sai" in instruction
-    assert "thông tin liên quan" in instruction
