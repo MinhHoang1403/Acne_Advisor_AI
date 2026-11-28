@@ -78,6 +78,14 @@ services:
       LANGFUSE_INIT_USER_EMAIL: "${LANGFUSE_INIT_USER_EMAIL:-}"
       LANGFUSE_INIT_USER_NAME: "${LANGFUSE_INIT_USER_NAME:-}"
       LANGFUSE_INIT_USER_PASSWORD: "${LANGFUSE_INIT_USER_PASSWORD:-}"
+      # Người dùng tự đăng ký trên UI được tự thêm vào org/project đã khởi tạo headless,
+      # để không phải tạo tài khoản kèm mật khẩu trong file cấu hình.
+      # https://langfuse.com/self-hosting/administration/automated-access-provisioning
+      LANGFUSE_DEFAULT_ORG_ID: "${LANGFUSE_DEFAULT_ORG_ID:-}"
+      LANGFUSE_DEFAULT_ORG_ROLE: "${LANGFUSE_DEFAULT_ORG_ROLE:-}"
+      LANGFUSE_DEFAULT_PROJECT_ID: "${LANGFUSE_DEFAULT_PROJECT_ID:-}"
+      LANGFUSE_DEFAULT_PROJECT_ROLE: "${LANGFUSE_DEFAULT_PROJECT_ROLE:-}"
+      AUTH_DISABLE_SIGNUP: "${LANGFUSE_AUTH_DISABLE_SIGNUP:-false}"
     healthcheck:
       test:
         - CMD-SHELL

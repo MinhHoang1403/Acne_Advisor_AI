@@ -103,6 +103,16 @@ mẫu để dùng thật:
   `LANGFUSE_INIT_PROJECT_NAME`, `LANGFUSE_INIT_PROJECT_PUBLIC_KEY`,
   `LANGFUSE_INIT_PROJECT_SECRET_KEY`, `LANGFUSE_INIT_USER_EMAIL`,
   `LANGFUSE_INIT_USER_NAME` và `LANGFUSE_INIT_USER_PASSWORD`.
+- Tự cấp quyền cho người dùng đăng ký trên UI (khuyến nghị thay cho
+  `LANGFUSE_INIT_USER_*` để không lưu mật khẩu trong file):
+  `LANGFUSE_DEFAULT_ORG_ID`, `LANGFUSE_DEFAULT_ORG_ROLE`,
+  `LANGFUSE_DEFAULT_PROJECT_ID`, `LANGFUSE_DEFAULT_PROJECT_ROLE`
+  ([tài liệu Langfuse](https://langfuse.com/self-hosting/administration/automated-access-provisioning)).
+  Sau khi đã tạo tài khoản, đặt `LANGFUSE_AUTH_DISABLE_SIGNUP=true` rồi `up -d` lại
+  để chặn đăng ký mới.
+- Cổng: `LANGFUSE_PORT` (mặc định 3001) và `LANGFUSE_MINIO_PORT` (mặc định 9090).
+  Nếu máy đã có một Langfuse khác chiếm 9090, đặt cổng khác và cập nhật
+  `LANGFUSE_MINIO_PUBLIC_URL` tương ứng.
 
 `LANGFUSE_ENCRYPTION_KEY` phải là khóa hex 64 ký tự. Các credential khởi tạo chỉ phục
 vụ bootstrap lần đầu; sau khi volume đã có dữ liệu, thay đổi chúng không tái tạo project.
@@ -118,6 +128,15 @@ docker compose --env-file .env.langfuse.local `
 
 UI: `http://localhost:3001`. Readiness có kiểm tra database:
 `http://localhost:3001/api/public/health?failIfDatabaseUnavailable=true`.
+
+Ứng dụng phải trỏ vào đúng stack này: `LANGFUSE_BASE_URL=http://localhost:3001` khi chạy
+trên máy, còn backend Docker dùng `DOCKER_LANGFUSE_BASE_URL` (mặc định
+`http://host.docker.internal:3001`). `LANGFUSE_PUBLIC_KEY`/`LANGFUSE_SECRET_KEY` trong
+`.env` là cặp khóa của project đã khởi tạo. Langfuse v4 chạy chế độ `events_only`: tra
+cứu observation qua `GET /api/public/v2/observations?traceId=...`; endpoint
+`/api/public/traces/{id}` không còn khả dụng. `/health` không probe mạng, nên
+`accepting_events` chỉ xác nhận event đã vào batch; lỗi gửi thật nằm trong log
+`opentelemetry.exporter` của backend.
 
 Để dừng mà vẫn giữ dữ liệu:
 
