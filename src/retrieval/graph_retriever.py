@@ -39,6 +39,9 @@ logger = logging.getLogger(__name__)
 GRAPH_RAG_ENABLED_DEFAULT = True
 GRAPH_RAG_WEIGHT_DEFAULT = 0.85
 
+# Task đóng driver cũ khi cấu hình Neo4j thay đổi trong lúc process đang chạy.
+_PENDING_DRIVER_CLOSES: set[Any] = set()
+
 
 @dataclass
 class GraphSearchResult:
@@ -232,7 +235,11 @@ class Neo4jGraphStore:
                     import asyncio
 
                     loop = asyncio.get_running_loop()
-                    loop.create_task(old_driver.close())
+                    # Event loop chỉ giữ weak reference tới task; giữ tham chiếu mạnh
+                    # cho tới khi đóng xong để task không bị thu gom giữa chừng.
+                    close_task = loop.create_task(old_driver.close())
+                    _PENDING_DRIVER_CLOSES.add(close_task)
+                    close_task.add_done_callback(_PENDING_DRIVER_CLOSES.discard)
                 except RuntimeError:
                     pass
             logger.debug("Created process-level Neo4j AsyncDriver for GraphRAG read operations.")

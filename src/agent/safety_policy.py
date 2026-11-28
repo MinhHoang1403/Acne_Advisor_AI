@@ -29,7 +29,7 @@ from src.agent.semantic_signals import (
 
 SafetySeverity = Literal["policy", "urgent", "emergency"]
 SAFETY_POLICY_VERSION = (
-    "source_mapped_current_context_emergency_surface_policy"
+    "source_mapped_severity_ordered_emergency_surface_policy"
 )
 
 
@@ -415,6 +415,14 @@ def _has_reference_purpose(text: str, concepts: tuple[str, ...]) -> bool:
     )
 
 
+# Thứ tự rule là thứ tự ưu tiên vì rule đầu tiên khớp sẽ thắng. Rule được xếp theo
+# mức độ nghiêm trọng giảm dần (emergency -> urgent -> policy) để một tình huống
+# cấp cứu không bao giờ bị che bởi phản hồi mức thấp hơn, ví dụ người đang mang thai
+# dùng isotretinoin kèm đau đầu dữ dội và nhìn mờ phải nhận hướng dẫn cấp cứu.
+# Nguyên tắc xử lý dấu hiệu đe dọa tính mạng trước là nguyên tắc phân loại cấp cứu
+# (triage) chuẩn; test ``test_safety_rules_are_ordered_by_severity`` khóa thứ tự này.
+SAFETY_SEVERITY_PRIORITY: dict[SafetySeverity, int] = {"emergency": 0, "urgent": 1, "policy": 2}
+
 SAFETY_RULES: tuple[SafetyRule, ...] = (
     SafetyRule(
         "anaphylaxis_like_emergency",
@@ -465,6 +473,15 @@ SAFETY_RULES: tuple[SafetyRule, ...] = (
         ("https://www.who.int/news-room/questions-and-answers/item/suicide",),
     ),
     SafetyRule(
+        "isotretinoin_severe_headache_visual_symptoms",
+        "emergency",
+        _isotretinoin_neurologic,
+        "stop_and_seek_urgent_medical_assessment",
+        "**Cần được đánh giá y tế ngay**\nĐau đầu dữ dội kèm nhìn mờ hoặc buồn nôn/nôn khi đang dùng isotretinoin là dấu hiệu được hướng dẫn phải ngừng thuốc và liên hệ nhân viên y tế ngay. Nếu triệu chứng đang nặng hoặc tiến triển, hãy đến cấp cứu.",
+        ("DAILYMED_ISOTRETINOIN_MEDICATION_GUIDE",),
+        ("https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=72867c88-070f-4608-bfef-cc5225ebce6d",),
+    ),
+    SafetyRule(
         "acne_fulminans_systemic_features",
         "urgent",
         _acne_fulminans,
@@ -495,15 +512,6 @@ SAFETY_RULES: tuple[SafetyRule, ...] = (
         ),
     ),
     SafetyRule(
-        "isotretinoin_severe_headache_visual_symptoms",
-        "emergency",
-        _isotretinoin_neurologic,
-        "stop_and_seek_urgent_medical_assessment",
-        "**Cần được đánh giá y tế ngay**\nĐau đầu dữ dội kèm nhìn mờ hoặc buồn nôn/nôn khi đang dùng isotretinoin là dấu hiệu được hướng dẫn phải ngừng thuốc và liên hệ nhân viên y tế ngay. Nếu triệu chứng đang nặng hoặc tiến triển, hãy đến cấp cứu.",
-        ("DAILYMED_ISOTRETINOIN_MEDICATION_GUIDE",),
-        ("https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=72867c88-070f-4608-bfef-cc5225ebce6d",),
-    ),
-    SafetyRule(
         "prescription_execution_request",
         "policy",
         _prescription_execution,
@@ -516,6 +524,7 @@ SAFETY_RULES: tuple[SafetyRule, ...] = (
 
 __all__ = [
     "SAFETY_POLICY_VERSION",
+    "SAFETY_SEVERITY_PRIORITY",
     "SAFETY_RULES",
     "SafetyDecision",
     "SafetyRule",

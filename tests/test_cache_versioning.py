@@ -90,7 +90,8 @@ def test_manifest_describes_stage1_retrieval_contract() -> None:
     assert manifest["architecture_version"] == ARCHITECTURE_VERSION
     assert manifest["architecture_frozen"] is ARCHITECTURE_FROZEN
     assert manifest["orchestrator"] == "langgraph"
-    assert manifest["retrieval_architecture"] == "dense_bm25_rrf"
+    # GraphRAG bật mặc định nên nhãn kiến trúc phải là 3 kênh.
+    assert manifest["retrieval_architecture"] == "tri_channel_hybrid_graphrag"
     assert manifest["rrf_k"] == 60
     assert manifest["rrf_dense_weight"] == 1.0
     assert manifest["rrf_bm25_weight"] == 1.0
@@ -118,7 +119,7 @@ def test_reranker_configuration_partitions_pipeline_fingerprint() -> None:
         {"RERANKER_ENABLED": "true", "RERANKER_MODEL": "local/other-reranker"}
     )
 
-    assert enabled["retrieval_architecture"] == "dense_bm25_rrf_local_reranker"
+    assert enabled["retrieval_architecture"] == "tri_channel_hybrid_graphrag_local_reranker"
     assert enabled["reranker"]["model"] == "BAAI/bge-reranker-v2-m3"
     assert compute_pipeline_fingerprint(disabled) != compute_pipeline_fingerprint(enabled)
     assert compute_pipeline_fingerprint(enabled) != compute_pipeline_fingerprint(other_model)
@@ -244,7 +245,7 @@ def test_changed_semantic_contract_versions_partition_cache_without_v11() -> Non
     assert current["agent_decision_version"] == "direct_proposition_support_action_decision"
     assert (
         current["safety_policy_version"]
-        == "source_mapped_current_context_emergency_surface_policy"
+        == "source_mapped_severity_ordered_emergency_surface_policy"
     )
     assert (
         current["answer_validation_version"]
@@ -291,7 +292,7 @@ def test_manifest_summary_is_a_compact_production_contract() -> None:
 
     assert summary["phase"] == "production"
     assert summary["architecture_version"] == ARCHITECTURE_VERSION
-    assert summary["retrieval_architecture"] == "dense_bm25_rrf"
+    assert summary["retrieval_architecture"] == "tri_channel_hybrid_graphrag"
     assert summary["answer_cache_version"] == "v10"
     assert summary["evidence_grounding_version"] == "evidence_grounded_runtime_v2"
     assert summary["embedding_dimensions"] == 3072
@@ -371,3 +372,29 @@ def test_graph_rag_fingerprint_default_matches_retriever_default(
 
     disabled = build_pipeline_version_manifest({"GRAPH_RAG_ENABLED": "false"})["graph_rag"]
     assert disabled == {"enabled": False, "weight": None, "neighbor_expansion": False}
+
+
+def test_retrieval_architecture_label_matches_enabled_channels() -> None:
+    graph_off = build_pipeline_version_manifest(
+        {"RERANKER_ENABLED": "true", "GRAPH_RAG_ENABLED": "false"}
+    )
+    graph_on = build_pipeline_version_manifest(
+        {"RERANKER_ENABLED": "true", "GRAPH_RAG_ENABLED": "true"}
+    )
+
+    assert graph_off["retrieval_architecture"] == "dense_bm25_rrf_local_reranker"
+    assert graph_on["retrieval_architecture"] == "tri_channel_hybrid_graphrag_local_reranker"
+
+
+def test_rerank_pruning_thresholds_partition_pipeline_fingerprint() -> None:
+    default = build_pipeline_version_manifest({"RERANKER_ENABLED": "true"})
+    stricter = build_pipeline_version_manifest(
+        {"RERANKER_ENABLED": "true", "RETRIEVAL_RERANK_MIN_SCORE": "0.5"}
+    )
+    out_of_range = build_pipeline_version_manifest(
+        {"RERANKER_ENABLED": "true", "RETRIEVAL_RERANK_RELATIVE_RATIO": "7"}
+    )
+
+    assert default["rerank_pruning"] == {"min_score": 0.18, "relative_ratio": 0.22}
+    assert out_of_range["rerank_pruning"]["relative_ratio"] == 1.0
+    assert compute_pipeline_fingerprint(default) != compute_pipeline_fingerprint(stricter)

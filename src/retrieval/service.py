@@ -32,7 +32,13 @@ from pydantic import BaseModel, Field
 from src.database.vector_store import QdrantVectorStore, embed_query
 from src.quality.safe_fallback import sanitize_fallback_reason
 from src.retrieval.context_packer import pack_context, packed_context_to_response_contexts
-from src.retrieval.contracts import NormalizedQuery, RetrievedCandidate
+from src.retrieval.contracts import (
+    RERANK_PRUNE_MIN_SCORE_DEFAULT,
+    RERANK_PRUNE_RELATIVE_RATIO_DEFAULT,
+    NormalizedQuery,
+    RetrievedCandidate,
+    retrieval_architecture_name,
+)
 from src.retrieval.graph_retriever import (
     GRAPH_RAG_ENABLED_DEFAULT,
     GRAPH_RAG_WEIGHT_DEFAULT,
@@ -325,8 +331,12 @@ class EvidenceRetriever:
         packed_input_candidates = _prune_low_relevance_reranked_candidates(
             reordered_candidates,
             rerank_status=rerank_outcome.status,
-            min_score=_bounded_float_env("RETRIEVAL_RERANK_MIN_SCORE", 0.18, 0.0, 1.0),
-            relative_ratio=_bounded_float_env("RETRIEVAL_RERANK_RELATIVE_RATIO", 0.22, 0.0, 1.0),
+            min_score=_bounded_float_env(
+                "RETRIEVAL_RERANK_MIN_SCORE", RERANK_PRUNE_MIN_SCORE_DEFAULT, 0.0, 1.0
+            ),
+            relative_ratio=_bounded_float_env(
+                "RETRIEVAL_RERANK_RELATIVE_RATIO", RERANK_PRUNE_RELATIVE_RATIO_DEFAULT, 0.0, 1.0
+            ),
         )
         kept_after_prune_ids = {item.candidate_id for item in packed_input_candidates}
         pruned_low_score_ids = {
@@ -401,18 +411,10 @@ class EvidenceRetriever:
             pruned_ids=pruned_low_score_ids,
         )
 
-        if self._graph_enabled:
-            architecture_name = (
-                "tri_channel_hybrid_graphrag_local_reranker"
-                if self._reranker_settings.enabled
-                else "tri_channel_hybrid_graphrag"
-            )
-        else:
-            architecture_name = (
-                "dense_bm25_rrf_local_reranker"
-                if self._reranker_settings.enabled
-                else "dense_bm25_rrf"
-            )
+        architecture_name = retrieval_architecture_name(
+            graph_enabled=self._graph_enabled,
+            reranker_enabled=self._reranker_settings.enabled,
+        )
 
         trace = {
             "architecture": architecture_name,
@@ -958,8 +960,8 @@ def _prune_low_relevance_reranked_candidates(
     candidates: list[RetrievedCandidate],
     *,
     rerank_status: str,
-    min_score: float = 0.18,
-    relative_ratio: float = 0.22,
+    min_score: float = RERANK_PRUNE_MIN_SCORE_DEFAULT,
+    relative_ratio: float = RERANK_PRUNE_RELATIVE_RATIO_DEFAULT,
     min_keep: int = 2,
 ) -> list[RetrievedCandidate]:
     """Loại bỏ các đoạn nhiễu ở đuôi danh sách sau khi cross-encoder chấm điểm thấp.

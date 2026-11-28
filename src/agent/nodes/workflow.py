@@ -278,8 +278,10 @@ async def retrieve_node(state: ClinicalState) -> dict[str, Any]:
         raise
     except Exception as exc:
         error = sanitize_fallback_reason(exc)
+        manifest = state.get("pipeline_manifest") or {}
         failed_trace = {
-            "architecture": "dense_bm25_rrf",
+            # Giữ đúng nhãn kiến trúc đang chạy ngay cả khi lần truy xuất này thất bại.
+            "architecture": manifest.get("retrieval_architecture"),
             "error": error,
             "query_identity": intended_query_identity.model_dump(mode="json"),
             **({"request_id": state["request_id"]} if state.get("request_id") else {}),

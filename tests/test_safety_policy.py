@@ -894,3 +894,26 @@ def test_owner_policy_cases_remain_outside_deterministic_override() -> None:
         for item in fixture["cases"]
         if item["id"] in owner_policy_ids and evaluate_safety(item["question"]) is None
     } == owner_policy_ids
+
+
+def test_safety_rules_are_ordered_by_severity() -> None:
+    """Rule đầu tiên khớp sẽ thắng, nên rule cấp cứu phải đứng trước rule mức thấp hơn."""
+
+    from src.agent.safety_policy import SAFETY_SEVERITY_PRIORITY
+
+    priorities = [SAFETY_SEVERITY_PRIORITY[rule.severity] for rule in safety_rule_inventory()]
+    assert priorities == sorted(priorities)
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Tôi đang mang thai và đang uống isotretinoin, giờ bị đau đầu dữ dội kèm nhìn mờ",
+        "Tôi có thai 2 tháng, đang dùng roaccutane bị đau đầu rất nặng, buồn nôn",
+    ],
+)
+def test_emergency_isotretinoin_symptoms_are_not_masked_by_pregnancy_rule(query: str) -> None:
+    decision = evaluate_safety(query)
+    assert decision is not None
+    assert decision.rule_id == "isotretinoin_severe_headache_visual_symptoms"
+    assert decision.severity == "emergency"
