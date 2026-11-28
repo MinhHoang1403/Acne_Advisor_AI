@@ -13,14 +13,20 @@ from __future__ import annotations
 
 from typing import Any
 
-from src.retrieval.contracts import ContextItem, NormalizedQuery, PackedContext, RetrievedCandidate
+from src.retrieval.contracts import (
+    RETRIEVAL_CONTEXT_MAX_CHARS_DEFAULT,
+    ContextItem,
+    NormalizedQuery,
+    PackedContext,
+    RetrievedCandidate,
+)
 
 
 def pack_context(
     normalized_query: NormalizedQuery,
     candidates: list[RetrievedCandidate],
     max_items: int = 9,
-    max_chars: int = 7000,
+    max_chars: int = RETRIEVAL_CONTEXT_MAX_CHARS_DEFAULT,
 ) -> PackedContext:
     """Đóng gói nguyên candidate mà không đổi supplied relevance order.
 

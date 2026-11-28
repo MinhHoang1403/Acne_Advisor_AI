@@ -44,7 +44,7 @@ clinical sources are deliberately separated.
   and did not add a dedicated rewriter.
 - Liu, N. F. et al. (2024). *Lost in the Middle: How Language Models Use Long
   Contexts*. TACL. <https://aclanthology.org/2024.tacl-1.9/.> This is related
-  context-position literature, not evidence that the project's 9-item/7000-char
+  context-position literature, not evidence that the project's 9-item/10000-char
   budget is optimal.
 - Ammann, P. J. L., Golde, J., and Akbik, A. (2025). *Question Decomposition for
   Retrieval-Augmented Generation*; and Xie, K. et al. (2025). *Do RAG Systems

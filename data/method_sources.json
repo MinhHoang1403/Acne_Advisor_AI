@@ -435,7 +435,7 @@
       "claim_supported": "Relevant-information position and long context length can affect model performance.",
       "project_method": "Related context for bounded whole-chunk packing",
       "date_verified": "2026-09-18",
-      "limitations": "The paper does not validate the project's nine-item, 7000-character packing budget or medical answer quality."
+      "limitations": "The paper does not validate the project's nine-item, 10000-character packing budget or medical answer quality."
     },
     {
       "source_id": "question_decomposition_2025",

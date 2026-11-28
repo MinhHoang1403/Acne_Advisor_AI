@@ -18,6 +18,11 @@ from pydantic import BaseModel, ConfigDict, Field
 RERANK_PRUNE_MIN_SCORE_DEFAULT = 0.18
 RERANK_PRUNE_RELATIVE_RATIO_DEFAULT = 0.22
 
+# Ngân sách ký tự mặc định của context packer, dùng chung cho runtime, fingerprint và
+# ablation. Nghiên cứu packing nội bộ chọn 7000; giá trị 10000 đang được đo lại bằng
+# cấu hình ablation ``full_context_7000``.
+RETRIEVAL_CONTEXT_MAX_CHARS_DEFAULT = 10000
+
 
 def retrieval_architecture_name(*, graph_enabled: bool, reranker_enabled: bool) -> str:
     """Tên kiến trúc truy xuất dùng chung cho retrieval trace, fingerprint và API.
@@ -105,6 +110,7 @@ __all__ = [
     "PackedContext",
     "RERANK_PRUNE_MIN_SCORE_DEFAULT",
     "RERANK_PRUNE_RELATIVE_RATIO_DEFAULT",
+    "RETRIEVAL_CONTEXT_MAX_CHARS_DEFAULT",
     "RetrievedCandidate",
     "retrieval_architecture_name",
 ]

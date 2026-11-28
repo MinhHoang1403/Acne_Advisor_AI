@@ -1,13 +1,20 @@
-"""Điều phối Dense/BM25, RRF, local reranking và whole-chunk packing.
+"""Điều phối Dense/BM25/Neo4j Graph, RRF, local reranking và whole-chunk packing.
 
 Data flow của một lần retrieval:
-``query -> Dense và BM25 song song -> RRF -> reranker -> packer -> evidence``.
+``query -> Dense, BM25 và Graph song song -> RRF -> reranker -> các bước sau rerank
+(mở rộng bảng NEXT_CHUNK, sắp xếp theo độ phủ điểm neo, lọc đuôi) -> packer -> evidence``.
 Project gửi query tới Gemini để nhận Dense vector; Qdrant thực thi cosine search
-và BM25 search; Python hợp nhất rank và áp resource budget cho context.
+và BM25 search; Neo4j trả các ``KnowledgeChunk`` khớp điểm neo của câu hỏi; Python
+hợp nhất rank và áp resource budget cho context.
 
-Hai channel có timeout độc lập. Lỗi của một channel không làm mất evidence đã
-nhận từ channel còn lại. Service không generate answer, không xác minh clinical
-truth và không dùng EntityCards hay Neo4j để grounding câu trả lời thông thường.
+Mỗi channel có timeout độc lập. Lỗi của một channel không làm mất evidence đã
+nhận từ các channel còn lại; kênh Graph là fail-open. Mọi candidate từ Neo4j đều
+ánh xạ 1-1 tới chunk Qdrant đã kích hoạt (EntityCards không vào prompt). Service
+không generate answer và không xác minh clinical truth.
+
+Các hệ số của bước sau rerank chưa có nguồn kiểm chứng; chúng được phân loại là
+engineering policy và đo bằng ablation trong ``evaluation/ablation.py``
+(xem ``docs/METHODS_AND_FORMULAS.md``).
 
 Điểm thường cần chỉnh sửa:
 - RRF defaults: các hằng số ``RRF_*`` trong module này.
@@ -35,6 +42,7 @@ from src.retrieval.context_packer import pack_context, packed_context_to_respons
 from src.retrieval.contracts import (
     RERANK_PRUNE_MIN_SCORE_DEFAULT,
     RERANK_PRUNE_RELATIVE_RATIO_DEFAULT,
+    RETRIEVAL_CONTEXT_MAX_CHARS_DEFAULT,
     NormalizedQuery,
     RetrievedCandidate,
     retrieval_architecture_name,
@@ -155,8 +163,9 @@ class EvidenceRetriever:
 
         candidate_limit = _bounded_env("RETRIEVAL_CANDIDATE_LIMIT", 16, 1, 50)
         context_items = min(top_k, _bounded_env("RETRIEVAL_CONTEXT_MAX_ITEMS", 9, 1, 20))
-        # Cho phép đóng gói 6-8 đoạn chứng cứ trọn vẹn nhằm giảm nguy cơ thiếu chi tiết và phải retry.
-        context_chars = _bounded_env("RETRIEVAL_CONTEXT_MAX_CHARS", 10000, 512, 20000)
+        context_chars = _bounded_env(
+            "RETRIEVAL_CONTEXT_MAX_CHARS", RETRIEVAL_CONTEXT_MAX_CHARS_DEFAULT, 512, 20000
+        )
         effective_graph_weight = (
             float(graph_weight)
             if graph_weight is not None
@@ -637,7 +646,7 @@ async def retrieve_evidence(
     rerank_query: str | None = None,
     retrieval_attempt: int = 1,
 ) -> dict[str, Any]:
-    """Retrieve bounded medical source evidence with Dense + BM25 + RRF."""
+    """Retrieve bounded medical source evidence with Dense + BM25 + Graph, RRF and reranking."""
 
     retriever = EvidenceRetriever()
     try:

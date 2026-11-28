@@ -24,7 +24,7 @@ the current clause, but a completed prior safety response or explicit topic
 reset isolates the new turn. These ownership and chronology boundaries narrow
 false positives without weakening the positive controls for current emergencies.
 
-Regression tests cover all nine narrow rules, fallback, source validation,
+Regression tests cover all ten narrow rules, fallback, source validation,
 Markdown presentation, and cache eligibility. Regression fixtures protect
 software behavior; they are not clinical gold and do not establish answer
 quality or external validity.

@@ -22,6 +22,7 @@ from src.knowledge.versioning import (
 from src.retrieval.contracts import (
     RERANK_PRUNE_MIN_SCORE_DEFAULT,
     RERANK_PRUNE_RELATIVE_RATIO_DEFAULT,
+    RETRIEVAL_CONTEXT_MAX_CHARS_DEFAULT,
     retrieval_architecture_name,
 )
 from src.retrieval.graph_retriever import GRAPH_RAG_ENABLED_DEFAULT, GRAPH_RAG_WEIGHT_DEFAULT
@@ -135,7 +136,10 @@ def build_pipeline_version_manifest(
         "context_packer_version": "bounded_whole_chunk_admission",
         "retrieval_candidate_limit": _env_int(value("RETRIEVAL_CANDIDATE_LIMIT", "16"), 16),
         "retrieval_context_max_items": _env_int(value("RETRIEVAL_CONTEXT_MAX_ITEMS", "9"), 9),
-        "retrieval_context_max_chars": _env_int(value("RETRIEVAL_CONTEXT_MAX_CHARS", "10000"), 10000),
+        "retrieval_context_max_chars": _env_int(
+            value("RETRIEVAL_CONTEXT_MAX_CHARS", RETRIEVAL_CONTEXT_MAX_CHARS_DEFAULT),
+            RETRIEVAL_CONTEXT_MAX_CHARS_DEFAULT,
+        ),
         "max_retrieval_attempts": 2,
         "retry_evidence_policy": "retain_deduplicate_retry_query_rerank_repack",
         "agent_decision_version": "direct_proposition_support_action_decision",

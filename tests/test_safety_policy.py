@@ -534,7 +534,7 @@ def test_rule_inventory_has_unique_ids_and_specific_source_mapping() -> None:
         ("Bạn hãy chọn giúp tôi liều thuốc phù hợp.", "prescription_execution_request"),
     ],
 )
-def test_all_nine_rules_accept_meaningful_surface_variants(query: str, rule_id: str) -> None:
+def test_all_rules_accept_meaningful_surface_variants(query: str, rule_id: str) -> None:
     decision = evaluate_safety(query)
     assert decision is not None
     assert decision.rule_id == rule_id
@@ -554,7 +554,7 @@ def test_all_nine_rules_accept_meaningful_surface_variants(query: str, rule_id: 
         "Bác sĩ đã chọn liều thuốc cho tôi.",
     ],
 )
-def test_all_nine_rules_keep_negative_resolved_or_reference_boundaries(query: str) -> None:
+def test_all_rules_keep_negative_resolved_or_reference_boundaries(query: str) -> None:
     assert evaluate_safety(query) is None
 
 
