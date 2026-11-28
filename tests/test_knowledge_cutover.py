@@ -32,3 +32,54 @@ def test_canonical_build_cli_exposes_guarded_activation() -> None:
     assert args.command == "build"
     assert args.activate is True
     assert args.rollback_root == root
+
+
+async def test_activation_checks_qdrant_candidates_before_touching_neo4j(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """Thiếu candidate Qdrant phải dừng trước khi thay đồ thị Neo4j (tránh lệch build)."""
+
+    from types import SimpleNamespace
+
+    from src.ingestion import pipeline
+
+    build_id = "abcdef0123456789abcd"
+    manifest = {
+        "build_id": build_id,
+        "collections": {
+            "knowledge_physical": f"acne_knowledge__{build_id}",
+            "entity_physical": f"acne_entities__{build_id}",
+        },
+    }
+
+    async def passed_validation(**_: object) -> dict[str, object]:
+        return {"passed": True, "errors": []}
+
+    async def prepared(**_: object) -> dict[str, object]:
+        return {"identity": SimpleNamespace(build_id=build_id)}
+
+    class OnlyKnowledgeCandidate:
+        def __init__(self, **_: object) -> None:
+            pass
+
+        async def get_collections(self) -> SimpleNamespace:
+            return SimpleNamespace(
+                collections=[SimpleNamespace(name=manifest["collections"]["knowledge_physical"])]
+            )
+
+        async def close(self) -> None:
+            return None
+
+    def neo4j_must_not_be_opened() -> None:
+        raise AssertionError("Neo4j was modified before the Qdrant candidate check")
+
+    monkeypatch.setattr(pipeline, "_verify_rollback_artifacts", lambda root: None)
+    monkeypatch.setattr(pipeline, "validate_knowledge", passed_validation)
+    monkeypatch.setattr(pipeline, "load_build_manifest", lambda path: dict(manifest))
+    monkeypatch.setattr(pipeline, "prepare_knowledge", prepared)
+    monkeypatch.setattr(pipeline, "AsyncQdrantClient", OnlyKnowledgeCandidate)
+    monkeypatch.setattr(pipeline, "get_neo4j_driver", neo4j_must_not_be_opened)
+
+    with pytest.raises(RuntimeError, match="Candidate collection missing"):
+        await pipeline.activate_knowledge(rollback_root=tmp_path)

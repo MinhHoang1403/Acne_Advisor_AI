@@ -461,6 +461,20 @@ async def activate_knowledge(
     if manifest["build_id"] != prepared["identity"].build_id:
         raise RuntimeError("Candidate manifest does not match the validated input build identity")
 
+    knowledge_physical = manifest["collections"]["knowledge_physical"]
+    entity_physical = manifest["collections"]["entity_physical"]
+    # Kiểm tra candidate Qdrant tồn tại TRƯỚC mọi thao tác ghi. Nếu kiểm tra sau khi đã
+    # thay đồ thị Neo4j, một candidate bị thiếu sẽ để lại Neo4j ở build mới trong khi
+    # Qdrant vẫn phục vụ build cũ, phá vỡ bất biến chunk_id == point_id giữa hai kho.
+    precheck_client = AsyncQdrantClient(**qdrant_client_kwargs())
+    try:
+        existing = {item.name for item in (await precheck_client.get_collections()).collections}
+    finally:
+        await precheck_client.close()
+    missing_candidates = sorted({knowledge_physical, entity_physical} - existing)
+    if missing_candidates:
+        raise RuntimeError(f"Candidate collection missing before cutover: {missing_candidates}")
+
     driver = get_neo4j_driver()
     try:
         graph_result = await replace_entity_graph(
@@ -483,8 +497,6 @@ async def activate_knowledge(
     client = AsyncQdrantClient(**qdrant_client_kwargs())
     try:
         collections = {item.name for item in (await client.get_collections()).collections}
-        knowledge_physical = manifest["collections"]["knowledge_physical"]
-        entity_physical = manifest["collections"]["entity_physical"]
         missing = sorted({knowledge_physical, entity_physical} - collections)
         if missing:
             raise RuntimeError(f"Candidate collection missing before cutover: {missing}")
