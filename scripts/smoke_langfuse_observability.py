@@ -24,7 +24,7 @@ from httpx import ASGITransport, AsyncClient
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
-COMPOSE_FILE = PROJECT_ROOT / "docker-compose.observability.yml"
+COMPOSE_FILE = PROJECT_ROOT / "docker" / "compose.observability.yml"
 BASE_URL = "http://127.0.0.1:3001"
 REQUEST_ID = "11111111-2222-4333-8444-555555555555"
 PROJECT_NAME = f"acne-advisor-observability-smoke-{os.getpid()}"

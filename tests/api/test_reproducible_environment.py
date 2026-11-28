@@ -50,7 +50,7 @@ def test_source_build_rejects_unpinned_bases_and_missing_dockerfile(tmp_path):
 
 def test_observability_compose_images_are_digest_pinned_without_latest() -> None:
     report = checker.inspect_compose_images(
-        checker.PROJECT_ROOT / "docker-compose.observability.yml"
+        checker.PROJECT_ROOT / "docker" / "compose.observability.yml"
     )
 
     assert report["passed"] is True

@@ -79,7 +79,7 @@ test hoặc bước operator, còn `shutdown` chạy ở lifecycle shutdown củ
 
 ## Khởi động Langfuse self-host cục bộ
 
-Stack tùy chọn nằm ở `docker-compose.observability.yml`, tách volume khỏi PostgreSQL,
+Stack tùy chọn nằm ở `docker/compose.observability.yml`, tách volume khỏi PostgreSQL,
 Redis và Qdrant của ứng dụng. Mọi image đều pin cả version và digest; không dùng
 `latest`.
 
@@ -119,11 +119,11 @@ vụ bootstrap lần đầu; sau khi volume đã có dữ liệu, thay đổi ch
 
 ```powershell
 docker compose --env-file .env.langfuse.local `
-  -f docker-compose.observability.yml config --quiet
+  -f docker/compose.observability.yml config --quiet
 docker compose --env-file .env.langfuse.local `
-  -f docker-compose.observability.yml up -d
+  -f docker/compose.observability.yml up -d
 docker compose --env-file .env.langfuse.local `
-  -f docker-compose.observability.yml ps
+  -f docker/compose.observability.yml ps
 ```
 
 UI: `http://localhost:3001`. Readiness có kiểm tra database:
@@ -142,7 +142,7 @@ cứu observation qua `GET /api/public/v2/observations?traceId=...`; endpoint
 
 ```powershell
 docker compose --env-file .env.langfuse.local `
-  -f docker-compose.observability.yml down
+  -f docker/compose.observability.yml down
 ```
 
 Không thêm `-v` trừ khi chủ động muốn xóa toàn bộ dữ liệu observability cục bộ.

@@ -100,7 +100,7 @@ def check_reproducible_environment(root: Path = PROJECT_ROOT, *, run_pip_check: 
     add("compose_images_pinned", compose_report["passed"], compose_report)
 
     observability_compose_report = inspect_compose_images(
-        root / "docker-compose.observability.yml"
+        root / "docker" / "compose.observability.yml"
     )
     add(
         "observability_compose_images_pinned",
