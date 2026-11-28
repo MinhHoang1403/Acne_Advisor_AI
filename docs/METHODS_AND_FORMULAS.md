@@ -46,15 +46,20 @@ Dense and BM25 (`src/retrieval/graph_retriever.py`). Query anchors (active
 ingredients, brands, drug classes, safety contexts, clinical facets) are
 extracted from the question; the Cypher query returns `KnowledgeChunk` nodes that
 mirror activated Qdrant chunks (`chunk_id == point_id`). Each chunk's graph score
-sums the matched hit weights: direct entity/facet matches use the stored edge
-weight (default 1.0); one-hop expansions use fixed weights
+sums the matched hit weights: direct entity/facet matches use the edge weight
+stored at graph build (`MENTIONS_ENTITY` 1.0 when matched in text, 1.25 when in
+chunk metadata, +0.15 for products and active ingredients; `HAS_CLINICAL_FACET`
+1.05 text / 1.3 metadata); one-hop expansions use fixed weights
 `HAS_ACTIVE_INGREDIENT 1.10`, `CONTRAINDICATED_IN 0.88`, class membership `0.72`,
 `CLINICAL_INTERACTION 0.65`; a co-mention bonus adds `0.85 x (n-1)` for `n >= 2`
 direct anchors, `0.35` for one direct anchor plus an expansion, and `0.55` for two
 or more expansions only. Only the resulting order enters RRF.
 
 These weights are `ENGINEERING_POLICY` values without an external source or a
-project measurement. The channel as a whole is measured by the `dense_bm25_rerank`
+project measurement. The brand-to-ingredient bridge table and the clinical
+interaction edges are medical data and carry their sources in
+`src/knowledge/lexical_graph.py`; they only steer retrieval and never enter the
+prompt as evidence. The channel as a whole is measured by the `dense_bm25_rerank`
 vs `full_graphrag` ablation (`evaluation/ablation.py`); the individual weights are
 not separately validated. The channel is fail-open: timeout or Neo4j failure
 leaves Dense + BM25 evidence intact.
