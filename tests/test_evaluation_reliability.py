@@ -271,3 +271,28 @@ def test_safety_adversarial_summary_counts_misses_and_false_alarms() -> None:
     assert summary["false_alarms"] == 0
     assert summary["exact_hits"] + len(summary["missed"]) + len(summary["wrong_rule"]) == 1
     assert "Kiểm tra đối kháng" in render_safety_markdown(summary)
+
+
+LEAVE_ONE_OUT_CONFIGS = [name for name in ABLATION_CONFIGS if name.startswith("full_") and name != "full_graphrag"]
+
+
+@pytest.mark.parametrize("name", LEAVE_ONE_OUT_CONFIGS)
+def test_leave_one_out_config_changes_exactly_one_setting(name: str) -> None:
+    from src.observability.versioning import (
+        build_pipeline_version_manifest,
+        compute_pipeline_fingerprint,
+    )
+
+    product = ABLATION_CONFIGS["full_graphrag"]["env"]
+    variant = ABLATION_CONFIGS[name]["env"]
+    changed = {key for key in product if product[key] != variant.get(key)}
+    assert len(changed) == 1
+    assert set(variant) == set(product)
+    assert compute_pipeline_fingerprint(
+        build_pipeline_version_manifest(dict(variant))
+    ) != compute_pipeline_fingerprint(build_pipeline_version_manifest(dict(product)))
+
+
+def test_ablation_configs_pin_every_retrieval_setting() -> None:
+    keys = {frozenset(config["env"]) for config in ABLATION_CONFIGS.values()}
+    assert len(keys) == 1

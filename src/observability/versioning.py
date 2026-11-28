@@ -78,6 +78,9 @@ def build_pipeline_version_manifest(
     graph_rag_neighbor_expansion = _env_bool(
         value("GRAPH_RAG_NEIGHBOR_EXPANSION_ENABLED", "true"), True
     )
+    graph_rag_anchor_coverage = _env_bool(
+        value("GRAPH_RAG_ANCHOR_COVERAGE_ENABLED", "true"), True
+    )
     active_manifest_path = knowledge_manifest_path or DEFAULT_ACTIVE_KNOWLEDGE_MANIFEST
     active_build_id = resolve_active_knowledge_build_id(active_manifest_path)
     from src.ingestion.manifest import load_build_manifest
@@ -104,6 +107,7 @@ def build_pipeline_version_manifest(
             "enabled": graph_rag_enabled,
             "weight": round(graph_rag_weight, 4) if graph_rag_enabled else None,
             "neighbor_expansion": graph_rag_neighbor_expansion if graph_rag_enabled else False,
+            "anchor_coverage": graph_rag_anchor_coverage if graph_rag_enabled else False,
         },
         "reranker": {
             "enabled": reranker_enabled,

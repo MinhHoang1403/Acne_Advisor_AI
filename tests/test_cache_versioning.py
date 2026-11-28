@@ -371,7 +371,12 @@ def test_graph_rag_fingerprint_default_matches_retriever_default(
     assert graph["weight"] == GRAPH_RAG_WEIGHT_DEFAULT
 
     disabled = build_pipeline_version_manifest({"GRAPH_RAG_ENABLED": "false"})["graph_rag"]
-    assert disabled == {"enabled": False, "weight": None, "neighbor_expansion": False}
+    assert disabled == {
+        "enabled": False,
+        "weight": None,
+        "neighbor_expansion": False,
+        "anchor_coverage": False,
+    }
 
 
 def test_retrieval_architecture_label_matches_enabled_channels() -> None:

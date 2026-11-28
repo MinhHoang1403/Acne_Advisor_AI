@@ -322,6 +322,8 @@ class EvidenceRetriever:
             and graph_results
             and rerank_outcome.status in {"succeeded", "ok"}
             and not rerank_outcome.fallback_used
+            # Công tắc riêng để ablation đo đóng góp của bước sắp xếp theo độ phủ điểm neo.
+            and _bool_env("GRAPH_RAG_ANCHOR_COVERAGE_ENABLED", True)
         ):
             reordered_candidates = _reorder_for_graph_anchor_coverage(
                 reranked_candidates,
