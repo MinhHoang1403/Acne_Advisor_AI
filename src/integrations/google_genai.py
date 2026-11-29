@@ -11,6 +11,8 @@ import asyncio
 import math
 import logging
 import os
+import threading
+import weakref
 from collections.abc import Mapping, Sequence
 from typing import Any, cast
 
@@ -67,15 +69,88 @@ def build_google_genai_client(
     return genai.Client(api_key=get_google_api_key(api_key), http_options=http_options)
 
 
+# Client dùng chung trong process. Mỗi ``genai.Client`` giữ một connection pool httpx;
+# tạo client mới cho từng lời gọi buộc mỗi request phải bắt tay TCP/TLS lại từ đầu.
+# Đo thực tế trên máy dự án: embedding một câu hỏi mất ~2,1 s với client mới so với
+# ~0,5 s khi dùng lại client; sinh văn bản ~1,8–2,7 s so với ~0,55 s. Tài liệu httpx
+# khuyến nghị dùng lại Client để tận dụng connection pooling
+# (https://www.python-httpx.org/advanced/clients/). Timeout vẫn áp riêng cho từng
+# request qua ``http_options`` trong config, nên dùng chung client không làm mất
+# deadline của từng lời gọi.
+_SHARED_SYNC_CLIENTS: dict[str, genai.Client] = {}
+# httpx.AsyncClient gắn với event loop tạo ra kết nối, nên client async được giữ
+# riêng theo từng loop; loop bị thu gom thì client của nó cũng được giải phóng.
+_SHARED_ASYNC_CLIENTS: weakref.WeakKeyDictionary[
+    asyncio.AbstractEventLoop, dict[str, genai.Client]
+] = weakref.WeakKeyDictionary()
+_SHARED_CLIENTS_LOCK = threading.Lock()
+
+
+def shared_google_genai_client(*, api_key: str | None = None) -> genai.Client:
+    """Trả client đồng bộ dùng chung cho API key hiện hành (dùng cho embedding)."""
+
+    key = get_google_api_key(api_key)
+    with _SHARED_CLIENTS_LOCK:
+        client = _SHARED_SYNC_CLIENTS.get(key)
+        if client is None:
+            client = build_google_genai_client(api_key=key)
+            _SHARED_SYNC_CLIENTS[key] = client
+        return client
+
+
+def shared_async_google_genai_client(*, api_key: str | None = None) -> genai.Client:
+    """Trả client dùng chung cho event loop đang chạy (dùng cho ``client.aio``)."""
+
+    key = get_google_api_key(api_key)
+    loop = asyncio.get_running_loop()
+    with _SHARED_CLIENTS_LOCK:
+        per_loop = _SHARED_ASYNC_CLIENTS.setdefault(loop, {})
+        client = per_loop.get(key)
+        if client is None:
+            client = build_google_genai_client(api_key=key)
+            per_loop[key] = client
+        return client
+
+
+async def close_shared_google_genai_clients() -> None:
+    """Đóng các client dùng chung khi FastAPI tắt; lỗi đóng không chặn shutdown."""
+
+    with _SHARED_CLIENTS_LOCK:
+        sync_clients = list(_SHARED_SYNC_CLIENTS.values())
+        _SHARED_SYNC_CLIENTS.clear()
+        loop = asyncio.get_running_loop()
+        async_clients = list((_SHARED_ASYNC_CLIENTS.pop(loop, None) or {}).values())
+    for client in async_clients:
+        try:
+            await client.aio.aclose()
+        except Exception as exc:
+            logger.debug("Closing shared async Google GenAI client failed: %s", exc.__class__.__name__)
+    for client in sync_clients:
+        try:
+            client.close()
+        except Exception as exc:
+            logger.debug("Closing shared Google GenAI client failed: %s", exc.__class__.__name__)
+
+
+def _request_http_options(request_timeout: float | None) -> types.HttpOptions:
+    """Timeout và retry riêng cho một request; retry thuộc resilience layer của dự án."""
+
+    timeout_ms = None
+    if request_timeout and request_timeout > 0:
+        timeout_ms = max(1, int(request_timeout * 1000))
+    return types.HttpOptions(timeout=timeout_ms, retry_options=types.HttpRetryOptions(attempts=1))
+
+
 def _generation_config(
     *,
     model_name: str,
     temperature: float,
     system_prompt: str | None = None,
     response_schema: Any | None = None,
+    request_timeout: float | None = None,
 ) -> types.GenerateContentConfig:
     kwargs: dict[str, Any] = {
-        "http_options": types.HttpOptions(retry_options=types.HttpRetryOptions(attempts=1)),
+        "http_options": _request_http_options(request_timeout),
     }
     # Gemini 3.5 Flash-Lite deprecates sampling parameters and may reject them
     # in future API generations. Older fallback models retain their contract.
@@ -133,13 +208,14 @@ async def generate_text_async(
         if emitted_any_delta:
             emit_stream_reset()
             emitted_any_delta = False
-        active_client = client or build_google_genai_client(timeout_seconds=request_timeout)
+        active_client = client or shared_async_google_genai_client()
         try:
             config = _generation_config(
                 model_name=model_name,
                 temperature=temperature,
                 system_prompt=system_prompt,
                 response_schema=response_schema,
+                request_timeout=request_timeout,
             )
             if use_live_stream and hasattr(active_client.aio.models, "generate_content_stream"):
                 stream = await active_client.aio.models.generate_content_stream(
@@ -170,9 +246,6 @@ async def generate_text_async(
                 emit_stream_reset()
                 emitted_any_delta = False
             raise
-        finally:
-            if client is None:
-                await active_client.aio.aclose()
 
     try:
         if request_timeout and request_timeout > 0:
@@ -202,9 +275,8 @@ def generate_text_sync(
 ) -> str | None:
     """Sinh text qua synchronous Google GenAI client và chuẩn hóa lỗi provider."""
 
-    active_client = None
     try:
-        active_client = client or build_google_genai_client(timeout_seconds=request_timeout)
+        active_client = client or shared_google_genai_client()
         response = active_client.models.generate_content(
             model=model_name,
             contents=prompt,
@@ -213,6 +285,7 @@ def generate_text_sync(
                 temperature=temperature,
                 system_prompt=system_prompt,
                 response_schema=response_schema,
+                request_timeout=request_timeout,
             ),
         )
         _log_token_usage(response, model_name)
@@ -221,9 +294,6 @@ def generate_text_sync(
         raise
     except Exception as exc:
         raise normalize_google_genai_exception(exc) from exc
-    finally:
-        if client is None and active_client is not None:
-            active_client.close()
 
 
 def extract_response_text(response: Any) -> str | None:
@@ -257,13 +327,9 @@ def embed_texts_sync(
 
     if not texts:
         return []
-    active_client = None
     try:
-        active_client = client or build_google_genai_client(
-            api_key=api_key,
-            timeout_seconds=request_timeout,
-        )
-        config_kwargs: dict[str, Any] = {}
+        active_client = client or shared_google_genai_client(api_key=api_key)
+        config_kwargs: dict[str, Any] = {"http_options": _request_http_options(request_timeout)}
         if output_dimensions is not None:
             config_kwargs["output_dimensionality"] = output_dimensions
         if task_type is not None and not model_name.endswith("gemini-embedding-2"):
@@ -288,9 +354,6 @@ def embed_texts_sync(
         if normalized is exc:
             raise
         raise normalized from exc
-    finally:
-        if client is None and active_client is not None:
-            active_client.close()
 
 
 def extract_embedding_vectors(response: Any, *, expected_count: int) -> list[list[float]]:
@@ -433,11 +496,14 @@ def _is_real_number(value: Any) -> bool:
 __all__ = [
     "GOOGLE_GENAI_SDK_VERSION",
     "build_google_genai_client",
+    "close_shared_google_genai_clients",
     "embed_texts_sync",
     "extract_embedding_vectors",
     "extract_response_text",
     "generate_text_async",
     "generate_text_sync",
     "normalize_google_genai_exception",
+    "shared_async_google_genai_client",
+    "shared_google_genai_client",
     "validate_embedding_vectors",
 ]

@@ -56,19 +56,45 @@ async def test_redis_failed_initialization_closes_unpublished_client(monkeypatch
 
 
 @pytest.mark.asyncio
-async def test_google_owned_async_client_closed_on_cancellation(monkeypatch):
+async def test_google_async_client_is_reused_and_survives_cancellation(monkeypatch):
+    """Một client async cho mỗi event loop: hủy request không được đóng pool dùng chung."""
+
+    built = []
+    configs = []
     closed = []
 
     async def generate(**kwargs):
-        raise asyncio.CancelledError()
+        configs.append(kwargs["config"])
+        if len(configs) == 1:
+            raise asyncio.CancelledError()
+        return SimpleNamespace(text="ok", usage_metadata=None)
 
     async def close():
         closed.append(True)
 
-    client = SimpleNamespace(aio=SimpleNamespace(models=SimpleNamespace(generate_content=generate), aclose=close))
-    monkeypatch.setattr(google_genai, "build_google_genai_client", lambda **kw: client)
+    def build(**kwargs):
+        client = SimpleNamespace(
+            aio=SimpleNamespace(models=SimpleNamespace(generate_content=generate), aclose=close)
+        )
+        built.append(client)
+        return client
+
+    monkeypatch.setenv("GOOGLE_API_KEY", "test-key")
+    monkeypatch.setattr(google_genai, "build_google_genai_client", build)
     with pytest.raises(asyncio.CancelledError):
-        await google_genai.generate_text_async(prompt="x", system_prompt=None, model_name="test", temperature=0)
+        await google_genai.generate_text_async(
+            prompt="x", system_prompt=None, model_name="test", temperature=0, request_timeout=7
+        )
+    text = await google_genai.generate_text_async(
+        prompt="x", system_prompt=None, model_name="test", temperature=0, request_timeout=3
+    )
+
+    assert text == "ok"
+    assert len(built) == 1
+    assert closed == []
+    # Timeout vẫn được áp riêng cho từng request dù client dùng chung.
+    assert [config.http_options.timeout for config in configs] == [7000, 3000]
+    await google_genai.close_shared_google_genai_clients()
     assert closed == [True]
 
 
@@ -127,17 +153,38 @@ async def test_api_shutdown_closes_all_shared_connections_even_if_one_fails(monk
 
 
 @pytest.mark.parametrize("operation", ["generation", "embedding"])
-def test_google_owned_sync_client_closed_on_failure(monkeypatch, operation):
+def test_google_sync_client_is_shared_and_not_closed_on_failure(monkeypatch, operation):
+    built = []
     closed = []
+    configs = []
 
     def fail(**kwargs):
+        configs.append(kwargs["config"])
         raise ValueError("Invalid response")
 
-    client = SimpleNamespace(models=SimpleNamespace(generate_content=fail, embed_content=fail), close=lambda: closed.append(True))
-    monkeypatch.setattr(google_genai, "build_google_genai_client", lambda **kw: client)
-    with pytest.raises(ValueError):
-        if operation == "generation":
-            google_genai.generate_text_sync(prompt="x", system_prompt=None, model_name="test", temperature=0)
-        else:
-            google_genai.embed_texts_sync(["x"], model_name="test", task_type=None, expected_dimensions=3)
+    def build(**kwargs):
+        client = SimpleNamespace(
+            models=SimpleNamespace(generate_content=fail, embed_content=fail),
+            close=lambda: closed.append(True),
+        )
+        built.append(client)
+        return client
+
+    monkeypatch.setenv("GOOGLE_API_KEY", "test-key")
+    monkeypatch.setattr(google_genai, "build_google_genai_client", build)
+    for _ in range(2):
+        with pytest.raises(ValueError):
+            if operation == "generation":
+                google_genai.generate_text_sync(
+                    prompt="x", system_prompt=None, model_name="test", temperature=0, request_timeout=5
+                )
+            else:
+                google_genai.embed_texts_sync(
+                    ["x"], model_name="test", task_type=None, expected_dimensions=3, request_timeout=5
+                )
+
+    assert len(built) == 1
+    assert closed == []
+    assert [config.http_options.timeout for config in configs] == [5000, 5000]
+    asyncio.run(google_genai.close_shared_google_genai_clients())
     assert closed == [True]

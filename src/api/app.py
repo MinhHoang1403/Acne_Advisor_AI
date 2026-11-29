@@ -229,11 +229,13 @@ async def shutdown_runtime_connections():
             await engine.dispose()
 
 
+from src.integrations.google_genai import close_shared_google_genai_clients
 from src.retrieval.graph_retriever import Neo4jGraphStore
 
 app.router.add_event_handler("shutdown", shutdown_langfuse)
 app.router.add_event_handler("shutdown", shutdown_reranker_executor)
 app.router.add_event_handler("shutdown", Neo4jGraphStore.close_shared_driver)
+app.router.add_event_handler("shutdown", close_shared_google_genai_clients)
 app.router.add_event_handler("shutdown", shutdown_runtime_connections)
 app.router.add_event_handler("startup", warm_process_reranker)
 

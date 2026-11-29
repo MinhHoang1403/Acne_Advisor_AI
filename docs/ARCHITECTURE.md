@@ -146,7 +146,7 @@ boundary, not to a hidden runtime verifier model.
 | Safety match | Produce the source-mapped system response and bypass cache/model/retrieval/generation. |
 | Exact cache unavailable or miss | Continue through the normal graph; cache failure is non-fatal. |
 | Invalid or unavailable ActionDecision | Fail closed to abstention or the owned infrastructure fallback within the request budget. |
-| One retrieval channel fails | Continue with the other channel and record degraded status. |
+| One retrieval channel fails | Continue with the other channel and record degraded status. The answer is returned but never written to the exact answer cache, so a temporary outage is not served for the whole cache TTL. The same applies when the Neo4j channel is `degraded` or the reranker fell back to RRF order. |
 | Both channels fail with retained retry candidates | Rerank and repack retained candidates. |
 | Both channels fail without retained candidates | Return a retrieval-owned error/fallback; never invent evidence. |
 | BGE load/inference/timeout failure | Preserve deterministic pre-reranker RRF order and record the fallback. |
