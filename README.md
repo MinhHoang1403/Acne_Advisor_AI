@@ -137,7 +137,7 @@ Thông tin build đang kích hoạt được lưu trong [`data/knowledge_build_m
 | **Gói nguồn chuẩn hóa** | 1 gói nguồn tổng hợp ([`Acne_data_source.json`](sample_data/Acne_data_source.json), quy tụ **53 nguồn y khoa**) |
 | **Knowledge chunks** | **968 đoạn** văn bản y khoa chuẩn hóa |
 | **EntityCards** | **32 thẻ** thực thể |
-| **Đồ thị Neo4j (2 tầng)** | **1.132 node / 5.289 quan hệ** (gồm **32 node / 27 quan hệ** thực thể gốc + **968 `KnowledgeChunk`**, **53 nguồn/tài liệu**, **26 `ClinicalFacet`**) |
+| **Đồ thị Neo4j (2 tầng)** | **1.132 node / 5.288 quan hệ** (gồm **32 node / 27 quan hệ** thực thể gốc + **968 `KnowledgeChunk`**, **53 nguồn/tài liệu**, **26 `ClinicalFacet`**) |
 | **Vector Dense** | `models/gemini-embedding-2`, **3.072 chiều**, khoảng cách `cosine` |
 | **Vector Sparse** | **BM25 gốc của Qdrant** (tokenizer `word`, lowercase + ASCII folding) |
 | **Alias logic** | `acne_knowledge`, `acne_entities` |
