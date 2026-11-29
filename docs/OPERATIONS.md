@@ -6,7 +6,7 @@
 py -3.11 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip==26.1.2
-python -m pip install -r requirements.lock.txt
+python -m pip install -r requirements.txt
 Copy-Item .env.example .env
 ```
 
@@ -29,7 +29,7 @@ Only on a genuinely new, empty PostgreSQL installation, initialize SQL explicitl
 The canonical Compose project remains `acne-agent-system`. It manages six services
 without changing any existing database image digest or bind mount. The backend
 image contains the API and immutable knowledge metadata, never the corpus,
-datastores, credentials, model weights or Git history. `requirements.runtime.lock.txt`
+datastores, credentials, model weights or Git history. `requirements-runtime.txt`
 is the Linux API dependency closure constrained by the existing development lock;
 it excludes ingestion/evaluator/test tools. Torch's pinned Linux wheels supply CUDA
 13.0 libraries. Regenerate this lock only deliberately with the command in its header.
@@ -43,7 +43,7 @@ startup model download, schema migration, parsing, embedding or activation runs.
 docker compose config --quiet
 docker compose build backend frontend
 # This NVIDIA/WSL 2 machine: one API worker, one BGE model, CUDA/BF16 when supported.
-docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d
+docker compose -f docker-compose.yml -f docker/compose.gpu.yml up -d
 docker compose ps
 docker compose logs --tail 100 backend frontend
 docker stats --no-stream
@@ -90,7 +90,7 @@ make Compose restart a container, and provider faults must not trigger restart l
 Gemini credentials are injected from ignored `.env` at container creation. Parser
 and evaluator keys are blanked in the API environment. Langfuse export follows
 `LANGFUSE_ENABLED` from `.env` and targets the project's own optional stack
-(`docker-compose.observability.yml`, `DOCKER_LANGFUSE_BASE_URL`, default
+(`docker/compose.observability.yml`, `DOCKER_LANGFUSE_BASE_URL`, default
 `http://host.docker.internal:3001`); see `docs/OBSERVABILITY.md`. Bounded JSONL
 diagnostics deliberately use the ephemeral read-only-root tmpfs `/tmp/acne-traces`
 and do not survive a container restart; Langfuse is the persistent trace store. `docker compose logs` captures application stdout/stderr with rotation.
@@ -118,8 +118,8 @@ The 25 October 2026 audit reproduced resource leaks on provider cancellation and
 Redis initialization, invalid NullPool options, a zero-history slicing error,
 response-body timeouts, request replay divergence, incomplete history pagination,
 malformed cache payloads and duplicate-channel RRF inflation. Regression tests live
-under `tests/test_runtime_resource_lifecycle.py`, `tests/test_api_idempotency.py`,
-`tests/test_storage_safety.py`, `tests/test_retrieval_invariants.py` and frontend
+under `tests/api/test_runtime_resource_lifecycle.py`, `tests/api/test_api_idempotency.py`,
+`tests/api/test_storage_safety.py`, `tests/retrieval/test_retrieval_invariants.py` and frontend
 HTTP/turn contract tests. These are engineering correctness checks; they do not
 certify clinical safety or semantic answer faithfulness.
 

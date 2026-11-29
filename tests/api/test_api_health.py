@@ -1,5 +1,5 @@
 """
-tests/test_api_health.py – API Health Endpoint Tests
+tests/api/test_api_health.py – API Health Endpoint Tests
 """
 
 from __future__ import annotations

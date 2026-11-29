@@ -16,7 +16,7 @@ def test_python_version_file_is_pinned() -> None:
 
 
 def test_lock_file_is_exact_and_has_no_legacy_google_sdk() -> None:
-    report = checker.inspect_lock_file(checker.PROJECT_ROOT / "requirements.lock.txt")
+    report = checker.inspect_lock_file(checker.PROJECT_ROOT / "requirements.txt")
 
     assert report["checks"]["exact_pins"] is True
     assert report["checks"]["no_local_paths"] is True
@@ -50,7 +50,7 @@ def test_source_build_rejects_unpinned_bases_and_missing_dockerfile(tmp_path):
 
 def test_observability_compose_images_are_digest_pinned_without_latest() -> None:
     report = checker.inspect_compose_images(
-        checker.PROJECT_ROOT / "docker-compose.observability.yml"
+        checker.PROJECT_ROOT / "docker" / "compose.observability.yml"
     )
 
     assert report["passed"] is True
@@ -117,9 +117,8 @@ def test_dependency_check_supports_uv_managed_virtualenv(monkeypatch, tmp_path: 
 
 
 def test_checker_reports_invalid_fixture(tmp_path: Path) -> None:
-    (tmp_path / "requirements.txt").write_text("google-genai>=1\n", encoding="utf-8")
     legacy_package = "google" + "-" + "generativeai"
-    (tmp_path / "requirements.lock.txt").write_text(
+    (tmp_path / "requirements.txt").write_text(
         "google-genai>=1\n"
         f"{legacy_package}==0.8.6\n"
         "local-pkg @ file:///C:/Users/example/pkg\n",
@@ -143,6 +142,7 @@ def test_checker_reports_invalid_fixture(tmp_path: Path) -> None:
     assert "observability_compose_images_pinned" in failed
     assert "env_example_contract" in failed
     assert "python_version_file" in failed
+    assert "requirements_runtime_exists" in failed
 
 
 def test_env_file_is_not_tracked_by_git() -> None:

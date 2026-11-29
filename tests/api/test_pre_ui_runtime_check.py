@@ -12,7 +12,7 @@ def test_environment_summary_redacts_url_credentials(monkeypatch) -> None:
 
 
 def test_frontend_config_has_api_contract() -> None:
-    status = pre_ui.frontend_config_status(Path(__file__).resolve().parents[1])
+    status = pre_ui.frontend_config_status(Path(__file__).resolve().parents[2])
 
     assert status["frontend_exists"] is True
     assert status["package_json"] is True

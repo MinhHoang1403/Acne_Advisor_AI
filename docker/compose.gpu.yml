@@ -1,5 +1,5 @@
 # Optional CUDA passthrough. Omit this file for CPU-only Docker hosts.
-# docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d
+# docker compose -f docker-compose.yml -f docker/compose.gpu.yml up -d
 services:
   backend:
     deploy:

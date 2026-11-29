@@ -384,7 +384,7 @@ async def test_provider_gemini_path_uses_adapter(monkeypatch: pytest.MonkeyPatch
 
 
 def test_runtime_source_has_no_legacy_google_sdk_references() -> None:
-    root = Path(__file__).resolve().parents[1]
+    root = Path(__file__).resolve().parents[2]
     forbidden = [
         "google" + "." + "generativeai",
         "google" + "-" + "generativeai",

@@ -43,7 +43,7 @@
       "source_type": "official_deployment_documentation",
       "role": "self_host_architecture_contract",
       "claim_supported": "The current self-hosted deployment uses web and worker services with PostgreSQL, ClickHouse, Redis, and S3-compatible object storage and exposes health/readiness endpoints.",
-      "project_method": "Optional isolated docker-compose.observability.yml stack",
+      "project_method": "Optional isolated docker/compose.observability.yml stack",
       "date_verified": "2026-09-18",
       "limitations": "The project compose file is a local-development adaptation and is not a production high-availability or backup design."
     },

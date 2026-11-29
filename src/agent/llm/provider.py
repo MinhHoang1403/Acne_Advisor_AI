@@ -29,18 +29,11 @@ logger = logging.getLogger(__name__)
 DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
 DEFAULT_GEMINI_FALLBACK_MODELS = ("gemini-3.1-flash-lite",)
 DEFAULT_OLLAMA_MODEL = "qwen3:8b"
-# Model Gemini đã ngừng dùng có thể vẫn nằm trong localStorage của trình duyệt hoặc
-# .env cũ; ánh xạ về model mặc định hiện hành tại một chỗ duy nhất.
-RETIRED_GEMINI_MODELS = frozenset({"gemini-1.5-flash"})
-
-
 def canonical_gemini_model(model: Optional[str] = None) -> str:
     """Trả model Gemini thực sự dùng: model được yêu cầu, ``GOOGLE_MODEL`` hoặc mặc định."""
 
     resolved = (model or os.getenv("GOOGLE_MODEL", DEFAULT_GEMINI_MODEL) or "").strip()
-    if not resolved or resolved in RETIRED_GEMINI_MODELS:
-        return DEFAULT_GEMINI_MODEL
-    return resolved
+    return resolved or DEFAULT_GEMINI_MODEL
 
 def _retry_policy(settings: RuntimeResilienceSettings) -> RetryPolicy:
     return RetryPolicy(

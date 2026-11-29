@@ -382,7 +382,7 @@ Thuộc tính:
 - không hardcode 27 loss IDs hoặc sáu failure IDs;
 - output không chứa current timestamp và deterministic trên cùng input.
 
-Focused test: `tests/test_rag_evidence_loss_forensics.py`, gồm đúng 20 fixtures cho Dense,
+Focused test: `tests/eval/test_rag_evidence_loss_forensics.py`, gồm đúng 20 fixtures cho Dense,
 BM25, rerank demotion, character/item limit, duplicate/missing identity, retry, shared chunk,
 multiple evidence IDs, missing/invalid trace, pending/ambiguous gold, abstain with generation,
 hash mismatch, baseline/KB mismatch và repeated deterministic execution.

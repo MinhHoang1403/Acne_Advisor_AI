@@ -204,7 +204,7 @@ docker compose build backend frontend
 docker compose up -d
 
 # HOẶC nếu máy có GPU NVIDIA hỗ trợ Docker GPU (dùng thay lệnh trên):
-docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d
+docker compose -f docker-compose.yml -f docker/compose.gpu.yml up -d
 
 # Kiểm tra trạng thái toàn bộ container:
 docker compose ps
@@ -233,11 +233,12 @@ docker compose stop
 
 #### Bước 1: Tạo môi trường ảo `.venv` và cài đúng bộ thư viện
 
-Dự án cung cấp 2 nhóm file phụ thuộc rõ ràng:
+Dự án có đúng 2 file phụ thuộc:
 
-- **[`requirements.lock.txt`](requirements.lock.txt) (Khuyên dùng):** Khóa phiên bản chính xác 196 gói đã vượt qua toàn bộ GitHub Actions CI (`python-ci.yml`). Hỗ trợ cả Windows và Linux/macOS (chứa sẵn marker `sys_platform == "win32"` cho `pywin32`).
-- **[`requirements.txt`](requirements.txt):** Danh sách toàn bộ thư viện trực tiếp (direct dependencies) đầy đủ cho Backend, Ingestion, Kiểm thử và Bộ đánh giá RAGAS/Jupyter khi bạn muốn cài đặt linh hoạt phiên bản mới tương thích.
-- **[`requirements.runtime.in`](requirements.runtime.in) & [`requirements.runtime.lock.txt`](requirements.runtime.lock.txt):** Tập phụ thuộc tối giản cho riêng Docker image Backend trên Linux (loại bỏ công cụ test/parse/notebook).
+- **[`requirements.txt`](requirements.txt):** khóa phiên bản chính xác toàn bộ 196 gói (backend, ingestion, kiểm thử, đánh giá RAGAS/Jupyter) đã qua GitHub Actions CI. Hỗ trợ Windows và Linux/macOS (có marker `sys_platform == "win32"` cho `pywin32`).
+- **[`requirements-runtime.txt`](requirements-runtime.txt):** bộ khóa tối giản cho riêng image Docker backend trên Linux (không có công cụ test/parse/notebook).
+
+Danh sách phụ thuộc trực tiếp theo dải phiên bản nằm trong [`pyproject.toml`](pyproject.toml) (nhóm tùy chọn `ingestion`, `evaluation`, `dev`).
 
 Chạy lệnh sau tại thư mục gốc để cài đặt chuẩn xác:
 
@@ -245,10 +246,8 @@ Chạy lệnh sau tại thư mục gốc để cài đặt chuẩn xác:
 py -3.11 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --upgrade pip==26.1.2
 
-# Khuyên dùng — cài chính xác bộ thư viện đã kiểm chứng CI:
-.\.venv\Scripts\python.exe -m pip install -r requirements.lock.txt
-
-# (Hoặc nếu cài theo dải phiên bản linh hoạt: pip install -r requirements.txt)
+# Cài chính xác bộ thư viện đã kiểm chứng CI:
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
 
 # Cài đặt thư viện giao diện Frontend:
 Push-Location src\frontend
@@ -343,7 +342,9 @@ Phản hồi trả về gồm `answer`, `session_id`, `sources`, `source_metadat
 # Kiểm tra phụ thuộc, lint, unit test và hợp đồng release
 .\.venv\Scripts\python.exe -m pip check
 .\.venv\Scripts\python.exe -m ruff check src scripts evaluation tests
-.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe -m pytest -q                 # nhanh, bỏ test nặng đánh dấu slow
+.\.venv\Scripts\python.exe -m pytest -q -m "" --cov=src --cov-fail-under=70  # đầy đủ như CI
+.\.venv\Scripts\python.exe -m pytest -q tests/retrieval  # chỉ một phân hệ
 .\.venv\Scripts\python.exe scripts\check_reproducible_environment.py
 .\.venv\Scripts\python.exe scripts\check_release_readiness.py --mode offline
 .\.venv\Scripts\python.exe scripts\inspect_runtime_readiness.py
@@ -384,13 +385,14 @@ acne-agent-system/
 ├── evaluation/            # Bộ benchmark 100 câu hỏi RAGAS (dataset, runner, notebook)
 ├── research/              # Các nghiên cứu và thực nghiệm ngoại tuyến lưu trữ lịch sử
 ├── scripts/               # CLI vận hành, khởi tạo DB, kiểm tra readiness/reproducibility
-├── tests/                 # Bộ kiểm thử tự động (pytest)
+├── tests/                 # Pytest theo phân hệ: agent, answer, retrieval, knowledge, api, observability, eval
 ├── data/                  # Manifest nguồn, taxonomy, build manifest (dữ liệu DB bỏ qua Git)
 ├── docs/                  # Tài liệu kỹ thuật chi tiết
-├── docker/                # Dockerfile cho Backend API
-├── requirements.txt       # Danh sách direct dependencies đầy đủ
-├── requirements.lock.txt  # Lock file 196 gói đã qua CI (dùng để cài đặt chuẩn xác)
-├── docker-compose.yml     # Stack 6 container mặc định
+├── docker/                # Dockerfile backend, compose.gpu.yml (bật GPU), compose.observability.yml (Langfuse)
+├── requirements.txt       # Khóa chính xác 196 gói đã qua CI
+├── requirements-runtime.txt # Khóa tối giản cho image Docker backend
+├── pyproject.toml         # Phụ thuộc trực tiếp, cấu hình Ruff/Pytest
+├── docker-compose.yml     # Stack 6 container mặc định (chạy được trên CPU)
 └── .env.example           # Mẫu cấu hình biến môi trường an toàn
 ```
 

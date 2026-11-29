@@ -37,13 +37,13 @@ jobs:
         with:
           python-version: "3.11.9"
           cache: pip
-          cache-dependency-path: requirements.lock.txt
+          cache-dependency-path: requirements.txt
 
       - name: Install locked dependencies
         shell: pwsh
         run: |
           python -m pip install --upgrade pip==26.1.2
-          python -m pip install -r requirements.lock.txt
+          python -m pip install -r requirements.txt
 
       - name: Dependency consistency
         shell: pwsh
@@ -87,7 +87,7 @@ jobs:
       - name: Full test suite
         shell: pwsh
         run: |
-          python -m pytest -q
+          python -m pytest -q -m "" --cov=src --cov-report=term-missing --cov-fail-under=70
 
   frontend:
     name: Frontend contract and build

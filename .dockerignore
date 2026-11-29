@@ -1,8 +1,6 @@
 # Allowlist: never send credentials, datastore files, source corpus or model caches.
 **
-!requirements.lock.txt
-!requirements.runtime.in
-!requirements.runtime.lock.txt
+!requirements-runtime.txt
 !src/
 !src/**
 src/frontend/**
