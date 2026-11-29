@@ -368,6 +368,49 @@ async def check_ollama() -> CheckResult:
         return CheckResult("unavailable", _safe_dependency_error("Ollama", exc))
 
 
+def check_reranker() -> CheckResult:
+    """Báo thiết bị/độ chính xác reranker đang chạy thật, không nạp model trong health.
+
+    Reranker có cơ chế tự hạ cấp (CUDA -> CPU, bfloat16 -> float32) để hệ thống
+    vẫn chạy. Trên CPU, BGE reranker thường vượt timeout nên mọi request âm thầm
+    quay về thứ tự RRF; trước đây ``/health`` không cho thấy điều này. Check là
+    tùy chọn (không đổi trạng thái tổng) vì hệ thống vẫn trả lời được, nhưng
+    ``degraded`` giúp phát hiện ngay container thiếu GPU.
+    """
+
+    from src.retrieval import service as retrieval_service
+    from src.retrieval.reranker import RerankerSettings
+
+    settings = RerankerSettings.from_env()
+    if not settings.enabled:
+        return CheckResult("disabled", "Local reranker is disabled by configuration.")
+    scorer = retrieval_service._process_reranker
+    if scorer is None or getattr(scorer, "_model", None) is None:
+        return CheckResult(
+            "not_loaded",
+            "Local reranker has not been loaded in this process yet.",
+            {"model": settings.model_name, "requested_device": settings.device},
+        )
+    extra = {
+        "model": getattr(scorer, "model_name", settings.model_name),
+        "requested_device": getattr(scorer, "requested_device", settings.device),
+        "device": getattr(scorer, "device", None),
+        "requested_precision": getattr(scorer, "requested_precision", settings.precision),
+        "precision": getattr(scorer, "precision", None),
+    }
+    fallback_reason = getattr(scorer, "device_fallback_reason", None) or getattr(
+        scorer, "precision_fallback_reason", None
+    )
+    if fallback_reason:
+        extra["fallback_reason"] = fallback_reason
+        return CheckResult(
+            "degraded",
+            "Local reranker runs on a fallback device/precision; reranking may exceed its timeout.",
+            extra,
+        )
+    return CheckResult("ok", "Local reranker is loaded on the requested device.", extra)
+
+
 async def _bounded_check(name: str, check_coro: Any) -> CheckResult:
     try:
         return await asyncio.wait_for(check_coro, timeout=PREFLIGHT_CHECK_TIMEOUT_SECONDS)
@@ -403,6 +446,7 @@ async def run_runtime_preflight() -> dict[str, Any]:
         "ollama": ollama_data,
         "embedding": {**embedding.to_dict(), "required": True, "optional": False},
         "generation": {**generation.to_dict(), "required": True, "optional": False},
+        "reranker": {**check_reranker().to_dict(), "required": False, "optional": True},
     }
     check_results = {
         "qdrant": qdrant,

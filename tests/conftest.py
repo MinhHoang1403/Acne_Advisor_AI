@@ -29,3 +29,16 @@ def _reset_process_query_embedding_cache():
     clear_query_embedding_cache()
     yield
     clear_query_embedding_cache()
+
+
+@pytest.fixture(autouse=True)
+def _isolate_shared_google_genai_clients(monkeypatch):
+    """Mỗi test có cache client Google riêng để client giả không rò sang test khác."""
+
+    import weakref
+
+    from src.integrations import google_genai
+
+    monkeypatch.setattr(google_genai, "_SHARED_SYNC_CLIENTS", {})
+    monkeypatch.setattr(google_genai, "_SHARED_ASYNC_CLIENTS", weakref.WeakKeyDictionary())
+    yield

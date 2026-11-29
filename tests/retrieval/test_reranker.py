@@ -377,6 +377,9 @@ async def test_cross_encoder_receives_effective_torch_dtype(
         def __init__(self, _model_name: str, **kwargs: object) -> None:
             captured.update(kwargs)
 
+        def predict(self, pairs, **_kwargs):
+            return [0.5] * len(pairs)
+
     monkeypatch.setattr(sentence_transformers, "CrossEncoder", FakeCrossEncoder)
     monkeypatch.setattr(
         reranker_module,
@@ -404,11 +407,16 @@ async def test_prepare_loads_model_once_and_reuses_it(
     import sentence_transformers
 
     constructions = 0
+    warm_up_batches: list[int] = []
 
     class FakeCrossEncoder:
         def __init__(self, *_args, **_kwargs) -> None:
             nonlocal constructions
             constructions += 1
+
+        def predict(self, pairs, **_kwargs):
+            warm_up_batches.append(len(pairs))
+            return [0.5] * len(pairs)
 
     monkeypatch.setattr(sentence_transformers, "CrossEncoder", FakeCrossEncoder)
     reranker = CandidateReranker(
@@ -416,10 +424,14 @@ async def test_prepare_loads_model_once_and_reuses_it(
     )
 
     await reranker.prepare()
-    await reranker.prepare()
 
     assert constructions == 1
     assert reranker.model_load_count == 1
+    # Startup chạy một lượt suy luận mẫu để request đầu tiên không trả chi phí khởi tạo.
+    assert warm_up_batches == [4]
+
+    await reranker.prepare()
+    assert constructions == 1
 
 
 @pytest.mark.asyncio

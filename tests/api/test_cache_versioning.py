@@ -354,6 +354,56 @@ async def test_cache_store_metadata_has_production_fingerprint_and_v10(
     assert captured["args"][3]["selected_evidence_ids"] == ["chunk-1"]
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("retrieval_status", "trace", "expect_store"),
+    [
+        ("ok", {"channels": {"graph": {"status": "ok"}}, "reranker": {"enabled": True}}, True),
+        ("ok", {"channels": {"graph": {"status": "no_anchors"}}}, True),
+        ("ok", {"channels": {"graph": {"status": "degraded"}}}, False),
+        ("ok", {"reranker": {"enabled": True, "fallback_used": True}}, False),
+        ("degraded_dense", {}, False),
+        ("degraded_bm25", {}, False),
+        ("degraded_retained", {}, False),
+    ],
+)
+async def test_cache_store_skips_answers_built_on_degraded_retrieval(
+    monkeypatch: pytest.MonkeyPatch,
+    retrieval_status: str,
+    trace: dict,
+    expect_store: bool,
+) -> None:
+    """Câu trả lời dựng khi một kênh/reranker lỗi tạm thời không được giữ suốt TTL cache."""
+
+    stored: list[tuple] = []
+
+    async def fake_set_answer_cache(*args, **kwargs):
+        stored.append(args)
+
+    monkeypatch.setattr(cache_node, "set_answer_cache", fake_set_answer_cache)
+    await cache_node.cache_store_node(
+        {
+            "cache_hit": False,
+            "bypass_cache": False,
+            "conversation_context": {"messages": [], "message_count": 0},
+            "cache_reason": "miss",
+            "fallback_applied": False,
+            "retrieval_status": retrieval_status,
+            "retrieval_trace": trace,
+            "user_question": "Mụn đầu đen là gì?",
+            "final_answer": "Mụn đầu đen là nhân mụn mở.",
+            "sources": ["source.pdf"],
+            "answer_quality_report": {"passed": True, "issues": []},
+            "pipeline_fingerprint": "abc123fingerprint",
+            "packed_context": {
+                "items": [{"item_id": "chunk-1", "payload": {"source_id": "source.pdf"}}]
+            },
+        }
+    )
+
+    assert bool(stored) is expect_store
+
+
 def test_graph_rag_fingerprint_default_matches_retriever_default(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

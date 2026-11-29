@@ -37,6 +37,32 @@ def _resolve_cache_model_key(state: ClinicalState) -> tuple[str, str]:
     return provider, model or "unknown"
 
 
+def _retrieval_fully_healthy(state: ClinicalState) -> bool:
+    """Chỉ cache câu trả lời được tạo khi mọi thành phần truy xuất đang hoạt động.
+
+    Exact cache trả lại cùng một câu trả lời trong suốt TTL (mặc định 24 giờ). Nếu
+    lúc sinh câu trả lời một kênh Dense/BM25/Neo4j hoặc reranker đang lỗi tạm thời,
+    bằng chứng chỉ đến từ pipeline thu hẹp; cache nó sẽ tiếp tục phục vụ kết quả suy
+    giảm đó cả khi hệ thống đã phục hồi. Pipeline fingerprint không phân biệt được
+    trường hợp này vì cấu hình không đổi, chỉ trạng thái runtime thay đổi.
+    """
+
+    if state.get("retrieval_status") != "ok":
+        return False
+    trace = state.get("retrieval_trace") or {}
+    if not isinstance(trace, dict):
+        return False
+    graph_channel = (trace.get("channels") or {}).get("graph")
+    # Kênh Graph bị tắt hoặc câu hỏi không có điểm neo là trạng thái hợp lệ; chỉ
+    # lỗi/timeout (``degraded``) mới là suy giảm tạm thời.
+    if isinstance(graph_channel, dict) and graph_channel.get("status") == "degraded":
+        return False
+    reranker = trace.get("reranker") or {}
+    if isinstance(reranker, dict) and reranker.get("enabled") and reranker.get("fallback_used"):
+        return False
+    return True
+
+
 async def cache_lookup_node(state: ClinicalState) -> dict[str, Any]:
     """Đọc exact cache nếu request độc lập và metadata version còn hợp lệ."""
     question = state.get("normalized_question") or state.get("user_question") or ""
@@ -105,7 +131,7 @@ async def cache_store_node(state: ClinicalState) -> dict[str, Any]:
         return {}
     if state.get("llm_fallback_used"):
         return {}
-    if state.get("retrieval_status") not in {"ok", "degraded_dense", "degraded_bm25"}:
+    if not _retrieval_fully_healthy(state):
         return {}
 
     answer = repair_mojibake(state.get("final_answer", ""))

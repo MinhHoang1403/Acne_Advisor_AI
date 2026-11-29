@@ -313,3 +313,46 @@ async def test_preflight_treats_redis_as_optional_runtime_dependency(monkeypatch
     assert result["status"] == "ok"
     assert result["checks"]["redis"]["status"] == "unavailable"
     assert result["checks"]["redis"]["required"] is False
+
+
+@pytest.mark.parametrize(
+    ("scorer", "expected_status"),
+    [
+        (None, "not_loaded"),
+        (
+            SimpleNamespace(
+                _model=object(), model_name="m", requested_device="cuda", device="cuda",
+                requested_precision="bfloat16", precision="bfloat16",
+                device_fallback_reason=None, precision_fallback_reason=None,
+            ),
+            "ok",
+        ),
+        (
+            SimpleNamespace(
+                _model=object(), model_name="m", requested_device="cuda", device="cpu",
+                requested_precision="bfloat16", precision="float32",
+                device_fallback_reason="cuda_unavailable",
+                precision_fallback_reason="bfloat16_requires_cuda",
+            ),
+            "degraded",
+        ),
+    ],
+)
+def test_reranker_health_reports_effective_device(monkeypatch, scorer, expected_status):
+    """Container thiếu GPU phải hiện ra ở /health thay vì âm thầm rơi về thứ tự RRF."""
+
+    from src.retrieval import service as retrieval_service
+
+    monkeypatch.setenv("RERANKER_ENABLED", "true")
+    monkeypatch.setattr(retrieval_service, "_process_reranker", scorer)
+    result = preflight.check_reranker().to_dict()
+
+    assert result["status"] == expected_status
+    if expected_status == "degraded":
+        assert result["device"] == "cpu"
+        assert result["fallback_reason"] == "cuda_unavailable"
+
+
+def test_reranker_health_reports_disabled(monkeypatch):
+    monkeypatch.setenv("RERANKER_ENABLED", "false")
+    assert preflight.check_reranker().status == "disabled"
