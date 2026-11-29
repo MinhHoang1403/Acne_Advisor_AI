@@ -167,6 +167,32 @@ async def test_chat_endpoint_maps_agent_timeout_to_504(monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_decision_provider_outage_returns_retryable_503_not_a_fallback_answer(monkeypatch):
+    """Gemini lỗi ở bước quyết định phải trả 503 như bước sinh, không lưu câu dự phòng."""
+
+    from src.agent import action_decision as decision_module
+
+    async def unavailable(**_: object) -> dict:
+        raise ProviderUnavailableError("Google GenAI provider returned retryable HTTP 503.")
+
+    persisted: list[object] = []
+
+    async def fake_persist(**kwargs):
+        persisted.append(kwargs)
+
+    monkeypatch.setenv("CACHE_ENABLED", "false")
+    monkeypatch.setattr(decision_module, "generate_llm_response", unavailable)
+    monkeypatch.setattr(app_module, "_persist_chat_to_db", fake_persist)
+    app_module.active_requests.clear()
+    async with AsyncClient(transport=ASGITransport(app=app_module.app), base_url="http://test") as client:
+        response = await client.post("/chat", json={"message": "Mụn đầu đen là gì?"})
+
+    assert response.status_code == 503
+    assert response.json()["detail"]["code"] == "provider_unavailable"
+    assert persisted == []
+
+
+@pytest.mark.asyncio
 async def test_cache_store_skips_provider_fallback(monkeypatch):
     calls: list[object] = []
 

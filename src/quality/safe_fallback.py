@@ -10,15 +10,24 @@ from pydantic import BaseModel, ConfigDict
 from src.agent.answer_formatting import assess_structural_quality
 
 
-SAFE_FALLBACK_FLOW_VERSION = "safe_fallback_flow_v4"
+SAFE_FALLBACK_FLOW_VERSION = "safe_fallback_flow_v5"
 
-# Câu từ chối chung theo văn phong tư vấn lịch sự, thấu cảm để người dùng không bị hụt hẫng.
+# Câu dùng khi hệ thống thật sự không tìm được bằng chứng đủ cho câu hỏi.
 GENERIC_NON_SAFETY_FALLBACK_ANSWER = (
     "Cảm ơn bạn đã đặt câu hỏi. Với vấn đề này, mình chưa có đủ cơ sở y khoa rõ ràng "
     "để tư vấn chính xác nên không muốn trả lời phỏng đoán dễ gây hiểu nhầm cho bạn. "
     "Bạn có thể chia sẻ cụ thể hơn tình trạng da hoặc khía cạnh bạn đang quan tâm "
     "(như loại mụn, biểu hiện trên da hay hoạt chất đang dùng), hoặc trao đổi trực tiếp "
     "với bác sĩ da liễu để được kiểm tra kỹ hơn nhé."
+)
+
+# Câu dùng khi truy xuất không khả dụng hoặc model trả về câu trả lời hỏng. Nguyên
+# nhân là sự cố kỹ thuật tạm thời chứ không phải thiếu cơ sở y khoa, nên không được
+# dùng câu "chưa đủ cơ sở y khoa" (dễ khiến người dùng hiểu sai và không thử lại).
+SERVICE_UNAVAILABLE_FALLBACK_ANSWER = (
+    "Xin lỗi bạn, hệ thống đang gặp sự cố kỹ thuật tạm thời nên chưa thể tra cứu và "
+    "tổng hợp câu trả lời đáng tin cậy cho câu hỏi này. Bạn vui lòng thử gửi lại sau "
+    "ít phút nhé."
 )
 
 _FALLBACK_REASON_LABELS: dict[str, str] = {
@@ -157,10 +166,11 @@ def build_safe_fallback_answer(
     effective_reason = reason_code or _FALLBACK_REASON_BY_TYPE.get(fallback_type)
     if effective_reason in {
         "provider_unavailable",
-        "insufficient_evidence",
         "retrieval_unavailable",
         "generation_unavailable",
     }:
+        return SERVICE_UNAVAILABLE_FALLBACK_ANSWER
+    if effective_reason == "insufficient_evidence":
         return GENERIC_NON_SAFETY_FALLBACK_ANSWER
 
     if fallback_type == "empty_query":
@@ -215,6 +225,7 @@ def fallback_type_for_reason(reason_code: FallbackReasonCode) -> FallbackType:
 __all__ = [
     "SAFE_FALLBACK_FLOW_VERSION",
     "GENERIC_NON_SAFETY_FALLBACK_ANSWER",
+    "SERVICE_UNAVAILABLE_FALLBACK_ANSWER",
     "FallbackType",
     "FallbackReasonCode",
     "SafeFallbackDecision",

@@ -530,19 +530,19 @@ def test_decision_prompt_exposes_exact_validator_evidence_identity() -> None:
 
 
 @pytest.mark.asyncio
-async def test_action_provider_failure_keeps_provider_unavailable_reason(
+async def test_action_provider_failure_is_raised_not_abstained(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    from src.resilience.exceptions import ProviderUnavailableError
+
     async def unavailable(**_: object) -> dict[str, Any]:
         raise RuntimeError("provider unavailable")
 
     monkeypatch.setattr(decision_module, "generate_llm_response", unavailable)
-    result = await select_agent_action(
-        {"normalized_question": "Mụn đầu đen là gì?", "retrieval_attempt": 0}
-    )
-
-    assert result["next_action"] == "abstain"
-    assert result["fallback_reason_code"] == "provider_unavailable"
+    with pytest.raises(ProviderUnavailableError):
+        await select_agent_action(
+            {"normalized_question": "Mụn đầu đen là gì?", "retrieval_attempt": 0}
+        )
 
 
 def test_generate_without_evidence_is_rejected() -> None:

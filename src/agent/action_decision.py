@@ -12,6 +12,7 @@ module này. Muốn đổi luật thực thi, bắt đầu từ ``agent/action_p
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import re
@@ -40,6 +41,7 @@ from src.quality.safe_fallback import (
 )
 from src.resilience.budget import DeadlineBudget
 from src.resilience.contracts import RuntimeResilienceSettings, runtime_resilience_settings_from_env
+from src.resilience.exceptions import ProviderUnavailableError, RuntimeResilienceError
 
 logger = logging.getLogger(__name__)
 
@@ -165,30 +167,12 @@ def build_agent_decision_prompt(state: ClinicalState) -> tuple[str, str]:
     return system_prompt, json.dumps(payload, ensure_ascii=False, sort_keys=True)
 
 
-def _provider_failure_metadata(exc: BaseException) -> dict[str, Any]:
-    """Lấy trace fallback đã sanitize từ provider failure, không lộ raw payload."""
-
-    metadata: dict[str, Any] = {"error": sanitize_fallback_reason(exc)}
-    fallback_chain = getattr(exc, "fallback_chain", None)
-    if isinstance(fallback_chain, list):
-        metadata["fallback_chain"] = [
-            dict(entry) for entry in fallback_chain if isinstance(entry, dict)
-        ]
-    requested_provider = getattr(exc, "requested_provider", None)
-    requested_model = getattr(exc, "requested_model", None)
-    if isinstance(requested_provider, str):
-        metadata["requested_provider"] = requested_provider
-    if isinstance(requested_model, str):
-        metadata["requested_model"] = requested_model
-    metadata["fallback_used"] = False
-    return metadata
-
-
 async def select_agent_action(state: ClinicalState) -> dict[str, Any]:
     """Hỏi model một action rồi áp dụng các giới hạn deterministic bằng Python.
 
-    Nếu provider, JSON parsing hoặc validation lỗi, hàm fail closed sang
-    ``abstain``; nó không tự suy diễn một action thay thế từ keyword.
+    Provider lỗi thì ném ``RuntimeResilienceError`` để API trả 503/504 có thể thử
+    lại. Output không đúng schema hoặc bị policy bác thì fail closed sang
+    ``abstain``; hàm không tự suy diễn một action thay thế từ keyword.
     """
 
     started = time.perf_counter()
@@ -217,16 +201,19 @@ async def select_agent_action(state: ClinicalState) -> dict[str, Any]:
             "model": response.get("model"),
             "fallback_used": bool(response.get("fallback_used")),
         }
+    except asyncio.CancelledError:
+        raise
     except Exception as exc:
-        logger.warning("Agent action decision failed safely: %s", sanitize_fallback_reason(exc))
-        validated = AgentDecision(
-            action="abstain",
-            retrieval_query=None,
-            missing_evidence=None,
-            reason_code="cannot_safely_proceed",
-        )
-        provider_metadata = _provider_failure_metadata(exc)
-        fallback_reason_code = "provider_unavailable"
+        # Provider không phản hồi (timeout, 429/5xx, quota, lỗi mạng) là sự cố hạ tầng
+        # tạm thời, không phải quyết định ngữ nghĩa. Trước đây nhánh này giả thành
+        # ``abstain`` và người dùng nhận câu "chưa đủ cơ sở y khoa", được lưu vào lịch
+        # sử, trong khi lỗi cùng loại ở bước sinh câu trả lời lại trả HTTP 503. Nay cả
+        # hai bước cùng ném lỗi resilience để API trả 503/504 có thể thử lại. Output
+        # sai schema của model (nhánh ``else`` bên dưới) vẫn fail closed sang abstain.
+        logger.warning("Agent action provider failed: %s", sanitize_fallback_reason(exc))
+        if isinstance(exc, RuntimeResilienceError):
+            raise
+        raise ProviderUnavailableError("Action decision provider unavailable.") from exc
     else:
         try:
             decision = parse_agent_decision(response.get("text"))
@@ -248,7 +235,7 @@ async def select_agent_action(state: ClinicalState) -> dict[str, Any]:
             validated = _invalid_action_abstention()
             provider_metadata["error"] = sanitize_fallback_reason(exc)
 
-    if validated.action == "abstain" and fallback_reason_code is None:
+    if validated.action == "abstain":
         if (
             validated.reason_code == "evidence_gap"
             and state.get("fallback_reason_code") == "retrieval_unavailable"
@@ -285,12 +272,6 @@ async def select_agent_action(state: ClinicalState) -> dict[str, Any]:
         updates["retrieval_query"] = effective_query
     if fallback_reason_code:
         updates["fallback_reason_code"] = fallback_reason_code
-    if provider_metadata.get("fallback_chain") is not None:
-        updates["fallback_chain"] = provider_metadata["fallback_chain"]
-    if provider_metadata.get("requested_provider") is not None:
-        updates["requested_provider"] = provider_metadata["requested_provider"]
-    if provider_metadata.get("requested_model") is not None:
-        updates["requested_model"] = provider_metadata["requested_model"]
     return updates
 
 

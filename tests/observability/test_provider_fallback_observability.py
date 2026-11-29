@@ -10,7 +10,7 @@ from src.resilience.exceptions import ProviderUnavailableError
 async def test_agent_decision_preserves_failed_provider_fallback_trace(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Provider failure trace remains visible after the Agent fails closed."""
+    """Provider failure trace stays on the raised error for API telemetry."""
 
     error = ProviderUnavailableError("fallback provider unavailable")
     error.requested_provider = "gemini"  # type: ignore[attr-defined]
@@ -37,17 +37,17 @@ async def test_agent_decision_preserves_failed_provider_fallback_trace(
 
     monkeypatch.setattr(decision_module, "generate_llm_response", fail_with_trace)
 
-    result = await decision_module.select_agent_action(
-        {
-            "normalized_question": "Mụn đầu đen là gì?",
-            "retrieval_attempt": 0,
-            "allow_model_fallback": True,
-        }
-    )
+    with pytest.raises(ProviderUnavailableError) as exc_info:
+        await decision_module.select_agent_action(
+            {
+                "normalized_question": "Mụn đầu đen là gì?",
+                "retrieval_attempt": 0,
+                "allow_model_fallback": True,
+            }
+        )
 
-    assert result["next_action"] == "abstain"
-    assert result["fallback_reason_code"] == "provider_unavailable"
-    assert result["requested_provider"] == "gemini"
-    assert result["requested_model"] == "gemini-3.5-flash-lite"
-    assert [entry["status"] for entry in result["fallback_chain"]] == ["failed", "failed"]
-    assert result["agent_decision"]["fallback_chain"] == result["fallback_chain"]
+    raised = exc_info.value
+    assert raised is error
+    assert raised.requested_provider == "gemini"  # type: ignore[attr-defined]
+    assert raised.requested_model == "gemini-3.5-flash-lite"  # type: ignore[attr-defined]
+    assert [entry["status"] for entry in raised.fallback_chain] == ["failed", "failed"]  # type: ignore[attr-defined]
