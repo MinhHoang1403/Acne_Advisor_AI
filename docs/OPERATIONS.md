@@ -55,7 +55,17 @@ docker compose stop
 
 CPU-only hosts use `docker compose up -d` without the GPU override. The configured
 CUDA scorer reports its CPU/FP32 fallback when CUDA is unavailable; explicitly set
-`RERANKER_DEVICE=cpu` if CPU operation is intended. Do not raise API worker count:
+`RERANKER_DEVICE=cpu` if CPU operation is intended.
+
+On a GPU host, forgetting the override is silent at the API level: measured in the
+backend container on 2026-11-29, the CPU/FP32 BGE reranker exceeded its 8 s timeout
+on every request, so all answers used plain RRF order and each request waited the
+full 8 s. Set `COMPOSE_FILE=docker-compose.yml;docker/compose.gpu.yml` in `.env`
+(use `:` instead of `;` on Linux/macOS) so every `docker compose` command includes
+the GPU file, and check `/health` → `checks.reranker`: `ok` means the model is on
+the requested device, `degraded` shows the effective device and fallback reason.
+At startup the backend runs one warm-up inference so the first user request does
+not pay CUDA initialisation (previously the first two requests timed out). Do not raise API worker count:
 each additional process would duplicate model memory and bypass process-local locks.
 
 | Service | Host loopback port | Internal address |

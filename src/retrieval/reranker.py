@@ -255,9 +255,24 @@ class CandidateReranker:
             return
 
     async def prepare(self) -> None:
-        """Load the process model before the API accepts its first request."""
+        """Nạp model và chạy một lượt suy luận khởi động trước request đầu tiên.
 
-        await asyncio.to_thread(self._get_model)
+        Chỉ nạp trọng số là chưa đủ: lần ``predict`` đầu tiên trên CUDA còn phải khởi
+        tạo context, cấp phát bộ nhớ và nạp kernel, nên đo thực tế trong container hai
+        request đầu sau khi khởi động đều vượt timeout 8 s và rơi về thứ tự RRF, rồi
+        các request sau chỉ mất 1,6–2,5 s. Chạy một lượt suy luận mẫu lúc startup
+        (model warmup, như ``model_warmup`` của NVIDIA Triton Inference Server:
+        https://docs.nvidia.com/deeplearning/triton-inference-server/user-guide/docs/user_guide/model_configuration.html#model-warmup)
+        chuyển chi phí đó ra khỏi request của người dùng.
+        """
+
+        await asyncio.to_thread(self._warm_up)
+
+    def _warm_up(self) -> None:
+        self._get_model()
+        # Cặp mẫu dài cỡ một chunk thật để kernel cho độ dài chuỗi thường gặp được nạp.
+        sample_passage = "acne vulgaris treatment evidence " * 120
+        self._predict([("acne treatment", sample_passage)] * min(4, self.settings.batch_size))
 
     def _predict(self, pairs: list[tuple[str, str]]) -> Sequence[float]:
         model = self._get_model()
