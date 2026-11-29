@@ -32,7 +32,7 @@ DEFAULT_ANSWER_CACHE_VERSION = "v10"
 DEFAULT_ANSWER_FORMATTING_CONTRACT_VERSION = (
     "bounded_list_and_terminal_qualifier_formatting"
 )
-DEFAULT_SAFE_FALLBACK_FLOW_VERSION = "safe_fallback_flow_v4"
+DEFAULT_SAFE_FALLBACK_FLOW_VERSION = "safe_fallback_flow_v5"
 DEFAULT_PROMPT_VERSION = "requested_scope_medical_prompt"
 DEFAULT_EVIDENCE_GROUNDING_VERSION = "evidence_grounded_runtime_v2"
 DEFAULT_SOURCE_NORMALIZATION_VERSION = "source_normalization_v2"
@@ -160,7 +160,12 @@ def build_pipeline_version_manifest(
         "safety_policy_version": SAFETY_POLICY_VERSION,
         "safe_fallback_flow_version": _effective_contract_version(
             value("SAFE_FALLBACK_FLOW_VERSION", DEFAULT_SAFE_FALLBACK_FLOW_VERSION),
-            legacy={"safe_fallback_flow_v1", "safe_fallback_flow_v2", "safe_fallback_flow_v3"},
+            legacy={
+                "safe_fallback_flow_v1",
+                "safe_fallback_flow_v2",
+                "safe_fallback_flow_v3",
+                "safe_fallback_flow_v4",
+            },
             default=DEFAULT_SAFE_FALLBACK_FLOW_VERSION,
         ),
         "runtime_resilience_version": "bounded_retry_runtime_v1",

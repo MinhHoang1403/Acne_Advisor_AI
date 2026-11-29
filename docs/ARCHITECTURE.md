@@ -145,13 +145,15 @@ boundary, not to a hidden runtime verifier model.
 | --- | --- |
 | Safety match | Produce the source-mapped system response and bypass cache/model/retrieval/generation. |
 | Exact cache unavailable or miss | Continue through the normal graph; cache failure is non-fatal. |
-| Invalid or unavailable ActionDecision | Fail closed to abstention or the owned infrastructure fallback within the request budget. |
+| Invalid ActionDecision output (malformed JSON, schema or policy violation) | Fail closed to abstention within the request budget. |
+| ActionDecision provider unavailable (timeout, 429/5xx, quota, network) | Raise the runtime resilience error; the API returns a retryable HTTP 503/504 and persists nothing, the same as a generation provider failure. |
 | One retrieval channel fails | Continue with the other channel and record degraded status. The answer is returned but never written to the exact answer cache, so a temporary outage is not served for the whole cache TTL. The same applies when the Neo4j channel is `degraded` or the reranker fell back to RRF order. |
 | Both channels fail with retained retry candidates | Rerank and repack retained candidates. |
 | Both channels fail without retained candidates | Return a retrieval-owned error/fallback; never invent evidence. |
 | BGE load/inference/timeout failure | Preserve deterministic pre-reranker RRF order and record the fallback. |
 | No provenance-complete packed evidence | Retry when legally proposed and budget remains; otherwise abstain. |
-| Generation provider failure | Use only the configured bounded provider fallback, then a safe owned fallback. |
+| Generation provider failure | Use only the configured bounded provider fallback; if every target fails, the API returns a retryable HTTP 503/504 and persists nothing. |
+| Retrieval unavailable after the bounded retry, or empty/broken generated draft | Return the owned "temporary technical problem, please retry" fallback, distinct from the "not enough medical evidence" fallback used for a genuine evidence gap. |
 | Invalid citation/source mention | Remove the invalid source mention from the presented answer. |
 | Blocking generation structure (empty, truncated, incomplete final sentence, empty heading, malformed sentence join) | Replace the draft with the owned safe fallback before presentation. |
 | Verifier error (requested-entity omission, off-scope entity, missing provenance) | Keep the answer, mark the report failed, skip the answer-cache write and expose the issue codes in response metadata; the verifier is structural and does not override generation. |

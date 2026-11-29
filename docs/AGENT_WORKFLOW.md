@@ -22,8 +22,15 @@ whitespace normalization are not agent actions.
 Semantic abstention keeps two meanings separate: `out_of_scope` is reserved
 for questions unrelated to acne or related skincare, while `evidence_gap`
 means an in-scope request could not be supported at the requested specificity.
-Infrastructure failures remain safe fallbacks with provider, retrieval, or
-generation ownership; they are not presented as missing medical knowledge.
+Infrastructure failures are never presented as missing medical knowledge. A
+model provider that does not respond (timeout, HTTP 429/5xx, quota, network) at
+either the action-decision or the generation step raises a runtime resilience
+error, which the API maps to a retryable HTTP 503/504; nothing is persisted.
+Retrieval outages that survive the bounded retry, and generated drafts that are
+empty or structurally broken, return the owned "temporary technical problem,
+please retry" fallback. Only a genuine `evidence_gap` returns the
+"not enough medical evidence" fallback. Malformed action JSON from a responding
+model still fails closed to abstention.
 
 `retrieve` calls the typed `retrieve_evidence` tool. `assess` proves only that at
 least one item has non-empty text and source identity. It does not prove medical

@@ -15,6 +15,7 @@ from src.agent.action_policy import (
     validate_action_proposal,
 )
 from src.agent.nodes import workflow
+from src.resilience.exceptions import ProviderTimeoutError, ProviderUnavailableError
 
 
 ACTIONS = ("retrieve", "retry", "generate", "abstain")
@@ -328,23 +329,45 @@ async def test_safety_and_cache_precedence_skip_decision_while_normal_miss_calls
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("error", [TimeoutError("timeout"), RuntimeError("unavailable")])
-async def test_provider_failures_preserve_provider_unavailable_fallback(
+@pytest.mark.parametrize(
+    ("error", "expected_type"),
+    [
+        (ProviderTimeoutError("timeout"), ProviderTimeoutError),
+        (ProviderUnavailableError("503"), ProviderUnavailableError),
+        (RuntimeError("unavailable"), ProviderUnavailableError),
+    ],
+)
+async def test_provider_failures_surface_as_retryable_infrastructure_errors(
     monkeypatch: pytest.MonkeyPatch,
     error: Exception,
+    expected_type: type[Exception],
 ) -> None:
+    """Provider lỗi không được giả thành abstention 'thiếu bằng chứng'."""
+
     async def fail(**_: object) -> dict[str, object]:
         raise error
 
     monkeypatch.setattr(decision_module, "generate_llm_response", fail)
+    with pytest.raises(expected_type):
+        await decision_module.select_agent_action(
+            {"normalized_question": "Mụn là gì?", "retrieval_attempt": 0}
+        )
+
+
+@pytest.mark.asyncio
+async def test_malformed_action_output_still_fails_closed_to_abstention(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def malformed(**_: object) -> dict[str, object]:
+        return {"text": "not json", "provider": "gemini", "model": "m", "fallback_used": False}
+
+    monkeypatch.setattr(decision_module, "generate_llm_response", malformed)
     result = await decision_module.select_agent_action(
         {"normalized_question": "Mụn là gì?", "retrieval_attempt": 0}
     )
 
     assert result["next_action"] == "abstain"
-    assert result["agent_decision"]["reason_code"] == "cannot_safely_proceed"
-    assert result["fallback_reason_code"] == "provider_unavailable"
-    assert result["agent_decision"]["policy_validation"] is None
+    assert result["fallback_reason_code"] != "provider_unavailable"
 
 
 @pytest.mark.asyncio

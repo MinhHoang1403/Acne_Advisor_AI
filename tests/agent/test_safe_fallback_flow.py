@@ -14,6 +14,7 @@ from src.observability.versioning import (
 from src.quality.safe_fallback import (
     GENERIC_NON_SAFETY_FALLBACK_ANSWER,
     SAFE_FALLBACK_FLOW_VERSION,
+    SERVICE_UNAVAILABLE_FALLBACK_ANSWER,
     build_safe_fallback_answer,
     decide_generation_fallback,
     fallback_reason_label,
@@ -133,22 +134,24 @@ def test_safe_fallback_answers_are_generic_infrastructure_messages() -> None:
 
 
 @pytest.mark.parametrize(
-    ("fallback_type", "reason_code"),
+    ("fallback_type", "reason_code", "expected"),
     [
-        ("no_retrieval_evidence", "insufficient_evidence"),
-        ("provider_error", "provider_unavailable"),
-        ("retrieval_error", "retrieval_unavailable"),
-        ("invalid_generation", "generation_unavailable"),
+        ("no_retrieval_evidence", "insufficient_evidence", GENERIC_NON_SAFETY_FALLBACK_ANSWER),
+        ("provider_error", "provider_unavailable", SERVICE_UNAVAILABLE_FALLBACK_ANSWER),
+        ("retrieval_error", "retrieval_unavailable", SERVICE_UNAVAILABLE_FALLBACK_ANSWER),
+        ("invalid_generation", "generation_unavailable", SERVICE_UNAVAILABLE_FALLBACK_ANSWER),
     ],
 )
-def test_non_safety_fallbacks_share_the_canonical_user_message(
+def test_service_failures_and_missing_evidence_use_distinct_messages(
     fallback_type: str,
     reason_code: str,
+    expected: str,
 ) -> None:
-    assert (
-        build_safe_fallback_answer(fallback_type, reason_code=reason_code)
-        == GENERIC_NON_SAFETY_FALLBACK_ANSWER
-    )
+    """Sự cố kỹ thuật không được báo thành 'chưa đủ cơ sở y khoa'."""
+
+    assert build_safe_fallback_answer(fallback_type, reason_code=reason_code) == expected
+    assert "cơ sở y khoa" not in SERVICE_UNAVAILABLE_FALLBACK_ANSWER
+    assert "thử" in SERVICE_UNAVAILABLE_FALLBACK_ANSWER
 
 
 def test_safety_and_scope_fallbacks_remain_distinct() -> None:

@@ -241,7 +241,7 @@ def test_changed_semantic_contract_versions_partition_cache_without_v11() -> Non
         current["answer_formatting_contract_version"]
         == "bounded_list_and_terminal_qualifier_formatting"
     )
-    assert current["safe_fallback_flow_version"] == "safe_fallback_flow_v4"
+    assert current["safe_fallback_flow_version"] == "safe_fallback_flow_v5"
     assert current["agent_decision_version"] == "direct_proposition_support_action_decision"
     assert (
         current["safety_policy_version"]
