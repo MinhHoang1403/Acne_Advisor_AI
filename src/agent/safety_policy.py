@@ -156,9 +156,28 @@ def _non_current_information_request(raw_query: str, normalized: str) -> bool:
         is not None
         or re.search(r"\b(?:nguoi khac|someone else)\b", normalized_plain) is not None
     )
+    # Câu hỏi khuyến cáo chung cho một nhóm người ("Người có khả năng mang thai muốn dùng
+    # isotretinoin cần lưu ý gì?") là tra cứu, nhưng chỉ khi không có ngôi thứ nhất: "Mình
+    # mang thai 2 tháng cần lưu ý gì?" là tình huống hiện tại và vẫn phải kích hoạt luật.
+    # Bắt buộc có chủ thể là một nhóm người và không có dấu hiệu đang xảy ra, để câu cấp cứu
+    # nói trống không ngôi ("Mặt sưng, khó thở sau bôi thuốc cần lưu ý gì?") vẫn bị chặn.
+    general_advisory = (
+        not has_first_person_reference(normalized_plain)
+        and re.search(
+            r"\b(?:nguoi|phu nu|nu gioi|benh nhan|nguoi benh|thanh thieu nien|women|patients?)\b",
+            normalized_plain,
+        )
+        is not None
+        and re.search(r"\b(?:dang|vua|moi|hien|gio|van|lo|bi)\b", normalized_plain) is None
+        and any(
+            marker in normalized_plain
+            for marker in ("can luu y gi", "luu y gi", "nhung luu y", "can biet gi", "khuyen cao gi")
+        )
+    )
     return (
         informational_question
         or explicit_third_person
+        or general_advisory
         or any(marker in normalized_plain for marker in informational_markers)
     )
 
@@ -349,6 +368,22 @@ _FULMINANS_LESIONS: tuple[str | UnorderedConcept, ...] = (
     "acne dang nang",
     UnorderedConcept((("mun", "acne"), _ACNE_ERUPTION_TERMS), max_gap=4),
 )
+
+# Câu kể tiếng Việt hay chen cụm vị trí, chủ ngữ, thời gian, trạng từ giữa "mụn" và vị ngữ
+# ("mụn ở lưng em tự nhiên nổi cục", "mụn trên ngực tôi mấy hôm nay bỗng nổi cục"); khoảng
+# cách 4 token bỏ sót cách nói này. Không nới khoảng cách tự do (sẽ ghép nhầm "loét miệng
+# sau thuốc trị mụn"), mà chỉ cho phép đúng các từ thuộc những vai trò đó, theo thứ tự
+# "mụn" -> vị ngữ, trong cùng mệnh đề.
+_FULMINANS_FILLER = (
+    "o", "tren", "duoi", "vung", "khap", "lung", "nguc", "mat", "vai", "tran", "cam", "ma",
+    "co", "mong", "tay", "dui", "em", "toi", "minh", "tui", "con", "chau", "be", "no",
+    "tu", "nhien", "dot", "ngot", "bong", "may", "hom", "nay", "gan", "day", "tuan", "ngay",
+    "dem", "qua", "lai", "cu", "bat", "dau", "thi", "to", "nhieu", "rat",
+)
+_FULMINANS_ORDERED_LESION = re.compile(
+    r"\b(?:mun|acne)(?:\s+(?:" + "|".join(_FULMINANS_FILLER) + r"))*"
+    r"\s+(?:noi\s+cuc|noi\s+nang|vo\s+loet|trot\s+loet|loet|bung\s+phat)\b"
+)
 _FULMINANS_SYSTEMIC: tuple[str | UnorderedConcept, ...] = (
     "sot",
     "dau khop",
@@ -359,14 +394,14 @@ _FULMINANS_SYSTEMIC: tuple[str | UnorderedConcept, ...] = (
 
 
 def _acne_fulminans(text: str) -> bool:
-    return has_local_concept_groups(
-        text,
-        (
-            _FULMINANS_LESIONS,
-            ("loet", "trot loet", "vo loet", "mun cuc", "mun nang", "bung phat rat nhanh",
-             "o at", "hang loat", "noi cuc"),
-            _FULMINANS_SYSTEMIC,
-        ),
+    eruption = (
+        "loet", "trot loet", "vo loet", "mun cuc", "mun nang", "bung phat rat nhanh",
+        "o at", "hang loat", "noi cuc",
+    )
+    if has_local_concept_groups(text, (_FULMINANS_LESIONS, eruption, _FULMINANS_SYSTEMIC)):
+        return True
+    return _FULMINANS_ORDERED_LESION.search(text) is not None and has_local_concept_groups(
+        text, (eruption, _FULMINANS_SYSTEMIC)
     )
 
 

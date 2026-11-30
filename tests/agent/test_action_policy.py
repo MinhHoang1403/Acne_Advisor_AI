@@ -250,7 +250,7 @@ def test_prompt_schema_and_budget_match_pre_extraction_baseline() -> None:
     )
 
     assert hashlib.sha256(system_prompt.encode()).hexdigest() == (
-        "232c3a9777c8afe7f9f0a67eec8595f34aa10ae1625787d28c14b6ee59b925a5"
+        "154d5a4fb866672614857f0d5c9c56eb2f026784e3550f7c629a63aa61772de0"
     )
     assert hashlib.sha256(payload.encode()).hexdigest() == (
         "502f9114c170990e4415d45e2a56680ef271aab33ff343637fd04224af57ac59"

@@ -340,7 +340,13 @@ def is_prescription_execution_request(text: str) -> bool:
     normalized = normalize_text(text)
     if not has_first_person_reference(normalized):
         return False
-    if any(
+    # "Bác sĩ kê giúp em ..." là lời nhờ gọi trực tiếp (vocative), không phải kể lại đơn đã
+    # kê ("bác sĩ đã kê cho em ..."); chỉ bỏ qua cụm "bac si ke" khi không có dạng nhờ này.
+    vocative_request = (
+        re.search(r"\bbac si\s+(?:oi\s+)?ke\s+(?:giup|ho|dum|di)\b", normalized) is not None
+        and re.search(r"\b(?:da|vua|moi|roi)\b", normalized) is None
+    )
+    if not vocative_request and any(
         marker in normalized
         for marker in (
             "bac si da",
