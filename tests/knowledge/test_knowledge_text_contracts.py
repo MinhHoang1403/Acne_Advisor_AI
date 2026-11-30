@@ -127,3 +127,30 @@ Choose one of the following options:
 
     assert len(child_chunks) == 2
     assert all("Choose one of the following options:" in chunk.text for chunk in child_chunks)
+
+
+def test_front_matter_artifacts_are_rejected() -> None:
+    """Nhãn chú thích đứng riêng và khối danh sách tác giả là thông tin bố cục/thư mục."""
+
+    assert is_noisy_chunk("Table IV.") == (True, "caption_label_only")
+    assert is_noisy_chunk("Figure 2") == (True, "caption_label_only")
+    assert is_noisy_chunk("Bảng 3.") == (True, "caption_label_only")
+    byline = (
+        "Guidelines of care for the management of acne vulgaris Rachel V. Reynolds, MD "
+        "(Co-Chair),a Howa Yeung, MD, MSc,b Carol E. Cheng, MD,c Fran Cook-Bolden, MD,d"
+    )
+    assert is_noisy_chunk(byline) == (True, "author_byline")
+
+
+def test_front_matter_rules_keep_clinical_text_with_captions_or_author_names() -> None:
+    for text in (
+        # Nhãn bảng có kèm nội dung chú thích.
+        "Table IV. Recommendations for isotretinoin monitoring",
+        # Đoạn y khoa có trích dẫn tác giả vẫn còn nội dung.
+        "Rachel V. Reynolds, MD, Howa Yeung, MD, and Carol E. Cheng, MD reported that "
+        "topical retinoids reduce comedonal lesions and recommended them as first-line "
+        "therapy for mild acne in adolescents and adults.",
+        # "MD" trong phân tích gộp là mean difference, không phải học vị.
+        "Mean papule count at cycle 6: MD: 2.9 [0.2, 5.6], 1 study, n= 80.",
+    ):
+        assert is_noisy_chunk(text) == (False, "")

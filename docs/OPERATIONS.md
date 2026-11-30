@@ -119,7 +119,7 @@ the cache mount and `docker compose exec backend python -c "import torch; print(
 Never delete data or rebuild the knowledge index to fix DNS, GPU or credential
 errors. Retry just FE/BE with `docker compose ... up -d --no-deps backend frontend`;
 use the same GPU override as the original start. Check the active identity through
-`/api/health` -> `checks.qdrant.knowledge_build_id`, and verify counts 968/32 through
+`/api/health` -> `checks.qdrant.knowledge_build_id`, and verify counts 965/32 through
 Qdrant's API. No new database mounts or named data volumes are needed.
 
 ### Runtime audit and operational limits

@@ -430,56 +430,56 @@
     },
     "knowledge_alias": "acne_knowledge",
     "lexical_graph": {
-      "build_id": "b768fae999391f47760a",
+      "build_id": "7f5511b8dda3979a5552",
       "catalog_hash": "d924326072b1f27393dfdbc1af82ad0f9819e0797a598aa3c55a194a4fcb6de5",
       "counts": {
-        "chunks": 968,
+        "chunks": 965,
         "documents": 53,
         "facets": 26,
-        "has_chunk_edges": 968,
-        "has_facet_edges": 971,
+        "has_chunk_edges": 965,
+        "has_facet_edges": 970,
         "interaction_edges": 9,
         "mentions_entity_edges": 2345,
-        "next_chunk_edges": 915,
+        "next_chunk_edges": 912,
         "published_edges": 53,
         "sources": 53
       },
       "validation": {
         "actual_nodes": {
           "ClinicalFacet": 26,
-          "KnowledgeChunk": 968,
+          "KnowledgeChunk": 965,
           "KnowledgeDocument": 53,
           "KnowledgeSource": 53
         },
         "actual_relationships": {
           "CLINICAL_INTERACTION": 9,
-          "HAS_CHUNK": 968,
-          "HAS_CLINICAL_FACET": 971,
+          "HAS_CHUNK": 965,
+          "HAS_CLINICAL_FACET": 970,
           "MENTIONS_ENTITY": 2345,
-          "NEXT_CHUNK": 915,
+          "NEXT_CHUNK": 912,
           "PUBLISHED_DOCUMENT": 53
         },
-        "build_id": "b768fae999391f47760a",
+        "build_id": "7f5511b8dda3979a5552",
         "errors": [],
         "expected_nodes": {
           "ClinicalFacet": 26,
-          "KnowledgeChunk": 968,
+          "KnowledgeChunk": 965,
           "KnowledgeDocument": 53,
           "KnowledgeSource": 53
         },
         "expected_relationships": {
           "CLINICAL_INTERACTION": 9,
-          "HAS_CHUNK": 968,
-          "HAS_CLINICAL_FACET": 971,
+          "HAS_CHUNK": 965,
+          "HAS_CLINICAL_FACET": 970,
           "MENTIONS_ENTITY": 2345,
-          "NEXT_CHUNK": 915,
+          "NEXT_CHUNK": 912,
           "PUBLISHED_DOCUMENT": 53
         },
         "layer": "neo4j_lexical_graph",
         "passed": true
       }
     },
-    "rollback_root": "empty_bootstrap",
+    "rollback_root": "data/backups/pre-7f5511b8-20261130-111257",
     "validation": {
       "errors": [],
       "layers": [
@@ -510,7 +510,7 @@
                 "SRC_5c4bdbc5c15db721870e": 20,
                 "SRC_60f29fe257f5c0b499cd": 1,
                 "SRC_67c0f55e892a8e82dacf": 3,
-                "SRC_6b5e3bcce530f7e156cd": 64,
+                "SRC_6b5e3bcce530f7e156cd": 61,
                 "SRC_78c5eae4625dcf538014": 3,
                 "SRC_7a7b276b830c39f29a11": 5,
                 "SRC_8512b5439d1a3215bd14": 3,
@@ -575,7 +575,7 @@
               "errors": [],
               "layer": "qdrant",
               "passed": true,
-              "points": 968
+              "points": 965
             },
             {
               "bm25_smoke_ids": [
@@ -600,7 +600,7 @@
           "errors": [],
           "layer": "qdrant",
           "passed": true,
-          "points": 968
+          "points": 965
         },
         {
           "bm25_smoke_ids": [
@@ -1033,40 +1033,69 @@
             "HAS_SIDE_EFFECT": 0,
             "USED_FOR": 0
           }
+        },
+        {
+          "actual_nodes": {
+            "ClinicalFacet": 26,
+            "KnowledgeChunk": 965,
+            "KnowledgeDocument": 53,
+            "KnowledgeSource": 53
+          },
+          "actual_relationships": {
+            "CLINICAL_INTERACTION": 9,
+            "HAS_CHUNK": 965,
+            "HAS_CLINICAL_FACET": 970,
+            "MENTIONS_ENTITY": 2345,
+            "NEXT_CHUNK": 912,
+            "PUBLISHED_DOCUMENT": 53
+          },
+          "build_id": "7f5511b8dda3979a5552",
+          "errors": [],
+          "expected_nodes": {
+            "ClinicalFacet": 26,
+            "KnowledgeChunk": 965,
+            "KnowledgeDocument": 53,
+            "KnowledgeSource": 53
+          },
+          "expected_relationships": {
+            "CLINICAL_INTERACTION": 9,
+            "HAS_CHUNK": 965,
+            "HAS_CLINICAL_FACET": 970,
+            "MENTIONS_ENTITY": 2345,
+            "NEXT_CHUNK": 912,
+            "PUBLISHED_DOCUMENT": 53
+          },
+          "layer": "neo4j_lexical_graph",
+          "passed": true
         }
       ],
       "passed": true
     }
   },
-  "build_id": "b768fae999391f47760a",
+  "build_id": "7f5511b8dda3979a5552",
   "cache": {
     "entity_embeddings": {
-      "cache_hits": 0,
-      "cache_misses": 32,
-      "provider_calls": 2,
+      "cache_hits": 32,
+      "cache_misses": 0,
+      "provider_calls": 0,
       "retry_count": 0
     },
     "knowledge_embeddings": {
-      "cache_hits": 0,
-      "cache_misses": 968,
-      "provider_calls": 61,
+      "cache_hits": 965,
+      "cache_misses": 0,
+      "provider_calls": 0,
       "retry_count": 0
-    },
-    "legacy_dense_reuse": {
-      "incompatible": 0,
-      "loaded": 0,
-      "unreadable": 0
     },
     "parsed_hits": 1,
     "parsed_total": 1
   },
   "collections": {
     "entity_logical": "acne_entities",
-    "entity_physical": "acne_entities__b768fae999391f47760a",
+    "entity_physical": "acne_entities__7f5511b8dda3979a5552",
     "knowledge_logical": "acne_knowledge",
-    "knowledge_physical": "acne_knowledge__b768fae999391f47760a"
+    "knowledge_physical": "acne_knowledge__7f5511b8dda3979a5552"
   },
-  "contract_hash": "3757bedc2774f4897362451c793d9bcdd3cb155eb3746b370d5ad5620bdae241",
+  "contract_hash": "07cc8d07c4fb51eca188dd3a1ec73cb35576a2ebc075927a3ce5eee35f0ec1fa",
   "contracts": {
     "bm25": {
       "configuration": {
@@ -1101,7 +1130,7 @@
       "task_type": null
     },
     "entity_card": "narrow_source_backed_entity_cards",
-    "filter": "proof_only_artifact_filter",
+    "filter": "proof_only_artifact_filter_with_front_matter",
     "graph": "deterministic_source_backed_taxonomy_graph",
     "normalization": "unicode_nfc_lf_confirmed_nice_artifacts",
     "parser": {
@@ -1130,26 +1159,26 @@
     "entities": 32,
     "graph_nodes": 32,
     "graph_relationships": 27,
-    "knowledge_chunks": 968,
+    "knowledge_chunks": 965,
     "sources": 1
   },
-  "created_at": "2026-11-19T03:09:01.490705+00:00",
-  "git_commit": "ee8aff3ac1c12b0273186aaaacdaa191401abd3a",
+  "created_at": "2026-11-30T04:18:27.109927+00:00",
+  "git_commit": "dbd2e9f534f0cfdd20a7a40c50a09b9ce3ba48d2",
   "phase1_frozen": true,
   "schema": "phase1_build_manifest",
   "source_manifest_hash": "fbd6d95329b75de940be621e58aa331807849ffa6184a95d0a344f63c71a43dd",
   "sources": [
     {
-      "chunk_count": 968,
+      "chunk_count": 965,
       "content_hash": "1333459ae25194ac580fc3b1ba31e097e6fed14413242bfe9d02899907fc499c",
-      "filtered_artifact_count": 0,
+      "filtered_artifact_count": 3,
       "normalized_output_hash": "368893fadec70d8e1b75640a3ef88cce0cb9670cf2def667c88af08c72baf182",
       "parsed_output_hash": "01a1dfbe397405e7020c9b039fbba020d45ffbb2306f0dff7ef170d2679e3851",
       "source_id": "acne_data_source"
     }
   ],
   "status": "activated",
-  "structural_hash": "8c3942c4f05e9a534ac5aadf1ac22466b845211dabc33e4a66c30c3a29ced039",
+  "structural_hash": "7e3de96c8b55b6ddb85a8bbac55e555326b9db42066bac3721e56e47e2255b56",
   "taxonomy_hash": "0fce290b2dbea500b9f2aaa59452b4af0cfb8ba606783d9b6de48ffc7471d763",
   "validation": {
     "errors": [],
@@ -1178,7 +1207,7 @@
           "SRC_5c4bdbc5c15db721870e": 20,
           "SRC_60f29fe257f5c0b499cd": 1,
           "SRC_67c0f55e892a8e82dacf": 3,
-          "SRC_6b5e3bcce530f7e156cd": 64,
+          "SRC_6b5e3bcce530f7e156cd": 61,
           "SRC_78c5eae4625dcf538014": 3,
           "SRC_7a7b276b830c39f29a11": 5,
           "SRC_8512b5439d1a3215bd14": 3,
@@ -1238,7 +1267,7 @@
         "errors": [],
         "layer": "qdrant",
         "passed": true,
-        "points": 968
+        "points": 965
       },
       {
         "bm25_smoke_ids": [

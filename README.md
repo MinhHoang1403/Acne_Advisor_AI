@@ -47,7 +47,7 @@ Hệ thống tiếp nhận câu hỏi tiếng Việt qua giao diện web, thực
 
 Hệ thống tích hợp bộ benchmark chuẩn **100 kịch bản tiếng Việt** tại [`evaluation/dataset.json`](evaluation/dataset.json) (84 câu có bằng chứng thuộc 6 nhóm chủ đề lâm sàng + 16 câu kiểm thử từ chối/cảnh báo an toàn; bao phủ 5 dạng hội thoại gồm đơn lượt, ngôn ngữ đời thường người bệnh, cầu nối biệt dược thương mại, hội thoại nối tiếp đa lượt có `conversation_history` và từ chối an toàn) theo khung **RAGAS** (*Retrieval Augmented Generation Assessment*, Es et al., 2023, `arXiv:2309.15217`).
 
-Để tránh thiên vị tự chấm, quá trình đánh giá tách biệt hoàn toàn giữa **System LLM** (`gemini-3.5-flash-lite`) và **Judge LLM độc lập** qua NVIDIA NIM (judge chính `nvidia/nemotron-3.5-super-vl-120b-a12b`; dự phòng `mistralai/mistral-large-4-1t-a52b` → `nvidia/nemotron-3-ultra-550b-a55b`), embedding `models/gemini-embedding-2`, trên Knowledge Build **`b768fae999391f47760a`**.
+Để tránh thiên vị tự chấm, quá trình đánh giá tách biệt hoàn toàn giữa **System LLM** (`gemini-3.5-flash-lite`) và **Judge LLM độc lập** qua NVIDIA NIM (judge chính `nvidia/nemotron-3.5-super-vl-120b-a12b`; dự phòng `mistralai/mistral-large-4-1t-a52b` → `nvidia/nemotron-3-ultra-550b-a55b`), embedding `models/gemini-embedding-2`, trên Knowledge Build **`7f5511b8dda3979a5552`**.
 
 > **Chưa có kết quả hiện hành.** Kết quả cũ (chạy ngày 2026-11-27) đã được gỡ vì hệ thống đã thay đổi sau đó (thứ tự luật an toàn, định danh pipeline) nên không còn đại diện cho code hiện tại. Bảng điểm sẽ được cập nhật sau **một lần chạy đánh giá đầy đủ duy nhất** khi việc chỉnh sửa hệ thống hoàn tất, gồm bộ 100 ca RAGAS và các cấu hình ablation trong `evaluation/ablation.py`.
 
@@ -73,7 +73,7 @@ Hệ thống tách biệt rạch ròi giữa **quy trình chuẩn bị kho tri t
 | **Xếp hạng lại (Reranker)** | `BAAI/bge-reranker-v2-m3` | Chấm điểm cặp câu hỏi–đoạn văn & mở rộng bảng kế cận (`NEXT_CHUNK`) trên GPU/CPU |
 | **Lưu trữ hội thoại** | PostgreSQL | Lưu phiên chat và nội dung tin nhắn |
 | **Cache phản hồi** | Redis (v10) | Exact cache câu trả lời đủ điều kiện theo phiên bản pipeline |
-| **Đồ thị tri thức 2 tầng** | Neo4j, EntityCards | Đồ thị chuẩn hóa 32 thực thể thuốc + đồ thị từ vựng/lâm sàng 968 đoạn tri thức |
+| **Đồ thị tri thức 2 tầng** | Neo4j, EntityCards | Đồ thị chuẩn hóa 32 thực thể thuốc + đồ thị từ vựng/lâm sàng 965 đoạn tri thức |
 
 > [!IMPORTANT]
 > Mọi đoạn chứng cứ từ kênh đồ thị Neo4j (`KnowledgeChunk`) đều được đồng bộ 1-1 từ đúng các đoạn văn bản đã kiểm duyệt trong Qdrant (`point_id == chunk_id`), đi qua RRF và BGE Reranker trước khi đóng gói ngữ cảnh; hệ thống **tuyệt đối không** dùng siêu dữ liệu rời rạc chưa có nguồn để tự suy diễn y khoa.
@@ -130,14 +130,14 @@ flowchart TD
 
 ## 4. Kho tri thức & dữ liệu
 
-Thông tin build đang kích hoạt được lưu trong [`data/knowledge_build_manifest.json`](data/knowledge_build_manifest.json) với mã định danh **`b768fae999391f47760a`**:
+Thông tin build đang kích hoạt được lưu trong [`data/knowledge_build_manifest.json`](data/knowledge_build_manifest.json) với mã định danh **`7f5511b8dda3979a5552`**:
 
 | Tài sản tri thức | Quy mô / cấu hình hiện hành |
 | --- | --- |
 | **Gói nguồn chuẩn hóa** | 1 gói nguồn tổng hợp ([`Acne_data_source.json`](sample_data/Acne_data_source.json), quy tụ **53 nguồn y khoa**) |
-| **Knowledge chunks** | **968 đoạn** văn bản y khoa chuẩn hóa |
+| **Knowledge chunks** | **965 đoạn** văn bản y khoa chuẩn hóa |
 | **EntityCards** | **32 thẻ** thực thể |
-| **Đồ thị Neo4j (2 tầng)** | **1.132 node / 5.288 quan hệ** (gồm **32 node / 27 quan hệ** thực thể gốc + **968 `KnowledgeChunk`**, **53 nguồn/tài liệu**, **26 `ClinicalFacet`**) |
+| **Đồ thị Neo4j (2 tầng)** | **1.129 node / 5.281 quan hệ** (gồm **32 node / 27 quan hệ** thực thể gốc + **965 `KnowledgeChunk`**, **53 nguồn/tài liệu**, **26 `ClinicalFacet`**) |
 | **Vector Dense** | `models/gemini-embedding-2`, **3.072 chiều**, khoảng cách `cosine` |
 | **Vector Sparse** | **BM25 gốc của Qdrant** (tokenizer `word`, lowercase + ASCII folding) |
 | **Alias logic** | `acne_knowledge`, `acne_entities` |

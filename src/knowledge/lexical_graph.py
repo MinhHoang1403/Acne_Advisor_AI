@@ -639,7 +639,7 @@ _COMPILED_FACET_PATTERNS = _build_compiled_facet_patterns()
 
 # Cầu nối biệt dược thương mại phổ biến tại Việt Nam & quốc tế sang thực thể chuẩn
 # trên Neo4j mà KHÔNG sửa đổi file đóng băng data/taxonomy/drug_aliases.yaml
-# (bảo toàn tuyệt đối mã định danh build b768fae999391f47760a).
+# (sửa file taxonomy sẽ đổi mã định danh build và buộc phải build lại toàn bộ kho).
 # Thành phần hoạt chất lấy theo nhãn/hồ sơ sản phẩm. Các biệt dược ít phổ biến đã
 # được đối chiếu ngày 2026-11-29:
 # - Azaduo (adapalene 0,1% + benzoyl peroxide 2,5%, SĐK QLĐB-684-18):
