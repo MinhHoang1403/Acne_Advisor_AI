@@ -396,11 +396,21 @@ async def run_system_on_dataset(
     provider_retry_delay_seconds: float = 12.0,
     case_delay_seconds: float = 0.8,
     checkpoint_path: Path | None = None,
+    min_case_interval_seconds: float = 12.0,
 ) -> list[dict[str, Any]]:
     """Chạy trực tiếp hệ thống ``run_clinical_agent`` trên từng ca đánh giá.
 
     Tắt đọc cache (``bypass_cache=True``) để mỗi lần đánh giá phản ánh đúng chất lượng
     truy hồi và sinh câu trả lời hiện hành của hệ thống. Hỗ trợ lưu checkpoint từng ca.
+
+    ``min_case_interval_seconds`` là khoảng cách tối thiểu giữa thời điểm bắt đầu hai
+    ca liên tiếp. Gemini Free Tier giới hạn 15 request/phút cho mỗi model
+    (``GenerateRequestsPerMinutePerProjectPerModel-FreeTier``, trả về trong lỗi 429;
+    https://ai.google.dev/gemini-api/docs/rate-limits). Một ca thường gọi model 3 lần
+    (2 lần chọn action + 1 lần sinh), nên 60 / 15 × 3 = 12 s giữ đúng hạn mức. Sau
+    khi dùng lại Gemini client, một ca chỉ còn ~6–7 s; chỉ nghỉ ``case_delay_seconds``
+    cố định sẽ vượt hạn mức và gây hàng loạt lỗi 429 làm hỏng ca đánh giá. Đặt 0 khi
+    dùng gói trả phí có hạn mức cao hơn.
     """
 
     from src.agent.graph import run_clinical_agent
@@ -427,6 +437,7 @@ async def run_system_on_dataset(
             cached_by_sig = {}
 
     records: list[dict[str, Any]] = []
+    previous_case_started: float | None = None
     for idx, case in enumerate(cases, 1):
         sig = _case_system_signature(
             case,
@@ -454,6 +465,11 @@ async def run_system_on_dataset(
                 )
             continue
 
+        if previous_case_started is not None and min_case_interval_seconds > 0:
+            wait = min_case_interval_seconds - (time.perf_counter() - previous_case_started)
+            if wait > 0:
+                await asyncio.sleep(wait)
+        previous_case_started = time.perf_counter()
         started = time.perf_counter()
         error_text: str | None = None
         result: dict[str, Any] = {}

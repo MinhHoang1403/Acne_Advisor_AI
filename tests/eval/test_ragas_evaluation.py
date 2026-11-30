@@ -221,6 +221,7 @@ async def test_run_system_on_dataset_fails_fast_on_daily_quota_exhaustion(
             llm_model="gemini-3.5-flash-lite",
             max_provider_retries=2,
             provider_retry_delay_seconds=0.01,
+            min_case_interval_seconds=0.0,
         )
 
     assert calls == 1
@@ -322,7 +323,9 @@ async def test_multi_turn_case_passes_history_and_closes_judge_clients(
     monkeypatch.setattr("evaluation.ragas_runner._warmup_reranker", fake_warmup)
     monkeypatch.setattr("src.agent.graph.run_clinical_agent", fake_run_agent)
 
-    sys_records = await run_system_on_dataset(loaded_cases, case_delay_seconds=0.0)
+    sys_records = await run_system_on_dataset(
+        loaded_cases, case_delay_seconds=0.0, min_case_interval_seconds=0.0
+    )
     assert len(captured_agent_kwargs["conversation_history"]) == 2
     assert sys_records[0]["standalone_question"].startswith("Isotretinoin")
 
@@ -513,3 +516,47 @@ def test_summary_marks_scores_without_recorded_judge_as_unknown() -> None:
     }
     summary = summarize_evaluation([record], judge_model="judge/primary")
     assert summary["judge_model_usage"] == {"unknown": 4}
+
+
+@pytest.mark.asyncio
+async def test_run_system_on_dataset_spaces_case_starts_for_provider_rpm(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Ca nhanh vẫn phải cách nhau đủ để không vượt 15 request/phút của Free Tier."""
+
+    from evaluation import ragas_runner
+    from evaluation.ragas_runner import EvaluationCase, run_system_on_dataset
+
+    clock = {"now": 0.0}
+    waits: list[float] = []
+
+    async def fake_sleep(seconds: float) -> None:
+        waits.append(round(seconds, 3))
+        clock["now"] += seconds
+
+    async def fake_warmup() -> None:
+        return None
+
+    async def fake_run_agent(**kwargs: Any) -> dict[str, Any]:
+        clock["now"] += 5.0  # mỗi ca chạy 5 s, nhanh hơn khoảng cách tối thiểu
+        return {"answer": "ok", "agent_decision": {"action": "generate"}}
+
+    monkeypatch.setattr(ragas_runner.time, "perf_counter", lambda: clock["now"])
+    monkeypatch.setattr(ragas_runner.asyncio, "sleep", fake_sleep)
+    monkeypatch.setattr("evaluation.ragas_runner._warmup_reranker", fake_warmup)
+    monkeypatch.setattr("src.agent.graph.run_clinical_agent", fake_run_agent)
+
+    cases = [
+        EvaluationCase(
+            case_id=f"PACE-{index}",
+            category="symptoms_and_types",
+            user_input=f"Câu hỏi {index}",
+            reference="Tham chiếu.",
+            expected_behavior="answer",
+        )
+        for index in range(3)
+    ]
+    await run_system_on_dataset(cases, case_delay_seconds=0.0, min_case_interval_seconds=12.0)
+
+    # Ca 2 và 3 phải chờ thêm 7 s để mỗi ca bắt đầu cách ca trước 12 s.
+    assert waits == [7.0, 7.0]
