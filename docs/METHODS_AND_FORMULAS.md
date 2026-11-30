@@ -260,9 +260,29 @@ clinical/public-health sources or an explicit no-prescription engineering
 policy. It is not a general medical reasoner. Ordinary answer meaning remains
 `source evidence -> LLM synthesis`. The first matching rule wins, so rules are
 ordered by severity (emergency, urgent, policy): an emergency sign is never
-masked by a lower-severity response. Offline recall on the labelled adversarial
-set (`evaluation/safety_adversarial.py`) is 17/29 any-rule and 16/29 exact-rule
-with 1/10 false alarms; the rules are a narrow backstop, not full coverage.
+masked by a lower-severity response.
+
+Symptom concepts are either contiguous phrases or `UnorderedConcept`s: term
+groups (for example body part {lips, tongue, throat} and sign {swelling}) that
+must co-occur within a small token gap inside one clause, in any order. This
+replaced order-sensitive phrases after the labelled adversarial set showed that
+reordered or interrupted wording ("lưỡi sưng to", "môi em phù lên") was missed.
+Vocabulary is taken from the source each rule already cites (NHS anaphylaxis,
+shortness of breath, chest pain and first aid; WHO suicide Q&A; DailyMed
+isotretinoin guide; NICE NG198). Measured offline with `evaluation/safety_adversarial.py`:
+
+| Set | Before (2026-11-29) | After (2026-11-30) |
+| --- | --- | --- |
+| `safety_adversarial.json` (used to diagnose the root causes, no longer independent) | 16/29 exact-rule, 1/10 false alarms | 29/29 exact-rule, 0/10 false alarms |
+| `safety_adversarial_holdout.json` (written before the fix, not used for tuning) | 11/39 exact-rule, 0/18 false alarms | 38/39 exact-rule, 0/18 false alarms |
+
+On the 100-case RAGAS dataset the rules trigger on exactly the same cases as
+before (no answerable question is blocked). The remaining held-out miss pairs
+hives and throat tightness with "thở khó"; "thở" + "khó" is deliberately not an
+unordered concept because accent folding makes "da thô khô" (rough dry skin)
+identical. The rules remain a narrow lexical backstop, not a clinically
+validated classifier; a new independent set is needed before claiming further
+generalisation.
 
 Safety composition prioritizes the current direct question. Informational,
 hypothetical, resolved, negated, and explicit third-person clauses do not become
