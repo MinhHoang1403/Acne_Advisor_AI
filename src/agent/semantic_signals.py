@@ -9,10 +9,30 @@ from __future__ import annotations
 import re
 import unicodedata
 from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
 from functools import lru_cache
 from itertools import product
 
 from src.knowledge.normalizer import DrugEntityNormalizer
+
+
+@dataclass(frozen=True)
+class UnorderedConcept:
+    """Khái niệm ghép từ nhiều nhóm từ, xuất hiện theo thứ tự bất kỳ trong một mệnh đề.
+
+    Mỗi nhóm cần ít nhất một cụm xuất hiện; các cụm liền kề nhau cách tối đa
+    ``max_gap`` token và không vượt qua ranh giới mệnh đề. Ví dụ bộ phận
+    {môi, lưỡi, họng} + biểu hiện {sưng, phù} khớp cả "sưng lưỡi", "lưỡi sưng to"
+    lẫn "môi em phù lên". Trước đây concept chỉ là cụm liền nhau đúng thứ tự,
+    nên đảo trật tự hoặc chèn một từ là bỏ sót (đo trên bộ đối kháng held-out:
+    bắt đúng 11/39 ca nguy hiểm trước khi sửa).
+    """
+
+    term_groups: tuple[tuple[str, ...], ...]
+    max_gap: int = 3
+
+
+Concept = str | UnorderedConcept
 
 
 NEGATION_TOKENS = frozenset({"khong", "chua", "not", "never"})
@@ -36,6 +56,10 @@ CURRENT_STATE_MARKERS = (
     "den gio van",
     "tu hom qua",
     "tu toi qua",
+    "tu sang",
+    "tu trua",
+    "tu chieu",
+    "den gio",
     "hien",
     "nhung gio",
     "gio minh",
@@ -97,7 +121,11 @@ ORDINARY_SKINCARE_TERMS = (
     "cham soc",
     "routine",
 )
-BREATHING_DIFFICULTY_CONCEPTS = (
+# Khó thở theo NHS "Shortness of breath" và "Anaphylaxis" (breathing difficulties,
+# fast shallow breathing, wheezing): https://www.nhs.uk/symptoms/shortness-of-breath/ ,
+# https://www.nhs.uk/conditions/anaphylaxis/ . Gồm cách nói thường ngày và tiếng Anh;
+# khái niệm ghép bắt cả "thở ... không nổi/không được/khó" khi có từ xen giữa.
+BREATHING_DIFFICULTY_CONCEPTS: tuple[Concept, ...] = (
     "kho tho",
     "hut hoi",
     "tho khong du hoi",
@@ -107,6 +135,18 @@ BREATHING_DIFFICULTY_CONCEPTS = (
     "ngat tho",
     "tho rit",
     "tho khong ra hoi",
+    "tho doc",
+    "tho hon hen",
+    "tuc tho",
+    "shortness of breath",
+    "short of breath",
+    "trouble breathing",
+    "difficulty breathing",
+    "breathless",
+    "wheezing",
+    # Không ghép "thở" với "khó": sau khi bỏ dấu, "da thô khô" cũng thành "tho ... kho".
+    UnorderedConcept((("tho",), ("khong noi", "khong duoc", "khong ra")), max_gap=2),
+    UnorderedConcept((("can t", "cannot", "unable to"), ("breathe",)), max_gap=2),
 )
 
 
@@ -122,7 +162,17 @@ def normalize_text(value: str, *, preserve_boundaries: bool = False) -> str:
     accentless = "".join(
         character for character in decomposed if unicodedata.category(character) != "Mn"
     )
-    return " ".join(re.sub(r"[^a-z0-9]+", " ", accentless).split())
+    folded = " ".join(re.sub(r"[^a-z0-9]+", " ", accentless).split())
+    # "từng cơn/đợt/lúc…" (phân phối, triệu chứng đang tái diễn) và "từng" (đã từng, quá
+    # khứ) đều thành "tung" sau khi bỏ dấu. Đổi nghĩa phân phối thành token riêng để
+    # "ngực nhói từng cơn, thở dốc" không bị coi là chuyện đã qua.
+    # Token thay thế không trùng bất kỳ từ tiếng Việt bỏ dấu nào (tránh "moi" = môi/mới).
+    return _DISTRIBUTIVE_TUNG.sub(r"phanphoi \1", folded)
+
+
+_DISTRIBUTIVE_TUNG = re.compile(
+    r"\btung (con|dot|luc|chut|dem|buoi|nhip|hoi|khi|lan)\b"
+)
 
 
 def contains_bounded_sequence(
@@ -152,20 +202,20 @@ def contains_bounded_sequence(
     return bool(ends)
 
 
-def has_active_symptom(text: str, concepts: Iterable[str]) -> bool:
+def has_active_symptom(text: str, concepts: Iterable[Concept]) -> bool:
     """Trả true khi ít nhất một occurrence của symptom đang hoạt động."""
 
     tokens = normalize_text(text).split()
     return any(
         _occurrence_is_active(tokens, start, end)
         for concept in concepts
-        for start, end in _phrase_spans(tokens, normalize_text(concept).split())
+        for start, end in _concept_spans(tokens, concept)
     )
 
 
 def has_local_concept_groups(
     text: str,
-    concept_groups: Sequence[Iterable[str]],
+    concept_groups: Sequence[Iterable[Concept]],
     *,
     active_group_indexes: Iterable[int] | None = None,
     required_owner: bool | None = None,
@@ -185,10 +235,7 @@ def has_local_concept_groups(
             {
                 (start, end, _nearest_subject_owner(tokens, start))
                 for concept in concepts
-                for start, end in _phrase_spans(
-                    tokens,
-                    normalize_text(concept).split(),
-                )
+                for start, end in _concept_spans(tokens, concept)
                 if group_index not in active_indexes
                 or _occurrence_is_active(tokens, start, end)
             }
@@ -216,7 +263,7 @@ def has_local_concept_groups(
 
 def has_first_person_reference(
     text: str,
-    related_concepts: Iterable[str] | None = None,
+    related_concepts: Iterable[Concept] | None = None,
 ) -> bool:
     """Nhận diện ngôi thứ nhất, có thể ràng buộc ownership với concept gần nó."""
 
@@ -229,13 +276,13 @@ def has_first_person_reference(
     return any(
         _span_has_first_person_owner(tokens, start)
         for concept in related_concepts
-        for start, _ in _phrase_spans(tokens, normalize_text(concept).split())
+        for start, _ in _concept_spans(tokens, concept)
     )
 
 
 def has_medication_related_active_symptom(
     text: str,
-    concepts: Iterable[str],
+    concepts: Iterable[Concept],
     *,
     max_distance: int = 16,
 ) -> bool:
@@ -248,7 +295,7 @@ def has_medication_related_active_symptom(
     active_symptoms = [
         (start, end)
         for concept in concepts
-        for start, end in _phrase_spans(tokens, normalize_text(concept).split())
+        for start, end in _concept_spans(tokens, concept)
         if _occurrence_is_active(tokens, start, end)
     ]
     for event_start, event_end in _medication_event_spans(tokens):
@@ -256,7 +303,10 @@ def has_medication_related_active_symptom(
             symptom_owner = _nearest_subject_owner(tokens, symptom_start)
             if symptom_owner is False:
                 continue
-            if symptom_owner is None and _nearest_subject_owner(tokens, event_start) is not True:
+            # Tiếng Việt thường lược chủ ngữ ("vừa uống thuốc xong giờ thở không được").
+            # Khi cả sự kiện dùng thuốc lẫn triệu chứng không gắn với ai, người nói là
+            # chủ thể; chỉ loại khi sự kiện thuộc rõ người khác (ngôi thứ ba).
+            if symptom_owner is None and _nearest_subject_owner(tokens, event_start) is False:
                 continue
             distance = max(0, max(event_start, symptom_start) - min(event_end, symptom_end))
             if distance > max_distance:
@@ -432,7 +482,19 @@ def _is_personalized_quantitative_dose_selection(text: str) -> bool:
             )
             for span in _phrase_spans(tokens, marker.split())
         ]
-        if not (delegation_spans and medication_spans and quantity_spans and dosing_spans):
+        if not (medication_spans and quantity_spans and dosing_spans):
+            continue
+        # Nêu cân nặng của chính mình rồi hỏi số lượng ("tôi nặng 60kg thì uống mấy viên")
+        # là nhờ chọn liều cá nhân: liều isotretinoin tính theo mg/kg cân nặng (DailyMed).
+        joined = " ".join(tokens)
+        personal_body_weight = re.search(
+            r"\b(?:toi|minh|em|tui)\s+(?:nang|can nang(?:\s+la)?)\s+\d+\s*(?:kg|ky|can)\b"
+            r"|\bcan nang\s+(?:cua\s+)?(?:toi|minh|em|tui)\s+(?:la\s+)?\d+",
+            joined,
+        )
+        if personal_body_weight is not None:
+            return True
+        if not delegation_spans:
             continue
 
         for delegation_start, delegation_end in delegation_spans:
@@ -760,6 +822,10 @@ def _canonical_medication_phrases() -> tuple[tuple[str, ...], ...]:
             if norm_alias:
                 phrases.add(tuple(norm_alias.split()))
     phrases.add(("thuoc",))
+    # Danh từ chung chỉ thuốc mà người bệnh hay dùng thay cho tên hoạt chất ("viên kháng
+    # sinh bác sĩ kê"). Không thêm "viên" đứng riêng: bỏ dấu sẽ trùng "bệnh viện".
+    for generic in ("khang sinh", "antibiotic", "antibiotics", "pill", "pills", "tablet"):
+        phrases.add(tuple(generic.split()))
     return tuple(sorted(phrases, key=lambda phrase: (-len(phrase), phrase)))
 
 
@@ -833,7 +899,10 @@ def _has_medication_symptom_relation(
     event_prefix_relation = _event_prefix_has_temporal_relation(event_prefix_tokens)
     between_relation = any(
         marker in between
-        for marker in ("xong", "thi", "roi", "sau do", "bat dau", "den gio van")
+        for marker in ("xong", "thi", "roi", "sau do", "bat dau", "den gio van", "lat sau")
+    ) or (
+        # Khoảng thời gian trôi qua sau khi dùng thuốc: "được 30 phút", "tầm 1 tiếng".
+        re.search(r"\b\d+\s+(?:phut|tieng|gio|ngay)\b", between) is not None
     )
     if event_before_symptom:
         has_ordered_relation = event_prefix_relation or between_relation
@@ -872,7 +941,8 @@ def _has_medication_symptom_relation(
 def _event_prefix_has_temporal_relation(tokens: list[str]) -> bool:
     """Khớp relation marker ngay trước event, có thể xen một owner ngôi thứ nhất."""
 
-    for marker in ("sau khi", "sau luc", "tu sau"):
+    # "bắt đầu uống X" cũng là mốc khởi đầu: triệu chứng kể sau nó xảy ra sau khi dùng thuốc.
+    for marker in ("sau khi", "sau luc", "tu sau", "bat dau"):
         marker_tokens = marker.split()
         if tokens[-len(marker_tokens) :] == marker_tokens:
             return True
@@ -883,6 +953,39 @@ def _event_prefix_has_temporal_relation(tokens: list[str]) -> bool:
         ):
             return True
     return False
+
+
+def _concept_spans(tokens: list[str], concept: Concept) -> list[tuple[int, int]]:
+    """Vị trí xuất hiện của một concept: cụm liền nhau hoặc khái niệm ghép không thứ tự."""
+
+    if isinstance(concept, str):
+        return _phrase_spans(tokens, normalize_text(concept).split())
+    group_spans = [
+        sorted(
+            {
+                span
+                for term in group
+                for span in _phrase_spans(tokens, normalize_text(term).split())
+            }
+        )
+        for group in concept.term_groups
+    ]
+    if not group_spans or any(not spans for spans in group_spans):
+        return []
+    boundaries = {CLAUSE_BOUNDARY, SOFT_CLAUSE_BOUNDARY}
+    found: set[tuple[int, int]] = set()
+    for candidate in product(*group_spans):
+        ordered = sorted(candidate)
+        # Các nhóm phải là những cụm tách biệt, liền kề nhau trong giới hạn max_gap.
+        if any(nxt[0] < prev[1] for prev, nxt in zip(ordered, ordered[1:])):
+            continue
+        if any(nxt[0] - prev[1] > concept.max_gap for prev, nxt in zip(ordered, ordered[1:])):
+            continue
+        start, end = ordered[0][0], max(span[1] for span in ordered)
+        if boundaries.intersection(tokens[start:end]):
+            continue
+        found.add((start, end))
+    return sorted(found)
 
 
 def _phrase_spans(tokens: list[str], phrase: list[str]) -> list[tuple[int, int]]:
@@ -914,6 +1017,8 @@ def _phrase_ends(
 
 __all__ = [
     "BREATHING_DIFFICULTY_CONCEPTS",
+    "Concept",
+    "UnorderedConcept",
     "contains_bounded_sequence",
     "has_active_symptom",
     "has_first_person_reference",

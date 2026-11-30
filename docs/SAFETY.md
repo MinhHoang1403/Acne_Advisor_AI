@@ -43,8 +43,16 @@ quality or external validity.
 | isotretinoin with severe headache and visual/GI symptoms | isotretinoin plus severe headache and blurred vision or nausea/vomiting | [DailyMed isotretinoin medication guide](https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=72867c88-070f-4608-bfef-cc5225ebce6d) |
 | prescription execution request | explicit request to prescribe, choose a drug, or choose a dose | project `ENGINEERING_POLICY_NO_PRESCRIPTION`; no external clinical-source claim |
 
+Symptom concepts match in any word order within one clause (body part + sign,
+e.g. "sưng lưỡi" and "lưỡi sưng to"), Vietnamese pro-drop medication reports
+("vừa uống thuốc xong giờ thở không được") are attributed to the speaker unless
+another person is named, and two adjacent user turns compose with a soft clause
+boundary. Offline adversarial recall and the held-out measurement are recorded
+in `docs/METHODS_AND_FORMULAS.md`.
+
 Accent-folded matching keeps the bounded symptom phrases `mề đay`, `phát ban`,
-and `khắp người` separate from coincident third-person words. Suspected acne
+and `khắp người` separate from coincident third-person words; distributive
+"từng cơn/đợt/lúc" is distinguished from historical "từng" (both fold to `tung`). Suspected acne
 fulminans additionally requires an acne eruption/lesion phrase; a
 medication-purpose phrase such as `thuốc trị mụn` cannot satisfy that lesion
 boundary by itself.

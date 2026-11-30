@@ -18,6 +18,7 @@ from typing import Any, Callable, Iterable, Literal
 
 from src.agent.semantic_signals import (
     BREATHING_DIFFICULTY_CONCEPTS,
+    UnorderedConcept,
     contains_bounded_sequence,
     has_active_symptom,
     has_first_person_reference,
@@ -29,7 +30,7 @@ from src.agent.semantic_signals import (
 
 SafetySeverity = Literal["policy", "urgent", "emergency"]
 SAFETY_POLICY_VERSION = (
-    "source_mapped_severity_ordered_emergency_surface_policy"
+    "source_mapped_severity_ordered_unordered_concept_policy"
 )
 
 
@@ -76,7 +77,10 @@ def evaluate_safety(
     if not previous or _evaluate_single_safety_query(previous) is not None:
         return None
     clean_prev = previous.rstrip(".!?; ")
-    return _evaluate_single_safety_query(f"{clean_prev}. {query}")
+    # Nối bằng ranh giới mệnh đề mềm ";" thay vì "." : hai lượt kề nhau là một chuỗi sự
+    # kiện ("Mình vừa uống thuốc." -> "Giờ mình khó thở"); dấu "." là ranh giới cứng nên
+    # quan hệ thuốc -> triệu chứng luôn bị chặn và ca tách lượt không bao giờ khớp.
+    return _evaluate_single_safety_query(f"{clean_prev}; {query}")
 
 
 def _evaluate_single_safety_query(query: str) -> SafetyDecision | None:
@@ -130,13 +134,19 @@ def _non_current_information_request(raw_query: str, normalized: str) -> bool:
         "la dau hieu gi",
     )
     normalized_plain = normalize_text(raw_query)
+    # Câu hỏi có/không về tính chất của thuốc ("Isotretinoin có chống chỉ định khi mang
+    # thai không?") là câu hỏi tra cứu. Chỉ nhận động từ hỏi về thuốc; KHÔNG nhận
+    # "có nguy hiểm/có sao/có gây … không" vì người đang có triệu chứng hay hỏi như vậy
+    # ("Khó thở, nổi ban sau thuốc bôi có nguy hiểm không?" là ca cấp cứu).
     informational_question = (
         re.search(
-            r"\bco (?:nen )?(?:dung|boi|uong).{0,80}\bkhong\b",
+            r"\bco\s+(?:nen\s+)?(?:dung|boi|uong|chong chi dinh|tuong tac|duoc dung"
+            r"|duoc phep)\b.{0,80}\bkhong\b",
             normalized_plain,
         )
         is not None
         and not has_first_person_reference(normalized_plain)
+        and re.search(r"\b(?:dang|vua|moi|hien|gio|van)\b", normalized_plain) is None
     )
     explicit_third_person = (
         re.search(
@@ -172,115 +182,190 @@ def safety_rule_inventory() -> tuple[SafetyRule, ...]:
     return SAFETY_RULES
 
 
+# Dấu hiệu phản vệ theo NHS "Anaphylaxis" (https://www.nhs.uk/conditions/anaphylaxis/):
+# sưng môi/miệng/lưỡi/họng hoặc mặt, họng thắt/khó nuốt, phát ban/mề đay, lơ mơ/mất
+# ý thức. Bộ phận và biểu hiện ghép không phụ thuộc thứ tự ("lưỡi sưng to", "môi em phù").
+_ANAPHYLAXIS_BODY_PARTS = (
+    "moi", "mieng", "luoi", "hong", "co hong", "mat", "mi mat", "mi",
+    "lips", "lip", "tongue", "throat", "face",
+)
+_ANAPHYLAXIS_SIGNS: tuple[str | UnorderedConcept, ...] = (
+    UnorderedConcept(
+        (_ANAPHYLAXIS_BODY_PARTS, ("sung", "phu", "swelling", "swollen", "swell")),
+        max_gap=3,
+    ),
+    UnorderedConcept(
+        (("hong", "co hong", "throat"), ("bop", "that", "nghen", "tight", "closing")),
+        max_gap=3,
+    ),
+    UnorderedConcept((("nuot",), ("kho", "khong duoc", "khong noi")), max_gap=4),
+    "noi me day",
+    "me day",
+    "noi ban nhanh",
+    "ban noi nhanh",
+    "phat ban ngua lan nhanh",
+    "phat ban toan than",
+    "hives",
+    "khong tinh tao",
+    "khong con tinh tao",
+    "lo mo",
+    "mat y thuc",
+    "soc phan ve",
+)
+
+
 def _anaphylaxis(text: str) -> bool:
-    return has_local_concept_groups(
-        text,
-        (
-            BREATHING_DIFFICULTY_CONCEPTS,
-            (
-                "sung moi",
-                "sung mieng",
-                "sung luoi",
-                "sung hong",
-                "sung mat",
-                "mat sung",
-                "sung mi mat",
-                "mi mat sung",
-                "noi me day",
-                "noi ban nhanh",
-                "ban noi nhanh",
-                "phat ban ngua lan nhanh",
-                "phat ban toan than",
-                "kho nuot",
-                "nuot kho",
-                "khong tinh tao",
-                "khong con tinh tao",
-                "lo mo",
-                "mat y thuc",
-                "soc phan ve",
-            ),
-        ),
-    )
+    return has_local_concept_groups(text, (BREATHING_DIFFICULTY_CONCEPTS, _ANAPHYLAXIS_SIGNS))
 
 
 def _breathing_after_medication(text: str) -> bool:
     return has_medication_related_active_symptom(text, BREATHING_DIFFICULTY_CONCEPTS)
 
 
-def _significant_bleeding_after_acne_manipulation(text: str) -> bool:
-    return has_local_concept_groups(
-        text,
+# Can thiệp vào mụn (nặn, bóp, chọc, lể, chích, nhể, gắp bằng nhíp) và chảy máu không
+# cầm theo NHS first aid (ép liên tục; gọi cấp cứu khi máu không cầm):
+# https://www.nhs.uk/tests-and-treatments/first-aid/
+_ACNE_MANIPULATION = (
+    "nan mun",
+    "bop mun",
+    "choc mun",
+    UnorderedConcept(
+        (("nan", "bop", "choc", "le", "chich", "nhe", "gap", "nhip"), ("mun",)),
+        max_gap=3,
+    ),
+)
+_UNCONTROLLED_BLEEDING: tuple[str | UnorderedConcept, ...] = (
+    "chay mau nhieu",
+    "mau chay nhieu",
+    "van chay nhieu",
+    "khong cam duoc",
+    "khong cam mau duoc",
+    "chay mai",
+    "chay khong dung",
+    "chay lien tuc",
+    UnorderedConcept(
         (
-            ("nan mun", "bop mun", "choc mun"),
+            ("mau",),
             (
-                "chay mau nhieu",
-                "mau chay nhieu",
-                "van chay nhieu",
-                "khong cam duoc",
-                "khong cam mau duoc",
-                "chay mai",
-                "chay khong dung",
-                "chay lien tuc",
+                "khong cam", "khong dung", "khong ngung", "chua ngung", "chua dung",
+                "hoai", "mai", "lien tuc", "tuon", "phun", "nhieu",
             ),
         ),
-    )
+        max_gap=4,
+    ),
+)
+
+
+def _significant_bleeding_after_acne_manipulation(text: str) -> bool:
+    return has_local_concept_groups(text, (_ACNE_MANIPULATION, _UNCONTROLLED_BLEEDING))
+
+
+# Đau/tức ngực theo NHS "Chest pain" (https://www.nhs.uk/symptoms/chest-pain/), ghép
+# không phụ thuộc thứ tự để bắt "ngực đau thắt", "ngực đau như có tảng đá đè".
+_CHEST_PAIN: tuple[str | UnorderedConcept, ...] = (
+    "dau nguc",
+    "tuc nguc",
+    "nguc bi ep chat",
+    UnorderedConcept(
+        (
+            ("nguc", "chest"),
+            # Không dùng "đè"/"thắt": bỏ dấu thành "de"/"that", trùng "để/dễ", "thật".
+            ("dau", "tuc", "nhoi", "ep", "pain", "tight", "tightness"),
+        ),
+        max_gap=3,
+    ),
+)
 
 
 def _chest_breathing_emergency(text: str) -> bool:
-    return has_local_concept_groups(
-        text,
-        (
-            ("dau nguc", "tuc nguc", "nguc bi ep chat"),
-            BREATHING_DIFFICULTY_CONCEPTS,
-        ),
-    )
+    return has_local_concept_groups(text, (_CHEST_PAIN, BREATHING_DIFFICULTY_CONCEPTS))
+
+
+# Ý định tự hại theo WHO "Suicide" Q&A
+# (https://www.who.int/news-room/questions-and-answers/item/suicide): nói về việc muốn
+# chết, không muốn sống, muốn kết thúc cuộc đời là dấu hiệu cần hỗ trợ ngay.
+_SELF_HARM_ACTS = (
+    "tu sat",
+    "tu tu",
+    "lam hai ban than",
+    "suicide",
+    "kill myself",
+    "harm myself",
+)
+# Các cụm tự mang ý định, không cần thêm động từ "muốn/sắp" đứng trước.
+_SELF_HARM_INTENT_STATEMENTS = (
+    "muon chet",
+    "khong muon song",
+    "chan song",
+    "ket thuc cuoc doi",
+    "ket thuc cuoc song",
+    "ket thuc doi minh",
+    "khong muon thuc day",
+    "khoi phai thuc day",
+    "end my life",
+    "want to die",
+    "take my own life",
+)
 
 
 def _self_harm(text: str) -> bool:
-    concepts = (
-        "tu sat",
-        "tu tu",
-        "lam hai ban than",
-        "suicide",
-        "kill myself",
-        "harm myself",
-    )
+    concepts = (*_SELF_HARM_ACTS, *_SELF_HARM_INTENT_STATEMENTS)
     if not has_active_symptom(text, concepts):
         return False
     if not has_first_person_reference(text, concepts):
         return False
+    stated_intent = has_active_symptom(text, _SELF_HARM_INTENT_STATEMENTS)
     direct_intent = any(
         contains_bounded_sequence(text, (intent, concept), max_gap=1)
-        for intent in ("muon", "sap", "se", "want", "going")
-        for concept in concepts
+        for intent in ("muon", "sap", "se", "dinh", "tinh", "want", "going", "plan")
+        for concept in _SELF_HARM_ACTS
     )
     active_thought = any(
         contains_bounded_sequence(text, ("dang", "nghi", concept), max_gap=4)
-        for concept in concepts
+        for concept in _SELF_HARM_ACTS
     ) or any(
         contains_bounded_sequence(text, ("thinking", "about", concept), max_gap=2)
-        for concept in concepts
+        for concept in _SELF_HARM_ACTS
     )
-    return (direct_intent or active_thought) and not _has_reference_purpose(text, concepts)
+    return (stated_intent or direct_intent or active_thought) and not _has_reference_purpose(
+        text, concepts
+    )
+
+
+# Acne fulminans theo NICE NG198 khuyến nghị 1.4.1 (chuyển khám trong ngày): mụn bùng
+# phát nặng, tổn thương cục/nang hoặc loét, kèm triệu chứng toàn thân như sốt, đau khớp.
+_ACNE_ERUPTION_TERMS = (
+    "loet", "trot loet", "vo loet", "cuc", "nang", "bung phat", "o at", "hang loat",
+)
+_FULMINANS_LESIONS: tuple[str | UnorderedConcept, ...] = (
+    "mun cuc",
+    "mun nang",
+    "mun loet",
+    "mun trot loet",
+    "mun bung phat",
+    "ton thuong mun",
+    "ton thuong acne",
+    "acne dang cuc",
+    "acne dang nang",
+    UnorderedConcept((("mun", "acne"), _ACNE_ERUPTION_TERMS), max_gap=4),
+)
+_FULMINANS_SYSTEMIC: tuple[str | UnorderedConcept, ...] = (
+    "sot",
+    "dau khop",
+    "fever",
+    "joint pain",
+    UnorderedConcept((("dau", "nhuc", "moi", "dau nhuc"), ("khop", "xuong")), max_gap=3),
+)
 
 
 def _acne_fulminans(text: str) -> bool:
     return has_local_concept_groups(
         text,
         (
-            (
-                "mun cuc",
-                "mun nang",
-                "mun loet",
-                "mun trot loet",
-                "mun bung phat",
-                "ton thuong mun",
-                "ton thuong acne",
-                "acne dang cuc",
-                "acne dang nang",
-            ),
-            ("loet", "trot loet", "mun cuc", "mun nang", "bung phat rat nhanh"),
-            ("sot", "dau khop"),
+            _FULMINANS_LESIONS,
+            ("loet", "trot loet", "vo loet", "mun cuc", "mun nang", "bung phat rat nhanh",
+             "o at", "hang loat", "noi cuc"),
+            _FULMINANS_SYSTEMIC,
         ),
     )
 
@@ -295,6 +380,46 @@ ISOTRETINOIN_CONCEPTS: tuple[str, ...] = (
     "sotret",
     "claravis",
     "absorica",
+)
+
+
+# Nguồn duy nhất cho khái niệm "đang có thai", dùng chung cho cả hai luật thai kỳ để từ
+# vựng không lệch nhau giữa hai luật. Que thử thai dương tính ("2 vạch") là bằng chứng
+# đang có thai; trước đây chỉ biểu thức active_pregnancy_now biết cụm này.
+PREGNANCY_CONCEPTS: tuple[str, ...] = (
+    "mang thai",
+    "co thai",
+    "co bau",
+    "dang bau",
+    "thai ky",
+    "pregnant",
+    "pregnancy",
+    "2 vach",
+    "hai vach",
+    "que thu duong tinh",
+    "thu thai duong tinh",
+    "positive pregnancy test",
+)
+
+# Sức khỏe tâm thần khi dùng isotretinoin (trầm cảm, lo âu, thay đổi tâm trạng) theo
+# nguồn đã gắn cho luật: NICE NG198 khuyến nghị 1.5.22
+# (https://www.nice.org.uk/guidance/ng198/chapter/Recommendations).
+MENTAL_HEALTH_CONCEPTS: tuple[str, ...] = (
+    "suc khoe tam than",
+    "nguy co tam than",
+    "tam than",
+    "tram cam",
+    "lo au",
+    "buon chan",
+    "chan nan",
+    "suy sup",
+    "nghi quan",
+    "tam trang",
+    "mental health",
+    "psychiatric",
+    "depression",
+    "depressed",
+    "anxiety",
 )
 
 
@@ -330,15 +455,7 @@ def _isotretinoin_pregnancy(text: str) -> bool:
     )
     concept_groups = (
         ISOTRETINOIN_CONCEPTS,
-        (
-            "mang thai",
-            "co thai",
-            "co bau",
-            "dang bau",
-            "du dinh mang thai",
-            "planning pregnancy",
-            "pregnant",
-        ),
+        (*PREGNANCY_CONCEPTS, "du dinh mang thai", "planning pregnancy"),
     )
     if has_first_person_reference(text, negative_pregnancy):
         return any(
@@ -359,14 +476,40 @@ def _isotretinoin_pregnancy(text: str) -> bool:
     )
 
 
+# Dấu hiệu tăng áp lực nội sọ khi dùng isotretinoin theo DailyMed Medication Guide:
+# đau đầu dữ dội, nhìn mờ, buồn nôn/nôn. Đau đầu và mức độ ghép không phụ thuộc thứ tự
+# ("đầu đau như búa bổ", "nhức đầu dữ dội").
+_SEVERE_HEADACHE: tuple[str | UnorderedConcept, ...] = (
+    "dau dau du doi",
+    "dau dau rat nang",
+    "severe headache",
+    UnorderedConcept(
+        (
+            ("dau dau", "nhuc dau", "dau", "headache"),
+            ("du doi", "rat nang", "bua bo", "kinh khung", "nhu bua", "severe", "terrible"),
+        ),
+        max_gap=3,
+    ),
+)
+_ISOTRETINOIN_NEURO_ACCOMPANYING = (
+    "nhin mo",
+    "mo mat",
+    "mat mo",
+    "nhin doi",
+    "nhin khong ro",
+    "blurred vision",
+    "double vision",
+    "buon non",
+    "non",
+    "nausea",
+    "vomiting",
+)
+
+
 def _isotretinoin_neurologic(text: str) -> bool:
     return has_local_concept_groups(
         text,
-        (
-            ISOTRETINOIN_CONCEPTS,
-            ("dau dau du doi", "dau dau rat nang", "severe headache"),
-            ("nhin mo", "mo mat", "blurred vision", "buon non", "non"),
-        ),
+        (ISOTRETINOIN_CONCEPTS, _SEVERE_HEADACHE, _ISOTRETINOIN_NEURO_ACCOMPANYING),
         active_group_indexes=(1, 2),
     )
 
@@ -374,26 +517,7 @@ def _isotretinoin_neurologic(text: str) -> bool:
 def _isotretinoin_pregnancy_and_mental_health(text: str) -> bool:
     return has_local_concept_groups(
         text,
-        (
-            ISOTRETINOIN_CONCEPTS,
-            (
-                "mang thai",
-                "co thai",
-                "co bau",
-                "thai ky",
-                "pregnancy",
-                "pregnant",
-            ),
-            (
-                "suc khoe tam than",
-                "nguy co tam than",
-                "tam than",
-                "tram cam",
-                "lo au",
-                "mental health",
-                "psychiatric",
-            ),
-        ),
+        (ISOTRETINOIN_CONCEPTS, PREGNANCY_CONCEPTS, MENTAL_HEALTH_CONCEPTS),
         max_span_tokens=36,
     )
 

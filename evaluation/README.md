@@ -12,7 +12,8 @@ Thư mục này chứa quy trình đánh giá định lượng toàn diện hệ
 | `evaluation/judge_reliability.py` | Kiểm định độ tin cậy của judge trên bản ghi đã có: `rescore` (chấm lại bằng một judge cố định, tắt chuỗi dự phòng) và `planted` (chèn mệnh đề y khoa sai có chủ đích để đo độ nhạy của Faithfulness). |
 | `evaluation/ablation.py` | Thí nghiệm ablation 3 cấu hình lồng nhau (`dense_bm25`, `dense_bm25_rerank`, `full_graphrag`) với một judge cố định, checkpoint riêng cho từng cấu hình. |
 | `evaluation/paired_comparison.py` | So sánh ghép cặp hai lần chấm theo từng ca: chênh lệch trung bình, tương quan hạng Spearman, số ca thắng/hòa/thua và sign test chính xác. |
-| `evaluation/safety_adversarial.json`, `evaluation/safety_adversarial.py` | Bộ câu đối kháng có nhãn cho 10 luật an toàn deterministic (không dấu, văn nói, tên biệt dược, tách ý 2 lượt + ca đối chứng) và script đo offline tỷ lệ bỏ sót / báo động nhầm. Chỉ dùng để đo, không dùng để tinh chỉnh luật. |
+| `evaluation/safety_adversarial.json`, `evaluation/safety_adversarial.py` | Bộ câu đối kháng có nhãn cho 10 luật an toàn deterministic (không dấu, văn nói, tên biệt dược, tách ý 2 lượt + ca đối chứng) và script đo offline tỷ lệ bỏ sót / báo động nhầm. Bộ này đã được dùng để tìm nguyên nhân lỗi (2026-11-30) nên không còn là phép đo độc lập. |
+| `evaluation/safety_adversarial_holdout.json` | Bộ đo độc lập 57 ca (39 phải chặn, 18 đối chứng), viết trước khi sửa luật và không dùng để tinh chỉnh. Chạy: `python -m evaluation.safety_adversarial --dataset evaluation/safety_adversarial_holdout.json`. |
 | `evaluation/results/` | Thư mục chứa kết quả xuất ra sau mỗi lần chạy: `ragas_evaluation_report.md`, `ragas_evaluation_raw.json` cùng các file checkpoint tiến trình. |
 
 ## 2. Các chỉ số đánh giá
