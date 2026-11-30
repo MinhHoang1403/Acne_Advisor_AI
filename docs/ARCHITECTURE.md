@@ -79,7 +79,7 @@ share a finite request deadline.
 | API and persistence | `src/api/`, `src/database/` |
 
 The runtime has one typed evidence tool: `retrieve_evidence`. In Neo4j, the
-32 canonical EntityCards remain isolated from the lexical layer, while the 968
+32 canonical EntityCards remain isolated from the lexical layer, while the 965
 `KnowledgeChunk` nodes mirror the exact activated Qdrant chunks (`chunk_id == point_id`)
 with source provenance, `NEXT_CHUNK` table adjacency, `MENTIONS_ENTITY`, and
 `HAS_CLINICAL_FACET` links. Raw taxonomy metadata never enters the prompt as

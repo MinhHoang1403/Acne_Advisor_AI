@@ -39,7 +39,7 @@ dùng tên tiếng Anh như trong code.
 | Resilience | `src/resilience/` | Deadline, timeout, retry và error classification | Không quyết định provider content |
 | Provider adapters | `src/integrations/google_genai.py`, `src/agent/llm/` | Đóng gói SDK/HTTP contract | Provider mới thực thi model inference |
 | Persistence | `src/database/connection.py`, `repositories/chat_history.py` | PostgreSQL session/transaction và chat SQL | Không lưu knowledge vectors |
-| Structural & Lexical Graph | `src/knowledge/`, `src/retrieval/graph_retriever.py`, Neo4j | EntityCards (32 nút chuẩn) + đồ thị từ vựng/lâm sàng 968 đoạn đồng bộ 1-1 từ Qdrant (fail-open) | Không dùng metadata rời chưa kiểm chứng làm bằng chứng y khoa |
+| Structural & Lexical Graph | `src/knowledge/`, `src/retrieval/graph_retriever.py`, Neo4j | EntityCards (32 nút chuẩn) + đồ thị từ vựng/lâm sàng 965 đoạn đồng bộ 1-1 từ Qdrant (fail-open) | Không dùng metadata rời chưa kiểm chứng làm bằng chứng y khoa |
 | API | `src/api/app.py` | HTTP validation, orchestration boundary, response metadata | Không sở hữu retrieval/generation algorithms |
 | Frontend | `src/frontend/src/App.jsx`, `api/chatApi.js`, `components/` | Session UI, request lifecycle và rendering | Không đánh giá safety/evidence |
 | Operator checks | `scripts/check_*.py`, `inspect_*.py`, `pre_ui_runtime_check.py` | Readiness/contract reports có timeout | Không thay đổi dữ liệu trừ script init/build được gọi rõ ràng |

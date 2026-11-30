@@ -19,7 +19,7 @@ from src.ingestion.provenance import sha256_text
 from src.ingestion.source_manifest import CanonicalSource, sha256_portable_text_file
 
 
-FILTER_CONTRACT_ID = "proof_only_artifact_filter"
+FILTER_CONTRACT_ID = "proof_only_artifact_filter_with_front_matter"
 CLAIM_CURATION_CONTRACT_ID = "source_bound_exact_claim_exclusion_v1"
 CLAIM_EXCLUSION_SCHEMA = "source_bound_claim_exclusions"
 CLAIM_EXCLUSION_SCHEMA_VERSION = 1
@@ -29,6 +29,19 @@ _DOT_LEADER_RE = re.compile(r"^.{1,180}?\.{3,}\s*\d{1,4}\s*$")
 _DOTS_ONLY_RE = re.compile(r"^\.{3,}$")
 _TOC_HEADERS = frozenset({"contents", "table of contents", "mục lục"})
 _EXACT_STANDALONE_ARTIFACTS = frozenset({"references", "back to top", "© all rights reserved"})
+# Nhãn chú thích bảng/hình đứng riêng, không kèm nội dung chú thích ("Table IV.",
+# "Figure 2", "Bảng 3."): chỉ là nhãn bố cục do bộ bóc tách tách rời khỏi bảng.
+_CAPTION_LABEL_ONLY_RE = re.compile(
+    r"^(?:table|figure|fig\.?|box|bảng|hình)\s+[ivxlcdm\d]+[a-z]?\.?$", re.IGNORECASE
+)
+# Một tác giả kèm học vị ("Rachel V. Reynolds, MD", "Howa Yeung, MD, MSc") trong phần
+# trang bìa của guideline. Đây là thông tin thư mục, không phải nội dung y khoa.
+_AUTHOR_CREDENTIAL_RE = re.compile(
+    r"[A-Z][a-zA-Z'\-]+(?:\s+[A-Z]\.)*\s+[A-Z][a-zA-Z'\-]+,\s*"
+    r"(?:MD|PhD|MBBS|DO|MPH|MSc|MBChB|FRCP|FAAD)\b(?:,\s*(?:MD|PhD|MSc|MPH|FAAD))*"
+)
+_AUTHOR_BYLINE_MIN_AUTHORS = 3
+_AUTHOR_BYLINE_MAX_REMAINING_WORDS = 15
 
 
 @dataclass(frozen=True)
@@ -117,6 +130,10 @@ def is_noisy_chunk(text: str, header: str | None = None) -> tuple[bool, str]:
         return True, "page_number_only"
     if stripped.casefold() in _EXACT_STANDALONE_ARTIFACTS:
         return True, "exact_standalone_artifact"
+    if _CAPTION_LABEL_ONLY_RE.fullmatch(stripped):
+        return True, "caption_label_only"
+    if _is_author_byline(stripped):
+        return True, "author_byline"
     if (header or "").strip().casefold() in _TOC_HEADERS and all(
         _DOT_LEADER_RE.fullmatch(line.strip()) or _DOTS_ONLY_RE.fullmatch(line.strip())
         for line in stripped.splitlines()
@@ -124,6 +141,23 @@ def is_noisy_chunk(text: str, header: str | None = None) -> tuple[bool, str]:
     ):
         return True, "toc_dot_leaders"
     return False, ""
+
+
+def _is_author_byline(text: str) -> bool:
+    """Khối danh sách tác giả: ít nhất 3 tác giả kèm học vị và gần như không còn chữ khác.
+
+    Sau khi bỏ các cụm "Tên, học vị" cùng ký hiệu đơn vị công tác (a, b, i,j…), phần
+    còn lại chỉ được là một tiêu đề ngắn. Một đoạn y khoa có trích tên tác giả vẫn
+    còn nhiều câu nội dung nên không bị loại.
+    """
+
+    authors = _AUTHOR_CREDENTIAL_RE.findall(text)
+    if len(authors) < _AUTHOR_BYLINE_MIN_AUTHORS:
+        return False
+    remainder = _AUTHOR_CREDENTIAL_RE.sub(" ", text)
+    remainder = re.sub(r"\((?:co-?chair|chair)\)", " ", remainder, flags=re.IGNORECASE)
+    words = [word for word in re.findall(r"[^\W\d_]{2,}", remainder)]
+    return len(words) <= _AUTHOR_BYLINE_MAX_REMAINING_WORDS
 
 
 def _claim_exclusion(record: Any, source: CanonicalSource) -> ClaimExclusion:
