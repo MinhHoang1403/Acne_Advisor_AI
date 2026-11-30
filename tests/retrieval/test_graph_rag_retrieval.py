@@ -631,4 +631,12 @@ async def test_stream_events_scope_emits_stage_and_delta_safely() -> None:
     assert is_chat_stream_active() is False
 
 
+def test_rerank_query_augmentation_includes_brand_drug_class() -> None:
+    """Biệt dược ánh xạ tới nhóm thuốc (Diane-35 -> COC) cũng phải bổ sung tên nhóm."""
+
+    augmented = _augment_rerank_query_with_brand_ingredients(
+        "Yasmin trị mụn thế nào?",
+        graph_paths=["Yasmin-[BELONGS_TO_CLASS]->combined_oral_contraceptive"],
+    )
+    assert augmented == "Yasmin trị mụn thế nào? (combined oral contraceptive)"
 

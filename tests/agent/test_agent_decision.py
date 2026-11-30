@@ -634,7 +634,8 @@ def test_decision_prompt_distinguishes_in_scope_evidence_gap_from_out_of_scope()
         {"normalized_question": "Mụn là gì?", "retrieval_attempt": 1}
     )
 
-    assert "unrelated to acne or related skincare" in system_prompt
+    assert "not about skin or skin care at all" in system_prompt
+    assert "dry skin or xerosis" in system_prompt
     assert "requested specificity is not supported by the evidence" in system_prompt
     assert "use evidence_gap with retry or abstain" in system_prompt
     assert "demand absolute certainty, guarantees, or permanent outcomes" in system_prompt

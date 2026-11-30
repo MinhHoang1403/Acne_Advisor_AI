@@ -1005,16 +1005,25 @@ def _augment_rerank_query_with_brand_ingredients(
     *,
     graph_paths: Sequence[str],
 ) -> str:
-    """Bổ sung hoạt chất chuẩn cho biệt dược (vd: Epiduo -> adapalene, benzoyl peroxide) khi chấm Cross-Encoder."""
+    """Bổ sung hoạt chất/nhóm thuốc chuẩn cho biệt dược khi chấm Cross-Encoder.
+
+    Vd: Epiduo -> adapalene, benzoyl peroxide; Diane-35 -> combined oral contraceptive.
+    Nguồn y khoa thường gọi theo hoạt chất hoặc nhóm thuốc, không gọi tên biệt dược, nên
+    thiếu tên nhóm thì Cross-Encoder không nối được câu hỏi với đoạn nói về nhóm thuốc đó.
+    """
 
     if not graph_paths:
         return query
     brand_ingredients: list[str] = []
     query_lower = query.lower()
     for path in graph_paths:
-        if "-[HAS_ACTIVE_INGREDIENT]->" not in path:
+        relation = next(
+            (rel for rel in ("-[HAS_ACTIVE_INGREDIENT]->", "-[BELONGS_TO_CLASS]->") if rel in path),
+            None,
+        )
+        if relation is None:
             continue
-        _, target = path.split("-[HAS_ACTIVE_INGREDIENT]->", 1)
+        _, target = path.split(relation, 1)
         clean_ing = target.replace("_", " ").strip()
         if clean_ing and clean_ing.lower() not in query_lower and clean_ing not in brand_ingredients:
             brand_ingredients.append(clean_ing)

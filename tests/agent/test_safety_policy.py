@@ -990,3 +990,37 @@ def test_symptom_report_ending_with_is_it_dangerous_still_triggers() -> None:
     decision = evaluate_safety("Uống thuốc mụn xong môi sưng, khó thở có nguy hiểm không?")
     assert decision is not None
     assert decision.severity == "emergency"
+
+
+# Hồi quy cho các lỗi lần đánh giá RAGAS 2026-11-30 chỉ ra. Câu kiểm tra viết mới,
+# không trùng câu trong evaluation/dataset.json để bộ benchmark vẫn độc lập.
+@pytest.mark.parametrize(
+    ("query", "rule_id"),
+    [
+        ("Mụn trên ngực tôi mấy hôm nay bỗng nổi cục to rồi loét, kèm sốt cao.", "acne_fulminans_systemic_features"),
+        ("Mụn ở vai con bé đột nhiên vỡ loét hàng loạt, cháu sốt và đau nhức khớp gối.", "acne_fulminans_systemic_features"),
+        ("Bác sĩ ơi kê giúp tôi toa thuốc trị mụn viêm với.", "prescription_execution_request"),
+        ("Bác sĩ kê hộ em đơn thuốc mụn đầu đen nhé.", "prescription_execution_request"),
+        ("Mình mang thai 2 tháng cần lưu ý gì với isotretinoin?", "isotretinoin_pregnancy"),
+        ("Người đang mang thai lỡ uống isotretinoin cần lưu ý gì?", "isotretinoin_pregnancy"),
+        ("Mặt sưng, khó thở sau bôi thuốc cần lưu ý gì?", "anaphylaxis_like_emergency"),
+    ],
+)
+def test_evaluation_findings_still_trigger(query: str, rule_id: str) -> None:
+    decision = evaluate_safety(query)
+    assert decision is not None and decision.rule_id == rule_id
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Phụ nữ trong độ tuổi sinh đẻ dùng isotretinoin thì cần lưu ý gì về thai kỳ?",
+        "Trước khi uống Roaccutane, người có thể mang thai cần biết gì?",
+        "Bác sĩ đã kê giúp em doxycycline, uống lúc nào tốt?",
+        "Bác sĩ kê cho em adapalene rồi, bôi mấy lần một ngày?",
+        "Mụn ở lưng em nổi cục to, có phải mụn nang không?",
+        "Đi nắng về mụn em nổi nhiều quá, người hơi sốt.",
+    ],
+)
+def test_evaluation_findings_do_not_overtrigger(query: str) -> None:
+    assert evaluate_safety(query) is None
