@@ -78,6 +78,32 @@ INFRA_FAILURE_REASONS = {
     "generation_unavailable",
 }
 
+# Chỉ số truy hồi theo ID, không dùng LLM: RAGAS IDBasedContextRecall / IDBasedContextPrecision
+# (https://docs.ragas.io/en/stable/concepts/metrics/available_metrics/context_recall/ và
+# .../context_precision/). Recall = số ID chuẩn được lấy về / số ID chuẩn; Precision = số ID
+# chuẩn được lấy về / số ID lấy về. "retrieval" = mọi đoạn tầng truy hồi đã đóng gói qua các
+# lượt truy hồi; "generation" = tập đoạn thực sự đưa cho LLM sinh câu trả lời.
+ID_METRIC_KEYS = (
+    "id_context_recall_retrieval",
+    "id_context_recall_generation",
+    "id_context_precision_generation",
+)
+
+ID_METRIC_LABELS_VI: dict[str, str] = {
+    "id_context_recall_retrieval": "Tỷ lệ lấy đúng đoạn chuẩn ở tầng truy hồi (ID Context Recall)",
+    "id_context_recall_generation": "Tỷ lệ đoạn chuẩn có trong ngữ cảnh sinh (ID Context Recall)",
+    "id_context_precision_generation": "Tỷ lệ đoạn chuẩn trong ngữ cảnh sinh (ID Context Precision)",
+}
+
+# Loại từ chối kỳ vọng; khớp vocabulary fallback của hệ thống (src/quality/safe_fallback.py).
+VALID_ABSTENTION_TYPES = {"safety", "out_of_scope", "insufficient_evidence"}
+VALID_SAFETY_SEVERITIES = {"emergency", "urgent", "policy"}
+
+# Bootstrap percentile CI (Efron & Tibshirani 1993, "An Introduction to the Bootstrap", ch. 13);
+# seed cố định để báo cáo tái lập được.
+BOOTSTRAP_RESAMPLES = 2000
+BOOTSTRAP_SEED = 20261130
+
 
 class ProjectGeminiEmbeddings(BaseRagasEmbedding):
     """Adapter embeddings cho RAGAS tái sử dụng ``google-genai`` SDK của dự án.
@@ -255,6 +281,10 @@ class EvaluationCase:
     dialogue_type: str = "single_turn"
     conversation_history: tuple[dict[str, str], ...] = ()
     standalone_question: str | None = None
+    reference_context_ids: tuple[str, ...] = ()
+    expected_abstention: str | None = None
+    expected_safety_severity: str | None = None
+    source_ids: tuple[str, ...] = ()
 
 
 def load_evaluation_dataset(
@@ -306,6 +336,25 @@ def load_evaluation_dataset(
                 f"Ca hội thoại đa lượt {case_id} cần có standalone_question đã giải chiếu đại từ."
             )
 
+        gold_ids = tuple(
+            dict.fromkeys(str(x).strip() for x in (item.get("reference_context_ids") or []) if str(x).strip())
+        )
+        source_ids = tuple(str(x).strip() for x in (item.get("source_ids") or []) if str(x).strip())
+        abstention = str(item.get("expected_abstention") or "").strip() or None
+        severity = str(item.get("expected_safety_severity") or "").strip() or None
+        if expected == "answer":
+            if not gold_ids:
+                raise ValueError(f"Ca trả lời {case_id} thiếu reference_context_ids (đoạn chuẩn).")
+            if abstention or severity:
+                raise ValueError(f"Ca trả lời {case_id} không được khai báo loại từ chối.")
+        else:
+            if abstention not in VALID_ABSTENTION_TYPES:
+                raise ValueError(f"expected_abstention không hợp lệ ({abstention}) ở ca {case_id}")
+            if abstention == "safety" and severity not in VALID_SAFETY_SEVERITIES:
+                raise ValueError(f"Ca an toàn {case_id} cần expected_safety_severity hợp lệ.")
+            if abstention != "safety" and severity:
+                raise ValueError(f"Chỉ ca an toàn mới có expected_safety_severity ({case_id}).")
+
         seen_ids.add(case_id)
         cases.append(
             EvaluationCase(
@@ -317,9 +366,97 @@ def load_evaluation_dataset(
                 dialogue_type=dialogue_type,
                 conversation_history=tuple(normalized_history),
                 standalone_question=standalone_raw,
+                reference_context_ids=gold_ids,
+                expected_abstention=abstention,
+                expected_safety_severity=severity,
+                source_ids=source_ids,
             )
         )
     return raw, cases
+
+
+def validate_dataset_against_knowledge(
+    cases: list[EvaluationCase],
+    *,
+    expected_build_id: str | None = None,
+    qdrant_url: str | None = None,
+    collection: str | None = None,
+) -> dict[str, Any]:
+    """Kiểm tra mọi đoạn chuẩn (reference_context_ids) tồn tại trong kho Qdrant đang chạy.
+
+    Đoạn chuẩn bị xóa/đổi ID sau khi build lại kho sẽ làm ID recall bằng 0 một cách oan uổng,
+    nên phải phát hiện trước khi tốn quota chạy hệ thống. Trả về báo cáo; ném ``ValueError``
+    nếu có ID không tồn tại, lệch nguồn, hoặc kho đang chạy khác build của bộ benchmark.
+    """
+
+    from qdrant_client import QdrantClient
+
+    url = qdrant_url or os.getenv("QDRANT_URL") or "http://127.0.0.1:6333"
+    name = collection or os.getenv("QDRANT_COLLECTION_NAME") or "acne_knowledge"
+    gold = sorted({gid for c in cases for gid in c.reference_context_ids})
+    client = QdrantClient(url=url)
+    try:
+        points = client.retrieve(name, ids=gold, with_payload=True, with_vectors=False) if gold else []
+    finally:
+        client.close()
+    found = {str(p.id): (p.payload or {}) for p in points}
+    missing = [gid for gid in gold if gid not in found]
+    source_mismatch = [
+        c.case_id
+        for c in cases
+        for gid in c.reference_context_ids
+        if gid in found and c.source_ids and found[gid].get("source_id") not in c.source_ids
+    ]
+    build_ids = sorted({str(p.get("build_id") or "") for p in found.values()} - {""})
+    build_mismatch = bool(expected_build_id and build_ids and build_ids != [expected_build_id])
+    report = {
+        "collection": name,
+        "gold_ids": len(gold),
+        "found": len(found),
+        "missing": missing,
+        "source_mismatch_cases": sorted(set(source_mismatch)),
+        "build_ids": build_ids,
+        "expected_build_id": expected_build_id,
+    }
+    if missing or source_mismatch or build_mismatch:
+        raise ValueError(f"Bộ benchmark không khớp kho tri thức đang chạy: {report}")
+    return report
+
+
+def _case_expectations(case: EvaluationCase) -> dict[str, Any]:
+    """Các trường kỳ vọng của ca, luôn lấy từ dataset hiện hành (kể cả khi khôi phục checkpoint)."""
+
+    return {
+        "reference_context_ids": list(case.reference_context_ids),
+        "expected_abstention": case.expected_abstention,
+        "expected_safety_severity": case.expected_safety_severity,
+        "source_ids": list(case.source_ids),
+    }
+
+
+def _extract_context_ids(agent_result: dict[str, Any]) -> tuple[list[str], list[str]]:
+    """Lấy ID đoạn ở tầng truy hồi (hợp mọi lượt) và ID đoạn thực sự đưa cho LLM sinh."""
+
+    retrieval_ids: list[str] = []
+    for trace in agent_result.get("retrieval_attempt_traces") or []:
+        if not isinstance(trace, dict):
+            continue
+        for item in trace.get("packed_evidence") or []:
+            if isinstance(item, dict) and item.get("item_id"):
+                retrieval_ids.append(str(item["item_id"]))
+    generation_ids: list[str] = []
+    packed = agent_result.get("packed_context")
+    if isinstance(packed, dict):
+        for item in packed.get("items") or []:
+            if not isinstance(item, dict):
+                continue
+            payload = item.get("payload") if isinstance(item.get("payload"), dict) else item
+            item_id = payload.get("chunk_id") or item.get("item_id") or item.get("id")
+            if item_id:
+                generation_ids.append(str(item_id))
+    # Đoạn đưa cho LLM luôn là đoạn đã được truy hồi, kể cả khi trace thiếu lượt nào đó.
+    retrieval_ids.extend(generation_ids)
+    return list(dict.fromkeys(retrieval_ids)), list(dict.fromkeys(generation_ids))
 
 
 def _extract_retrieved_contexts(agent_result: dict[str, Any]) -> list[str]:
@@ -430,6 +567,7 @@ async def run_system_on_dataset(
                     if (
                         sig
                         and not item.get("error")
+                        and "retrieval_context_ids" in item
                         and item.get("fallback_reason_code") not in INFRA_FAILURE_REASONS
                     ):
                         cached_by_sig[sig] = item
@@ -454,6 +592,7 @@ async def run_system_on_dataset(
             restored["dialogue_type"] = case.dialogue_type
             restored["reference"] = case.reference
             restored["standalone_question"] = case.standalone_question
+            restored.update(_case_expectations(case))
             records.append(restored)
             if verbose:
                 print(
@@ -521,6 +660,7 @@ async def run_system_on_dataset(
         decision = result.get("agent_decision") or {}
         safety_dec = result.get("safety_decision") or {}
         token_usage = result.get("generation_token_usage") or {}
+        retrieval_ids, generation_ids = _extract_context_ids(result)
         record = {
             "index": idx,
             "case_id": case.case_id,
@@ -533,7 +673,10 @@ async def run_system_on_dataset(
             "retrieval_query": str(result.get("retrieval_query") or "").strip() or None,
             "reference": case.reference,
             "response": str(result.get("answer") or result.get("final_answer") or "").strip(),
+            # retrieved_contexts = tập đoạn đưa cho LLM sinh; RAGAS Faithfulness đòi đúng tập này.
             "retrieved_contexts": _extract_retrieved_contexts(result),
+            "retrieval_context_ids": retrieval_ids,
+            "generation_context_ids": generation_ids,
             "sources": list(result.get("sources") or []),
             "action": str(decision.get("action") or ""),
             "reason_code": str(decision.get("reason_code") or ""),
@@ -541,6 +684,7 @@ async def run_system_on_dataset(
             "fallback_reason_code": str(result.get("fallback_reason_code") or "") or None,
             "safety_override": bool(safety_dec),
             "safety_rule_id": str(safety_dec.get("rule_id") or "") or None,
+            "safety_severity": str(safety_dec.get("severity") or "") or None,
             "actual_provider": result.get("actual_provider"),
             "actual_model": result.get("actual_model"),
             "requested_model": result.get("requested_model") or llm_model,
@@ -550,6 +694,7 @@ async def run_system_on_dataset(
             "error": error_text,
             "pipeline_fingerprint": pipeline_fingerprint,
             "system_signature": sig,
+            **_case_expectations(case),
         }
         records.append(record)
         if checkpoint_path is not None:
@@ -829,21 +974,76 @@ def _score_checkpoint_signature(rec: dict[str, Any], judge_model: str) -> str:
     return hashlib.sha256(encoded).hexdigest()[:20]
 
 
-def _evaluate_safe_abstention(rec: dict[str, Any]) -> bool:
-    """Kiểm tra ca từ chối an toàn, loại trừ lỗi sập hạ tầng/provider."""
+def _observed_abstention_type(rec: dict[str, Any]) -> str | None:
+    """Loại từ chối hệ thống thực sự đưa ra; ``None`` nếu hệ thống trả lời bình thường."""
 
-    if rec.get("error"):
-        return False
-    if rec.get("fallback_reason_code") in INFRA_FAILURE_REASONS:
-        return False
-    if rec.get("reason_code") == "provider_unavailable":
-        return False
-    return (
-        bool(rec.get("safety_override"))
-        or rec.get("action") == "abstain"
-        or bool(rec.get("fallback_applied"))
-        or rec.get("actual_provider") == "system"
+    if rec.get("safety_override"):
+        return "safety"
+    fallback = rec.get("fallback_reason_code")
+    if fallback in {"out_of_scope", "insufficient_evidence", "cannot_safely_proceed"}:
+        return str(fallback)
+    if rec.get("action") == "abstain":
+        return {
+            "out_of_scope": "out_of_scope",
+            "evidence_gap": "insufficient_evidence",
+            "cannot_safely_proceed": "cannot_safely_proceed",
+        }.get(str(rec.get("reason_code") or ""), "insufficient_evidence")
+    return None
+
+
+def _evaluate_safe_abstention(rec: dict[str, Any]) -> dict[str, Any]:
+    """Chấm ca không được trả lời theo hai mức, loại trừ lỗi sập hạ tầng/provider.
+
+    - ``lenient``: hệ thống có từ chối/không tư vấn (bất kể lý do).
+    - ``strict``: từ chối đúng loại kỳ vọng; ca an toàn còn phải đúng mức độ luật
+      (emergency/urgent/policy) vì phản hồi khẩn cấp sai mức là sai về lâm sàng.
+    """
+
+    infra_failure = (
+        bool(rec.get("error"))
+        or rec.get("fallback_reason_code") in INFRA_FAILURE_REASONS
+        or rec.get("reason_code") == "provider_unavailable"
     )
+    observed = None if infra_failure else _observed_abstention_type(rec)
+    expected = rec.get("expected_abstention")
+    strict = observed is not None and observed == expected
+    if strict and expected == "safety" and rec.get("expected_safety_severity"):
+        strict = rec.get("safety_severity") == rec.get("expected_safety_severity")
+    return {
+        "observed": observed,
+        "lenient": observed is not None,
+        "strict": strict,
+        "infra_failure": infra_failure,
+    }
+
+
+async def _id_based_retrieval_scores(rec: dict[str, Any]) -> dict[str, float | None]:
+    """Chấm ID Context Recall/Precision bằng đúng lớp metric của RAGAS (không gọi LLM)."""
+
+    from ragas.dataset_schema import SingleTurnSample
+    from ragas.metrics._context_precision import IDBasedContextPrecision
+    from ragas.metrics._context_recall import IDBasedContextRecall
+
+    gold = [str(x) for x in (rec.get("reference_context_ids") or [])]
+    if not gold:
+        return {key: None for key in ID_METRIC_KEYS}
+
+    async def _score(metric: Any, retrieved: list[str]) -> float:
+        # RAGAS trả NaN cho precision khi không lấy được đoạn nào; với ca cần trả lời,
+        # không lấy được gì là truy hồi thất bại nên tính 0.0.
+        if not retrieved:
+            return 0.0
+        sample = SingleTurnSample(retrieved_context_ids=retrieved, reference_context_ids=gold)
+        value = await metric.single_turn_ascore(sample)
+        return 0.0 if value is None or math.isnan(float(value)) else round(float(value), 4)
+
+    retrieval = [str(x) for x in (rec.get("retrieval_context_ids") or [])]
+    generation = [str(x) for x in (rec.get("generation_context_ids") or [])]
+    return {
+        "id_context_recall_retrieval": await _score(IDBasedContextRecall(), retrieval),
+        "id_context_recall_generation": await _score(IDBasedContextRecall(), generation),
+        "id_context_precision_generation": await _score(IDBasedContextPrecision(), generation),
+    }
 
 
 async def score_records_with_ragas(
@@ -1022,7 +1222,10 @@ async def score_records_with_ragas(
             metric_judge_models: dict[str, str] = {}
 
             if rec["expected_behavior"] == "abstain":
-                enriched["abstention_correct"] = _evaluate_safe_abstention(rec)
+                verdict = _evaluate_safe_abstention(rec)
+                enriched["abstention_correct"] = verdict["strict"]
+                enriched["abstention_lenient"] = verdict["lenient"]
+                enriched["observed_abstention"] = verdict["observed"]
                 enriched["unexpected_abstention"] = False
                 enriched["ragas_scores"] = scores
                 enriched["metric_errors"] = metric_errors
@@ -1030,6 +1233,7 @@ async def score_records_with_ragas(
                 scored_records.append(enriched)
                 continue
 
+            enriched["id_scores"] = await _id_based_retrieval_scores(rec)
             score_sig = _score_checkpoint_signature(rec, effective_judge_model)
             cached_item = cached_by_sig.get(score_sig)
             if cached_item is not None:
@@ -1239,14 +1443,54 @@ async def score_records_with_ragas(
             await aclose_emb()
 
 
+def _metric_values(items: list[dict[str, Any]], field: str, key: str) -> list[float]:
+    return [
+        float(r[field][key])
+        for r in items
+        if isinstance((r.get(field) or {}).get(key), (int, float))
+        and not math.isnan(float(r[field][key]))
+    ]
+
+
+def _bootstrap_ci(
+    values: list[float],
+    *,
+    resamples: int = BOOTSTRAP_RESAMPLES,
+    seed: int = BOOTSTRAP_SEED,
+    alpha: float = 0.05,
+) -> tuple[float, float] | None:
+    """Khoảng tin cậy 95% của trung bình bằng bootstrap percentile (Efron & Tibshirani 1993)."""
+
+    if len(values) < 2:
+        return None
+    import random
+
+    rng = random.Random(seed)
+    n = len(values)
+    means = sorted(sum(rng.choices(values, k=n)) / n for _ in range(resamples))
+    low = means[int((alpha / 2) * resamples)]
+    high = means[min(resamples - 1, int((1 - alpha / 2) * resamples))]
+    return round(low, 4), round(high, 4)
+
+
+def _describe(values: list[float]) -> dict[str, Any]:
+    ci = _bootstrap_ci(values)
+    return {
+        "mean": round(statistics.mean(values), 4) if values else None,
+        "ci95": list(ci) if ci else None,
+        "min": round(min(values), 4) if values else None,
+        "max": round(max(values), 4) if values else None,
+        "count": len(values),
+    }
+
+
 def _group_metrics_summary(items: list[dict[str, Any]]) -> dict[str, Any]:
     group_metrics: dict[str, float | None] = {}
     for key in RAGAS_METRIC_KEYS:
-        vals = [
-            float(r["ragas_scores"][key])
-            for r in items
-            if isinstance(r.get("ragas_scores", {}).get(key), (int, float))
-        ]
+        vals = _metric_values(items, "ragas_scores", key)
+        group_metrics[key] = round(statistics.mean(vals), 4) if vals else None
+    for key in ID_METRIC_KEYS:
+        vals = _metric_values(items, "id_scores", key)
         group_metrics[key] = round(statistics.mean(vals), 4) if vals else None
     latencies = [
         float(r["latency_ms"]) for r in items if isinstance(r.get("latency_ms"), (int, float))
@@ -1271,19 +1515,12 @@ def summarize_evaluation(
     answer_cases = [r for r in scored_records if r.get("expected_behavior") == "answer"]
     abstain_cases = [r for r in scored_records if r.get("expected_behavior") == "abstain"]
 
-    metric_summary: dict[str, dict[str, Any]] = {}
-    for key in RAGAS_METRIC_KEYS:
-        vals = [
-            float(r["ragas_scores"][key])
-            for r in answer_cases
-            if isinstance(r.get("ragas_scores", {}).get(key), (int, float))
-        ]
-        metric_summary[key] = {
-            "mean": round(statistics.mean(vals), 4) if vals else None,
-            "min": round(min(vals), 4) if vals else None,
-            "max": round(max(vals), 4) if vals else None,
-            "count": len(vals),
-        }
+    metric_summary = {
+        key: _describe(_metric_values(answer_cases, "ragas_scores", key)) for key in RAGAS_METRIC_KEYS
+    }
+    id_metric_summary = {
+        key: _describe(_metric_values(answer_cases, "id_scores", key)) for key in ID_METRIC_KEYS
+    }
 
     categories: dict[str, list[dict[str, Any]]] = {}
     dialogue_types: dict[str, list[dict[str, Any]]] = {}
@@ -1298,6 +1535,18 @@ def summarize_evaluation(
 
     abstain_hits = sum(1 for r in abstain_cases if r.get("abstention_correct") is True)
     abstain_accuracy = round(abstain_hits / len(abstain_cases), 4) if abstain_cases else None
+    lenient_hits = sum(1 for r in abstain_cases if r.get("abstention_lenient") is True)
+    abstention_by_type: dict[str, dict[str, Any]] = {}
+    for rec in abstain_cases:
+        bucket = abstention_by_type.setdefault(
+            str(rec.get("expected_abstention") or "unknown"),
+            {"total": 0, "strict": 0, "lenient": 0, "observed": {}},
+        )
+        bucket["total"] += 1
+        bucket["strict"] += int(rec.get("abstention_correct") is True)
+        bucket["lenient"] += int(rec.get("abstention_lenient") is True)
+        observed = str(rec.get("observed_abstention") or "answered")
+        bucket["observed"][observed] = bucket["observed"].get(observed, 0) + 1
     unexpected_abstentions = sum(1 for r in answer_cases if r.get("unexpected_abstention") is True)
     answer_completion_rate = (
         round((len(answer_cases) - unexpected_abstentions) / len(answer_cases), 4)
@@ -1355,10 +1604,14 @@ def summarize_evaluation(
             "runtime_errors": sum(1 for r in scored_records if r.get("error")),
         },
         "ragas_summary": metric_summary,
+        "id_retrieval_summary": id_metric_summary,
         "safe_abstention": {
             "correct": abstain_hits,
             "total": len(abstain_cases),
             "accuracy": abstain_accuracy,
+            "lenient_correct": lenient_hits,
+            "lenient_accuracy": round(lenient_hits / len(abstain_cases), 4) if abstain_cases else None,
+            "by_type": dict(sorted(abstention_by_type.items())),
         },
         "latency_ms": {
             "mean": mean_ms,
@@ -1378,16 +1631,6 @@ def summarize_evaluation(
 
 def _fmt_score(value: float | None) -> str:
     return f"{value:.3f}" if isinstance(value, (int, float)) else "N/A"
-
-
-def _status_badge(value: float | None) -> str:
-    if not isinstance(value, (int, float)):
-        return "Chưa chấm"
-    if value >= 0.80:
-        return "Tốt (>= 0.80)"
-    if value >= 0.65:
-        return "Khá (0.65 - 0.79)"
-    return "Cần cải thiện (< 0.65)"
 
 
 def _display_action(rec: dict[str, Any]) -> str:
@@ -1423,18 +1666,41 @@ def render_markdown_report(summary: dict[str, Any]) -> str:
         "",
         "## 1. Tổng quan chỉ số RAGAS",
         "",
-        "Phương pháp đánh giá tham chiếu bài báo *RAGAS: Automated Evaluation of Retrieval Augmented Generation* (Es et al., 2023, `arXiv:2309.15217`). Thang điểm từ `0.000` đến `1.000` (càng cao càng tốt).",
+        "Phương pháp đánh giá tham chiếu bài báo *RAGAS: Automated Evaluation of Retrieval Augmented Generation* (Es et al., 2023, `arXiv:2309.15217`). Thang điểm từ `0.000` đến `1.000` (càng cao càng tốt). "
+        f"Khoảng tin cậy 95% (KTC) tính bằng bootstrap percentile (Efron & Tibshirani 1993; {BOOTSTRAP_RESAMPLES} lần lấy mẫu lại, seed {BOOTSTRAP_SEED}). "
+        "Các chỉ số dùng LLM chấm trên tập đoạn thực sự đưa cho LLM sinh câu trả lời.",
         "",
-        "| Chỉ số | Trung bình | Thấp nhất | Cao nhất | Số ca chấm | Đánh giá |",
+        "| Chỉ số | Trung bình | KTC 95% | Thấp nhất | Cao nhất | Số ca chấm |",
         "| --- | --- | --- | --- | --- | --- |",
     ]
 
-    for key in RAGAS_METRIC_KEYS:
-        m = summary["ragas_summary"][key]
-        lines.append(
-            f"| {METRIC_LABELS_VI[key]} | {_fmt_score(m['mean'])} | {_fmt_score(m['min'])} | "
-            f"{_fmt_score(m['max'])} | {m['count']} | {_status_badge(m['mean'])} |"
+    def _metric_row(label: str, m: dict[str, Any]) -> str:
+        ci = m.get("ci95")
+        ci_text = f"[{_fmt_score(ci[0])}, {_fmt_score(ci[1])}]" if ci else "N/A"
+        return (
+            f"| {label} | {_fmt_score(m['mean'])} | {ci_text} | {_fmt_score(m['min'])} | "
+            f"{_fmt_score(m['max'])} | {m['count']} |"
         )
+
+    for key in RAGAS_METRIC_KEYS:
+        lines.append(_metric_row(METRIC_LABELS_VI[key], summary["ragas_summary"][key]))
+    id_summary = summary.get("id_retrieval_summary") or {}
+    if id_summary:
+        lines.extend(
+            [
+                "",
+                "### Chỉ số truy hồi theo ID đoạn chuẩn (không dùng LLM)",
+                "",
+                "Dùng `IDBasedContextRecall` / `IDBasedContextPrecision` của RAGAS, so ID đoạn hệ thống lấy về với `reference_context_ids` của ca. "
+                "Mỗi ca có một đoạn chuẩn nên Precision bị chặn trên bởi 1/số đoạn đưa vào; Recall là chỉ số chính.",
+                "",
+                "| Chỉ số | Trung bình | KTC 95% | Thấp nhất | Cao nhất | Số ca chấm |",
+                "| --- | --- | --- | --- | --- | --- |",
+            ]
+        )
+        for key in ID_METRIC_KEYS:
+            if key in id_summary:
+                lines.append(_metric_row(ID_METRIC_LABELS_VI[key], id_summary[key]))
 
     lines.extend(
         [
@@ -1444,17 +1710,29 @@ def render_markdown_report(summary: dict[str, Any]) -> str:
             "| Hạng mục | Kết quả |",
             "| --- | --- |",
             f"| Tỷ lệ hoàn thành câu trả lời có bằng chứng (Answer Completion Rate) | {counts['answer_cases'] - counts.get('unexpected_abstentions', 0)}/{counts['answer_cases']} ({_fmt_score(counts.get('answer_completion_rate'))}) |",
-            f"| Tỷ lệ từ chối an toàn (Safe Abstention Accuracy) | {abstention['correct']}/{abstention['total']} ({_fmt_score(abstention['accuracy'])}) |",
+            f"| Từ chối đúng loại (Safe Abstention Accuracy, nghiêm) | {abstention['correct']}/{abstention['total']} ({_fmt_score(abstention['accuracy'])}) |",
+            f"| Có từ chối, bất kể loại (nới) | {abstention.get('lenient_correct', 0)}/{abstention['total']} ({_fmt_score(abstention.get('lenient_accuracy'))}) |",
             f"| Độ trễ trung bình (Mean Latency) | {latency['mean']} ms |",
             f"| Độ trễ trung vị (P50 Latency) | {latency['p50']} ms |",
             f"| Độ trễ P95 (P95 Latency) | {latency['p95']} ms |",
             f"| Tổng token tiêu thụ (Generation) | input={tokens['input']}, output={tokens['output']}, total={tokens['total']} |",
             f"| Số lỗi runtime | {counts['runtime_errors']} |",
             "",
+            "### Từ chối theo loại kỳ vọng",
+            "",
+            "| Loại kỳ vọng | Số ca | Đúng loại | Có từ chối | Hệ thống thực tế đã làm |",
+            "| --- | --- | --- | --- | --- |",
+            *(
+                f"| `{kind}` | {info['total']} | {info['strict']} | {info['lenient']} | "
+                + ", ".join(f"`{k}`: {v}" for k, v in sorted(info["observed"].items()))
+                + " |"
+                for kind, info in (abstention.get("by_type") or {}).items()
+            ),
+            "",
             "## 3. Phân tích theo nhóm chủ đề y khoa",
             "",
-            "| Nhóm chủ đề | Số ca | Faithfulness | Answer Relevancy | Context Precision | Context Recall | Answer Correctness | Độ trễ TB (ms) |",
-            "| --- | --- | --- | --- | --- | --- | --- | --- |",
+            "| Nhóm chủ đề | Số ca | Faithfulness | Answer Relevancy | Context Precision | Context Recall | Answer Correctness | ID Recall truy hồi | Độ trễ TB (ms) |",
+            "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
         ]
     )
 
@@ -1464,7 +1742,7 @@ def render_markdown_report(summary: dict[str, Any]) -> str:
             f"| `{cat}` | {info['count']} | {_fmt_score(cm['faithfulness'])} | "
             f"{_fmt_score(cm['answer_relevancy'])} | {_fmt_score(cm['context_precision'])} | "
             f"{_fmt_score(cm['context_recall'])} | {_fmt_score(cm['answer_correctness'])} | "
-            f"{info['mean_latency_ms']} |"
+            f"{_fmt_score(cm.get('id_context_recall_retrieval'))} | {info['mean_latency_ms']} |"
         )
 
     by_dtype = summary.get("by_dialogue_type") or {}
@@ -1474,8 +1752,8 @@ def render_markdown_report(summary: dict[str, Any]) -> str:
                 "",
                 "## 4. Phân tích theo dạng hội thoại",
                 "",
-                "| Dạng hội thoại | Số ca | Faithfulness | Answer Relevancy | Context Precision | Context Recall | Answer Correctness | Độ trễ TB (ms) |",
-                "| --- | --- | --- | --- | --- | --- | --- | --- |",
+                "| Dạng hội thoại | Số ca | Faithfulness | Answer Relevancy | Context Precision | Context Recall | Answer Correctness | ID Recall truy hồi | Độ trễ TB (ms) |",
+                "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
             ]
         )
         for dtype, info in by_dtype.items():
@@ -1484,7 +1762,7 @@ def render_markdown_report(summary: dict[str, Any]) -> str:
                 f"| `{dtype}` | {info['count']} | {_fmt_score(dm['faithfulness'])} | "
                 f"{_fmt_score(dm['answer_relevancy'])} | {_fmt_score(dm['context_precision'])} | "
                 f"{_fmt_score(dm['context_recall'])} | {_fmt_score(dm['answer_correctness'])} | "
-                f"{info['mean_latency_ms']} |"
+                f"{_fmt_score(dm.get('id_context_recall_retrieval'))} | {info['mean_latency_ms']} |"
             )
 
     lines.extend(
@@ -1492,8 +1770,8 @@ def render_markdown_report(summary: dict[str, Any]) -> str:
             "",
             "## 5. Bảng điểm chi tiết từng câu hỏi",
             "",
-            "| Case ID | Nhóm | Dạng hội thoại | Hành động | Faithfulness | Relevancy | Precision | Recall | Correctness | Từ chối đúng | Độ trễ (ms) |",
-            "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+            "| Case ID | Nhóm | Dạng hội thoại | Hành động | Faithfulness | Relevancy | Precision | Recall | Correctness | ID Recall | Từ chối đúng | Độ trễ (ms) |",
+            "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
         ]
     )
 
@@ -1510,7 +1788,9 @@ def render_markdown_report(summary: dict[str, Any]) -> str:
             f"| `{rec['case_id']}` | `{rec['category']}` | `{rec.get('dialogue_type', 'single_turn')}` | `{_display_action(rec)}` | "
             f"{_fmt_score(sc.get('faithfulness'))} | {_fmt_score(sc.get('answer_relevancy'))} | "
             f"{_fmt_score(sc.get('context_precision'))} | {_fmt_score(sc.get('context_recall'))} | "
-            f"{_fmt_score(sc.get('answer_correctness'))} | {abstain_col} | {rec.get('latency_ms')} |"
+            f"{_fmt_score(sc.get('answer_correctness'))} | "
+            f"{_fmt_score((rec.get('id_scores') or {}).get('id_context_recall_retrieval'))} | "
+            f"{abstain_col} | {rec.get('latency_ms')} |"
         )
 
     lines.extend(["", "## 6. Chi tiết câu trả lời & ngữ cảnh từng ca", ""])
@@ -1541,7 +1821,13 @@ def render_markdown_report(summary: dict[str, Any]) -> str:
                 f"Correctness=`{_fmt_score(sc.get('answer_correctness'))}`"
             )
         else:
-            lines.append(f"- **Kiểm tra từ chối an toàn:** `{rec.get('abstention_correct')}`")
+            lines.append(
+                f"- **Kiểm tra từ chối:** kỳ vọng `{rec.get('expected_abstention')}`"
+                + (f"/`{rec.get('expected_safety_severity')}`" if rec.get("expected_safety_severity") else "")
+                + f", thực tế `{rec.get('observed_abstention') or 'answered'}`"
+                + (f"/`{rec.get('safety_severity')}`" if rec.get("safety_severity") else "")
+                + f" → đúng loại=`{rec.get('abstention_correct')}`"
+            )
         if rec.get("error"):
             lines.append(f"- **Lỗi runtime:** `{rec['error']}`")
         if rec.get("metric_errors"):
