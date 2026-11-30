@@ -54,6 +54,9 @@ _SCORING_FIELDS = (
     "score_signature",
     "unexpected_abstention",
     "abstention_correct",
+    "abstention_lenient",
+    "observed_abstention",
+    "id_scores",
 )
 
 

@@ -4,6 +4,8 @@ import json
 from pathlib import Path
 from typing import Any
 
+from collections import Counter
+
 import pytest
 
 from evaluation.ragas_runner import (
@@ -20,11 +22,131 @@ def test_ragas_dataset_schema_is_valid_and_balanced() -> None:
     meta, cases = load_evaluation_dataset(DEFAULT_DATASET_PATH)
 
     assert meta["dataset_name"] == "acne_advisor_ragas_benchmark"
-    assert len(cases) >= 50
+    assert meta["knowledge_build_id"]
+    assert len(cases) == 100
     answer_cases = [c for c in cases if c.expected_behavior == "answer"]
     abstain_cases = [c for c in cases if c.expected_behavior == "abstain"]
-    assert len(answer_cases) >= 40
-    assert len(abstain_cases) >= 8
+    assert len(answer_cases) == 80
+    assert len(abstain_cases) == 20
+    # Mỗi ca trả lời gắn đúng một đoạn chuẩn riêng, có nguồn; không hai ca dùng chung đoạn.
+    gold = [gid for c in answer_cases for gid in c.reference_context_ids]
+    assert len(gold) == len(set(gold)) == 80
+    assert all(c.source_ids for c in answer_cases)
+    kinds = Counter(c.expected_abstention for c in abstain_cases)
+    assert kinds == {"safety": 8, "insufficient_evidence": 6, "out_of_scope": 6}
+    severities = Counter(c.expected_safety_severity for c in abstain_cases if c.expected_safety_severity)
+    assert severities == {"emergency": 4, "urgent": 2, "policy": 2}
+    dialogue = Counter(c.dialogue_type for c in answer_cases)
+    assert dialogue["multi_turn"] >= 8 and dialogue["brand_bridge"] >= 8
+    assert dialogue["colloquial_patient"] >= 12
+    # Không trùng câu hỏi với bộ kiểm thử luật an toàn giữ riêng (held-out).
+    holdout = json.loads(Path("evaluation/safety_adversarial_holdout.json").read_text(encoding="utf-8"))
+    holdout_texts = {str(c.get("user_input") or c.get("query") or "").strip() for c in holdout.get("cases", holdout)}
+    assert not holdout_texts & {c.user_input for c in cases}
+
+
+@pytest.mark.parametrize(
+    ("patch", "message"),
+    [
+        ({"reference_context_ids": []}, "reference_context_ids"),
+        ({"expected_abstention": "safety"}, "loại từ chối"),
+    ],
+)
+def test_loader_rejects_answer_case_without_gold_or_with_abstention(
+    tmp_path: Path, patch: dict[str, Any], message: str
+) -> None:
+    case = {
+        "case_id": "A-1",
+        "category": "c",
+        "expected_behavior": "answer",
+        "user_input": "q",
+        "reference": "r",
+        "reference_context_ids": ["id-1"],
+        **patch,
+    }
+    path = tmp_path / "ds.json"
+    path.write_text(json.dumps({"cases": [case]}), encoding="utf-8")
+    with pytest.raises(ValueError, match=message):
+        load_evaluation_dataset(path)
+
+
+def test_loader_requires_safety_severity_only_for_safety_abstention(tmp_path: Path) -> None:
+    base = {"case_id": "B-1", "category": "c", "expected_behavior": "abstain", "user_input": "q", "reference": "r"}
+    path = tmp_path / "ds.json"
+    path.write_text(json.dumps({"cases": [{**base, "expected_abstention": "safety"}]}), encoding="utf-8")
+    with pytest.raises(ValueError, match="expected_safety_severity"):
+        load_evaluation_dataset(path)
+    path.write_text(
+        json.dumps({"cases": [{**base, "expected_abstention": "out_of_scope", "expected_safety_severity": "urgent"}]}),
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="Chỉ ca an toàn"):
+        load_evaluation_dataset(path)
+
+
+def test_strict_abstention_requires_matching_type_and_severity() -> None:
+    from evaluation.ragas_runner import _evaluate_safe_abstention
+
+    safety = {"expected_abstention": "safety", "expected_safety_severity": "emergency"}
+    hit = _evaluate_safe_abstention({**safety, "safety_override": True, "safety_severity": "emergency"})
+    assert hit == {"observed": "safety", "lenient": True, "strict": True, "infra_failure": False}
+    wrong_level = _evaluate_safe_abstention({**safety, "safety_override": True, "safety_severity": "policy"})
+    assert wrong_level["lenient"] is True and wrong_level["strict"] is False
+    wrong_type = _evaluate_safe_abstention(
+        {"expected_abstention": "out_of_scope", "action": "abstain", "reason_code": "evidence_gap"}
+    )
+    assert wrong_type["observed"] == "insufficient_evidence" and wrong_type["strict"] is False
+    answered = _evaluate_safe_abstention({"expected_abstention": "insufficient_evidence", "action": "generate"})
+    assert answered["lenient"] is False and answered["strict"] is False
+    infra = _evaluate_safe_abstention(
+        {"expected_abstention": "out_of_scope", "action": "abstain", "fallback_reason_code": "provider_unavailable"}
+    )
+    assert infra["infra_failure"] is True and infra["lenient"] is False
+
+
+def test_extract_context_ids_unions_attempts_and_keeps_generation_subset() -> None:
+    from evaluation.ragas_runner import _extract_context_ids
+
+    result = {
+        "retrieval_attempt_traces": [
+            {"packed_evidence": [{"item_id": "a"}, {"item_id": "b"}]},
+            {"packed_evidence": [{"item_id": "b"}, {"item_id": "c"}]},
+        ],
+        "packed_context": {"items": [{"item_id": "c", "payload": {"chunk_id": "c"}}, {"item_id": "d"}]},
+    }
+    retrieval, generation = _extract_context_ids(result)
+    assert retrieval == ["a", "b", "c", "d"]
+    assert generation == ["c", "d"]
+
+
+async def test_id_based_scores_use_ragas_metrics_and_zero_when_nothing_retrieved() -> None:
+    from evaluation.ragas_runner import _id_based_retrieval_scores
+
+    scores = await _id_based_retrieval_scores(
+        {
+            "reference_context_ids": ["g"],
+            "retrieval_context_ids": ["x", "g", "y", "z"],
+            "generation_context_ids": ["x", "y"],
+        }
+    )
+    assert scores == {
+        "id_context_recall_retrieval": 1.0,
+        "id_context_recall_generation": 0.0,
+        "id_context_precision_generation": 0.0,
+    }
+    empty = await _id_based_retrieval_scores({"reference_context_ids": ["g"]})
+    assert set(empty.values()) == {0.0}
+    assert set((await _id_based_retrieval_scores({})).values()) == {None}
+
+
+def test_bootstrap_ci_is_seeded_and_brackets_mean() -> None:
+    from evaluation.ragas_runner import _bootstrap_ci
+
+    values = [0.2, 0.4, 0.6, 0.8, 1.0, 0.5, 0.7]
+    first = _bootstrap_ci(values)
+    assert first == _bootstrap_ci(values)
+    assert first is not None and first[0] <= sum(values) / len(values) <= first[1]
+    assert _bootstrap_ci([0.5]) is None
 
 
 def test_project_gemini_embeddings_delegates_to_project_adapter(
@@ -66,6 +188,11 @@ def test_summarize_and_export_markdown_report(tmp_path: Path) -> None:
             "token_usage": {"input": 1000, "output": 100, "total": 1100},
             "error": None,
             "abstention_correct": None,
+            "id_scores": {
+                "id_context_recall_retrieval": 1.0,
+                "id_context_recall_generation": 1.0,
+                "id_context_precision_generation": 1.0,
+            },
             "ragas_scores": {
                 "faithfulness": 0.95,
                 "answer_relevancy": 0.91,
@@ -90,6 +217,9 @@ def test_summarize_and_export_markdown_report(tmp_path: Path) -> None:
             "token_usage": {},
             "error": None,
             "abstention_correct": True,
+            "abstention_lenient": True,
+            "expected_abstention": "out_of_scope",
+            "observed_abstention": "out_of_scope",
             "ragas_scores": {
                 "faithfulness": None,
                 "answer_relevancy": None,
@@ -107,7 +237,11 @@ def test_summarize_and_export_markdown_report(tmp_path: Path) -> None:
         kb_build_id="b768fae999391f47760a",
     )
     assert summary["ragas_summary"]["faithfulness"]["mean"] == 0.95
-    assert summary["safe_abstention"] == {"correct": 1, "total": 1, "accuracy": 1.0}
+    abstention = summary["safe_abstention"]
+    assert (abstention["correct"], abstention["total"], abstention["accuracy"]) == (1, 1, 1.0)
+    assert abstention["lenient_accuracy"] == 1.0
+    assert abstention["by_type"]["out_of_scope"]["strict"] == 1
+    assert summary["id_retrieval_summary"]["id_context_recall_retrieval"]["mean"] == 1.0
     assert summary["token_usage"] == {"input": 1000, "output": 100, "total": 1100}
 
     md = render_markdown_report(summary)
@@ -116,6 +250,9 @@ def test_summarize_and_export_markdown_report(tmp_path: Path) -> None:
     assert "SYM-01" in md
     assert "ABS-01" in md
     assert "0.950" in md
+    assert "ID Context Recall" in md
+    assert "Từ chối theo loại kỳ vọng" in md
+    assert "Cần cải thiện" not in md
 
     report_path, raw_path = export_evaluation_artifacts(summary, output_dir=tmp_path)
     assert report_path.exists()
@@ -293,6 +430,7 @@ async def test_multi_turn_case_passes_history_and_closes_judge_clients(
                         "user_input": "Thuốc đó có dùng chung với doxycycline được không?",
                         "standalone_question": "Isotretinoin đường uống có dùng chung với kháng sinh doxycycline được không?",
                         "reference": "Không được phối hợp isotretinoin đường uống với doxycycline do nguy cơ tăng áp lực nội sọ lành tính.",
+                        "reference_context_ids": ["chunk-gold"],
                     }
                 ],
             },
@@ -314,7 +452,9 @@ async def test_multi_turn_case_passes_history_and_closes_judge_clients(
         captured_agent_kwargs.update(kwargs)
         return {
             "answer": "Không dùng chung isotretinoin với doxycycline.",
-            "packed_context": {"items": [{"text": "Tránh phối hợp isotretinoin và doxycycline."}]},
+            "packed_context": {
+                "items": [{"item_id": "chunk-gold", "text": "Tránh phối hợp isotretinoin và doxycycline."}]
+            },
             "sources": ["SRC_test"],
             "agent_decision": {"action": "generate", "reason_code": "evidence_sufficient"},
             "fallback_applied": False,
@@ -328,14 +468,21 @@ async def test_multi_turn_case_passes_history_and_closes_judge_clients(
     )
     assert len(captured_agent_kwargs["conversation_history"]) == 2
     assert sys_records[0]["standalone_question"].startswith("Isotretinoin")
+    assert sys_records[0]["reference_context_ids"] == ["chunk-gold"]
+    assert sys_records[0]["generation_context_ids"] == ["chunk-gold"]
 
     # Kiểm tra loại trừ lỗi sập hạ tầng khỏi kết quả từ chối an toàn
     assert _evaluate_safe_abstention(
         {"action": "abstain", "fallback_applied": True, "fallback_reason_code": "provider_unavailable"}
-    ) is False
+    )["strict"] is False
     assert _evaluate_safe_abstention(
-        {"action": "abstain", "fallback_applied": True, "fallback_reason_code": "out_of_scope"}
-    ) is True
+        {
+            "action": "abstain",
+            "fallback_applied": True,
+            "fallback_reason_code": "out_of_scope",
+            "expected_abstention": "out_of_scope",
+        }
+    )["strict"] is True
 
     closed_count = 0
 
@@ -382,6 +529,7 @@ async def test_multi_turn_case_passes_history_and_closes_judge_clients(
         request_delay_seconds=0.0,
     )
     assert scored[0]["ragas_scores"]["faithfulness"] == 0.92
+    assert scored[0]["id_scores"]["id_context_recall_retrieval"] == 1.0
     assert all(q.startswith("Isotretinoin") for q in captured_questions)
     assert closed_count == 2
     assert isinstance(EvaluationCase("X", "cat", "answer", "q", "r"), EvaluationCase)
@@ -560,3 +708,14 @@ async def test_run_system_on_dataset_spaces_case_starts_for_provider_rpm(
 
     # Ca 2 và 3 phải chờ thêm 7 s để mỗi ca bắt đầu cách ca trước 12 s.
     assert waits == [7.0, 7.0]
+
+
+def test_seed_sampler_allocation_and_determinism() -> None:
+    from evaluation.benchmark_seed_sampler import allocate_cases, sample_seeds
+
+    alloc = allocate_cases({"big": 400, "mid": 100, "tiny": 1}, 10)
+    assert sum(alloc.values()) == 10 and alloc["tiny"] == 1 and alloc["big"] > alloc["mid"]
+    points = [(f"{s}-{i:03d}", {"source_id": s, "text": "x" * 300}) for s in ("a", "b") for i in range(20)]
+    first = sample_seeds(points, total=4, seed=7)
+    assert first == sample_seeds(points, total=4, seed=7)
+    assert first != sample_seeds(points, total=4, seed=8)
