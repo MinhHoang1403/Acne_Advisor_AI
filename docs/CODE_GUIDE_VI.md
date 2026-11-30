@@ -28,10 +28,10 @@ dùng tên tiếng Anh như trong code.
 | Knowledge preparation | `src/ingestion/parser.py`, `chunking.py`, `filtering.py`, `provenance.py` | Parse source, chia chunk, lọc proof và tạo identity | Không search khi user hỏi |
 | Embedding/indexing | `src/ingestion/embedding.py`, `index.py`, `bm25.py` | Gọi embedding provider, cấu hình/tạo Qdrant candidates | Không tự chạy cosine/BM25 search engine |
 | Build orchestration | `src/ingestion/pipeline.py`, `scripts/knowledge_build.py` | Prepare, validate, build và activate có kiểm soát | Không thuộc normal API request path |
-| Retrieval | `src/database/vector_store.py`, `src/retrieval/service.py` | Gọi Dense/BM25 search, quản lý timeout/degraded status | Không sinh answer hoặc xác minh y khoa |
+| Retrieval | `src/database/vector_store.py`, `src/retrieval/service.py`, `graph_retriever.py` | Gọi song song Dense/BM25 (Qdrant) và Graph (Neo4j), quản lý timeout/degraded status | Không sinh answer hoặc xác minh y khoa |
 | Fusion/rerank/context | `src/retrieval/rrf.py`, `reranker.py`, `context_packer.py` | Fuse rank, local cross-encoder rerank, dedupe identity và áp resource budget | Không xem reranker score là truth/confidence |
 | Agent | `src/agent/graph.py`, `action_decision.py`, `state.py` | Topology, semantic action và state contract | Model không tự thực thi transition |
-| Safety | `src/agent/safety_policy.py` | Chín override deterministic, hẹp, source-mapped | Không phải classifier/chẩn đoán tổng quát |
+| Safety | `src/agent/safety_policy.py`, `semantic_signals.py` | Mười override deterministic, hẹp, source-mapped, xếp theo mức nghiêm trọng | Không phải classifier/chẩn đoán tổng quát |
 | Generation | `src/agent/nodes/reason.py`, `agent/prompts/medical_answer.py` | Xây prompt và gọi LLM từ evidence | Không search/rerank lại context |
 | Presentation | `src/agent/nodes/respond.py`, `answer_formatting.py`, `source_presentation.py` | Format answer và giới hạn source mention | Không chứng minh claim đúng |
 | Verification | `src/quality/answer_verifier.py` | Kiểm cấu trúc và provenance identity | Không kiểm clinical truth/entailment |
@@ -74,10 +74,13 @@ query text -> Gemini embedding provider -> 3072-D vector
 
 Qdrant mới thực thi cosine search trên vectors đã index. Muốn đổi model/dimension
 phải xem đồng thời embedding/index compatibility; không chỉ sửa một constant.
-Gemini Embedding 2 không nhận `task_type`; tài liệu provider khuyến nghị prefix
-instruction vào text cho text-only retrieval. Build hiện tại dùng text không có
-prefix. Đây là câu hỏi cần A/B test trước khi thay đổi vì format document mới sẽ
-yêu cầu re-embed/reindex; không được suy ra chất lượng chỉ từ provider contract.
+Gemini Embedding 2 không nhận `task_type`; tài liệu provider khuyến nghị đưa chỉ
+dẫn tác vụ vào text. Build hiện tại (contract
+`google_gemini_embedding_2_qa_instruction_3072_cosine`) embed document dạng
+`title: {title} | text: {content}` và query dạng
+`task: question answering | query: {content}` (`src/ingestion/embedding.py`,
+ghi trong `contracts.embedding` của build manifest). Đổi format phía document
+đòi hỏi re-embed/reindex toàn bộ.
 
 ### BM25
 
@@ -110,9 +113,11 @@ phải phép đo được tuyên bố là true corpus average hay giá trị đ�
 
 ## Retrieval runtime
 
-Dense và BM25 chạy đồng thời với timeout độc lập. Một channel lỗi không xóa
-evidence đã nhận từ channel còn lại; status trở thành `degraded_dense` hoặc
-`degraded_bm25`. Hai raw score có thang đo khác nhau nên không được cộng trực tiếp.
+Dense, BM25 và Graph (Neo4j) chạy đồng thời với timeout độc lập (20 s cho Qdrant,
+8 s cho Neo4j). Một channel lỗi không xóa evidence đã nhận từ channel còn lại;
+status trở thành `degraded_dense`/`degraded_bm25` (Graph lỗi được ghi trong
+trace). Câu trả lời dựng khi có channel hoặc reranker suy giảm không được ghi
+exact cache. Các raw score có thang đo khác nhau nên không được cộng trực tiếp.
 
 ### Reciprocal Rank Fusion
 
@@ -130,6 +135,9 @@ parameter, không phải relevance hay medical-confidence threshold.
 `reranker.py` dùng local `BAAI/bge-reranker-v2-m3` cross-encoder để sắp thứ tự
 candidate sau RRF. Raw score chỉ là ranking signal, không phải probability hay
 medical confidence; operational failure giữ deterministic pre-reranker order.
+Lúc khởi động, backend nạp model và chạy một lượt suy luận mẫu (warm-up) để request
+đầu tiên không trả chi phí khởi tạo CUDA; `/health` → `checks.reranker` báo thiết
+bị/độ chính xác đang chạy thật (`degraded` khi không chạy được trên GPU yêu cầu).
 
 `context_packer.py` giữ thứ tự candidate sau bước rerank (hoặc fallback order),
 dedupe bằng stable item identity và áp `max_items`/`max_chars`. Packer không quyết
@@ -147,7 +155,9 @@ Model trong `action_decision.py` chọn semantics của một action:
 
 Python parse strict JSON rồi kiểm action có hợp lệ với state hay không. Chỉ có tối
 đa hai retrieval executions; action sai schema/state fail closed thành `abstain`.
-Model không thể tự thêm node, chạy tool hoặc vượt budget.
+Model không thể tự thêm node, chạy tool hoặc vượt budget. Provider không phản hồi
+(timeout, 429/5xx, hết quota) ở bước chọn action hay bước sinh đều trả HTTP 503/504
+để người dùng thử lại, không bị đổi thành câu "chưa đủ cơ sở y khoa".
 
 `assess_evidence_node` chỉ kiểm item có text và source identity. Presence và
 provenance không đồng nghĩa semantic sufficiency, entailment hay medical truth.

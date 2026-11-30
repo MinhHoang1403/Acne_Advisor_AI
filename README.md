@@ -210,6 +210,11 @@ docker compose -f docker-compose.yml -f docker/compose.gpu.yml up -d
 docker compose ps
 ```
 
+> [!IMPORTANT]
+> **Máy có GPU:** thêm dòng `COMPOSE_FILE=docker-compose.yml;docker/compose.gpu.yml` vào `.env` (Linux/macOS dùng dấu `:` thay `;`) để mọi lệnh `docker compose` tự gộp file GPU. Thiếu dòng này, `docker compose up -d` tạo backend không có GPU: reranker chạy CPU, vượt timeout và âm thầm quay về thứ tự RRF. Sau khi khởi động, mở `/health` → `checks.reranker` phải là `ok` với `device: cuda`; `degraded` nghĩa là reranker đang không chạy trên GPU.
+>
+> **Langfuse (tùy chọn):** stack giám sát riêng chạy bằng `docker compose -f docker/compose.observability.yml up -d` (cổng `3001`, tốn khoảng 2,5 GB RAM); xem [docs/OBSERVABILITY.md](docs/OBSERVABILITY.md).
+
 Khi toàn bộ 6 container chuyển sang trạng thái `Up (healthy)`, truy cập các địa chỉ sau:
 
 | Đường dẫn | Chức năng |
@@ -298,6 +303,7 @@ File [`.env.example`](.env.example) chứa đầy đủ toàn bộ mẫu biến 
 | **LLM Cục bộ (Ollama)** | `OLLAMA_BASE_URL`, `OLLAMA_MODEL` | Mặc định `qwen3:8b`; tùy chọn thay thế hoặc fallback khi cài Ollama trên host |
 | **Reranker & GraphRAG** | `RERANKER_MODEL`, `RERANKER_DEVICE`, `GRAPH_RAG_ENABLED`, `GRAPH_RAG_WEIGHT`, `GRAPH_RAG_NEIGHBOR_EXPANSION_ENABLED` | Cross-Encoder `BAAI/bge-reranker-v2-m3` (`cuda`/`bfloat16`) kết hợp kênh đồ thị Neo4j (trọng số `0.85`, fail-open) |
 | **Datastore** | `DATABASE_URL`, `REDIS_URL`, `QDRANT_URL`, `NEO4J_URI` | Kết nối PostgreSQL, Redis, Qdrant và Neo4j (Compose tự override URL nội bộ Docker) |
+| **Docker Compose** | `COMPOSE_FILE` | Máy có GPU đặt `docker-compose.yml;docker/compose.gpu.yml` để backend luôn được cấp GPU |
 | **Frontend & CORS** | `VITE_API_URL`, `CORS_ALLOW_ORIGINS` | Không đưa thông tin mật vào biến `VITE_*` |
 | **Giám sát & Parse** | `OBSERVABILITY_ENABLED`, `LANGFUSE_ENABLED`, `LLAMA_CLOUD_API_KEY` | Trace nội bộ JSONL / Langfuse tùy chọn; LlamaParse dùng khi nhập tài liệu PDF mới |
 
@@ -332,6 +338,10 @@ Ví dụ payload tối thiểu cho `POST /chat`:
 
 Phản hồi trả về gồm `answer`, `session_id`, `sources`, `source_metadata` và `metadata` (chi tiết hành động, thời gian, model thực tế đã sinh câu trả lời).
 
+- **Lỗi tạm thời của Gemini** (timeout, `429`, `5xx`, hết hạn mức) ở bước chọn hành động hay bước sinh câu trả lời đều trả HTTP **`503`/`504`** kèm `detail.code` và `retryable`; không có gì được lưu vào lịch sử, giao diện cho phép gửi lại cùng câu hỏi.
+- **Câu trả lời dự phòng** chỉ dùng khi hệ thống có phản hồi nhưng không thể trả lời: thiếu bằng chứng ("chưa đủ cơ sở y khoa"), ngoài phạm vi, hoặc sự cố truy xuất/câu sinh bị hỏng ("hệ thống đang gặp sự cố kỹ thuật tạm thời").
+- **`/health`** có thêm `checks.reranker` (thiết bị/độ chính xác thật của BGE reranker) bên cạnh Qdrant, Neo4j, PostgreSQL, Redis, Ollama, embedding, generation và Langfuse.
+
 ---
 
 ## 8. Kiểm thử phần mềm & chạy đánh giá RAGAS
@@ -357,11 +367,23 @@ npm.cmd run build
 Pop-Location
 ```
 
+### Đo luật an toàn (offline, không tốn quota)
+
+```powershell
+# Bộ đo độc lập (held-out), viết trước khi sửa luật
+.\.venv\Scripts\python.exe -m evaluation.safety_adversarial --dataset evaluation/safety_adversarial_holdout.json
+# Bộ chẩn đoán ban đầu
+.\.venv\Scripts\python.exe -m evaluation.safety_adversarial
+```
+
 ### Chạy lại bộ đánh giá 100 ca RAGAS
 
 1. Đảm bảo 4 container datastore (`acne_qdrant`, `acne_postgres`, `acne_redis`, `acne_neo4j`) đang hoạt động và `.env` đã có đủ `GOOGLE_API_KEY` + `NVIDIA_API_KEY`.
 2. Mở [`evaluation/ragas_evaluation.ipynb`](evaluation/ragas_evaluation.ipynb), chọn kernel **`Python 3 (.venv)`**.
 3. Chạy tuần tự tất cả các cell (**Run All**). Báo cáo Markdown và JSON chi tiết sẽ tự động xuất vào `evaluation/results/`.
+
+> [!NOTE]
+> Gemini Free Tier giới hạn **15 request/phút** cho mỗi model; runner giữ khoảng cách tối thiểu **12 giây** giữa hai ca (`min_case_interval_seconds`, đặt `0` khi dùng gói trả phí). Hạn mức theo ngày chỉ hiển thị trong AI Studio và reset lúc nửa đêm giờ Pacific (15:00 giờ Việt Nam); runner tự dừng khi hết hạn mức ngày và giữ checkpoint từng ca để chạy tiếp.
 
 ---
 
@@ -373,7 +395,7 @@ acne-agent-system/
 │   ├── frontend/          # Giao diện React 19 / Vite và HTTP client
 │   ├── api/               # FastAPI app, schema request/response, health preflight
 │   ├── agent/             # LangGraph 8 node, action selector, prompt, formatting, safety
-│   ├── retrieval/         # Dense + BM25, RRF, BGE reranker, context packer
+│   ├── retrieval/         # Dense + BM25 (Qdrant) + Graph (Neo4j), RRF, BGE reranker, context packer
 │   ├── ingestion/         # Parse, chuẩn hóa, chia đoạn, provenance, indexing Qdrant/Neo4j
 │   ├── knowledge/         # Taxonomy, EntityCards, quản lý phiên bản KB build
 │   ├── integrations/      # Adapter gọi Gemini, Ollama, LlamaParse
@@ -410,7 +432,9 @@ acne-agent-system/
 | `torch.cuda.is_available()` trả `False` trên Windows | Kiểm tra driver NVIDIA (`nvidia-smi`) và cài lại bản PyTorch `cu130` theo Mục 5.3, hoặc đặt `RERANKER_DEVICE=cpu` |
 | Backend báo lỗi thiếu model BGE khi khởi động | Tải model `BAAI/bge-reranker-v2-m3` về cache Hugging Face và kiểm tra `HF_MODEL_CACHE_PATH` trong `.env` |
 | `/ready` trả mã `503` | Mở `/health` để xem dịch vụ nào chưa sẵn sàng (Qdrant chưa bật, thiếu alias `acne_knowledge`, hoặc thiếu `GOOGLE_API_KEY`) |
-| Lỗi `429 RESOURCE_EXHAUSTED` khi chat hoặc chấm RAGAS | Kiểm tra hạn mức ngày (RPD) của `GOOGLE_API_KEY`; bộ chấm RAGAS đã có sẵn dự phòng `RAGAS_FALLBACK_JUDGE_MODELS` trên NVIDIA NIM |
+| Lỗi `429 RESOURCE_EXHAUSTED` khi chat hoặc chấm RAGAS | Free Tier giới hạn 15 request/phút mỗi model (mỗi câu hỏi tốn khoảng 3 request) và hạn mức theo ngày (xem trong AI Studio); API trả `503` để thử lại sau ít phút. Bộ chấm RAGAS có dự phòng `RAGAS_FALLBACK_JUDGE_MODELS` trên NVIDIA NIM |
+| `/health` → `checks.reranker` báo `degraded` (`device: cpu`) | Backend không được cấp GPU: đặt `COMPOSE_FILE` như Mục 5.2 rồi `docker compose up -d backend`; trên máy chỉ có CPU đặt `RERANKER_DEVICE=cpu` |
+| Docker Desktop treo, backend không trả lời | Thường do thiếu RAM (backend ~1,8 GB, Langfuse ~2,5 GB); đóng bớt ứng dụng hoặc tạm dừng stack Langfuse rồi khởi động lại Docker Desktop |
 
 ---
 

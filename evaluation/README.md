@@ -31,6 +31,8 @@ Thư mục này chứa quy trình đánh giá định lượng toàn diện hệ
 2. Mở file `evaluation/ragas_evaluation.ipynb` bằng VS Code / Jupyter (chọn kernel `.venv` của dự án) và chạy tuần tự các cell (`Run All`).
 3. Xem báo cáo tổng hợp và chi tiết từng ca tại `evaluation/results/ragas_evaluation_report.md`.
 
+> Gemini Free Tier giới hạn 15 request/phút cho mỗi model và mỗi ca gọi model khoảng 3 lần, nên `run_system_on_dataset` giữ khoảng cách tối thiểu 12 giây giữa hai ca (`min_case_interval_seconds`, đặt `0` cho gói trả phí). Hạn mức theo ngày reset lúc nửa đêm giờ Pacific (15:00 giờ Việt Nam); khi hết, runner dừng và giữ checkpoint để chạy tiếp. Chạy các bước đánh giá tuần tự, không song song.
+
 ## 4. Kiểm định độ tin cậy của judge và ablation
 
 Các lệnh dưới đây đọc `.env` giống notebook và ghi kết quả vào `evaluation/results/` (đã nằm trong `.gitignore`). Mọi lần chấm đều dùng **một judge cố định, tắt chuỗi dự phòng**, để chênh lệch điểm không đến từ việc đổi giám khảo giữa chừng.
