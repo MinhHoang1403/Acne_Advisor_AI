@@ -719,3 +719,28 @@ def test_seed_sampler_allocation_and_determinism() -> None:
     first = sample_seeds(points, total=4, seed=7)
     assert first == sample_seeds(points, total=4, seed=7)
     assert first != sample_seeds(points, total=4, seed=8)
+
+
+async def test_metric_retry_uses_exponential_backoff_for_rate_limits(monkeypatch: pytest.MonkeyPatch) -> None:
+    from evaluation import ragas_runner
+
+    sleeps: list[float] = []
+
+    async def fake_sleep(seconds: float) -> None:
+        sleeps.append(seconds)
+
+    monkeypatch.setattr(ragas_runner.asyncio, "sleep", fake_sleep)
+    calls = 0
+
+    async def flaky() -> str:
+        nonlocal calls
+        calls += 1
+        if calls <= 3:
+            raise RuntimeError("Error code: 429 - Too Many Requests")
+        return "ok"
+
+    result = await ragas_runner._run_metric_with_retry(
+        flaky, max_retries=ragas_runner.SINGLE_JUDGE_RATE_LIMIT_RETRIES
+    )
+    assert result == "ok"
+    assert sleeps == [6.0, 12.0, 24.0]
