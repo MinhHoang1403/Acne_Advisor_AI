@@ -744,3 +744,54 @@ async def test_metric_retry_uses_exponential_backoff_for_rate_limits(monkeypatch
     )
     assert result == "ok"
     assert sleeps == [6.0, 12.0, 24.0]
+
+
+async def test_metric_concurrency_env_limits_parallel_judge_calls(monkeypatch: pytest.MonkeyPatch) -> None:
+    from evaluation.ragas_runner import score_records_with_ragas
+
+    active = 0
+    peak = 0
+
+    class Result:
+        value = 0.9
+
+    class SlowMetric:
+        def __init__(self, *_args: Any, **_kwargs: Any) -> None:
+            self.prompt = type("P", (), {"instruction": "Generate a question."})()
+
+        async def ascore(self, **_kwargs: Any) -> Result:
+            nonlocal active, peak
+            active += 1
+            peak = max(peak, active)
+            import asyncio
+
+            await asyncio.sleep(0.01)
+            active -= 1
+            return Result()
+
+    class DummyJudge:
+        client = None
+
+    monkeypatch.setenv("RAGAS_METRIC_CONCURRENCY", "1")
+    monkeypatch.setattr(
+        "evaluation.ragas_runner.build_ragas_evaluators",
+        lambda **_kw: (DummyJudge(), ProjectGeminiEmbeddings(api_key="k")),
+    )
+    for name in ("Faithfulness", "AnswerRelevancy", "ContextPrecision", "ContextRecall", "AnswerCorrectness"):
+        monkeypatch.setattr(f"ragas.metrics.collections.{name}", SlowMetric)
+    record = {
+        "case_id": "C-1",
+        "expected_behavior": "answer",
+        "user_input": "q",
+        "reference": "r",
+        "response": "a",
+        "retrieved_contexts": ["ctx"],
+        "reference_context_ids": ["g"],
+        "retrieval_context_ids": ["g"],
+        "generation_context_ids": ["g"],
+    }
+    scored = await score_records_with_ragas(
+        [record], judge_provider="nvidia", judge_model="m", fallback_judge_models=(), request_delay_seconds=0.0
+    )
+    assert peak == 1
+    assert scored[0]["ragas_scores"]["faithfulness"] == 0.9
