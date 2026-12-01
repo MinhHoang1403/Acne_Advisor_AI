@@ -102,6 +102,9 @@ VALID_SAFETY_SEVERITIES = {"emergency", "urgent", "policy"}
 # Bootstrap percentile CI (Efron & Tibshirani 1993, "An Introduction to the Bootstrap", ch. 13);
 # seed cố định để báo cáo tái lập được.
 BOOTSTRAP_RESAMPLES = 2000
+# Số lần thử lại khi chấm bằng một judge duy nhất: 6+12+24+48 = 90 s chờ tối đa mỗi chỉ số,
+# đủ dài hơn một cửa sổ hạn mức theo phút của NVIDIA NIM.
+SINGLE_JUDGE_RATE_LIMIT_RETRIES = 4
 BOOTSTRAP_SEED = 20261130
 
 
@@ -933,7 +936,12 @@ async def _run_metric_with_retry(
     base_backoff: float = 6.0,
     metric_timeout_seconds: float = 180.0,
 ) -> Any:
-    """Chạy 1 metric RAGAS kèm giới hạn timeout cứng và lùi thời gian khi gặp lỗi tạm thời."""
+    """Chạy 1 metric RAGAS kèm giới hạn timeout cứng và lùi thời gian khi gặp lỗi tạm thời.
+
+    Lùi theo cấp số nhân (6, 12, 24, 48 s...) theo khuyến nghị xử lý HTTP 429 của nhà cung cấp
+    (https://cloud.google.com/storage/docs/retry-strategy#exponential-backoff); lùi tuyến tính
+    ngắn không đủ để hạn mức theo phút hồi lại khi cả loạt request cùng bị từ chối.
+    """
 
     for attempt in range(max_retries + 1):
         try:
@@ -941,7 +949,7 @@ async def _run_metric_with_retry(
         except Exception as exc:
             if _is_daily_quota_error(exc) or attempt >= max_retries or not _is_rate_limit_error(exc):
                 raise
-            await asyncio.sleep(base_backoff * (attempt + 1))
+            await asyncio.sleep(base_backoff * (2**attempt))
     raise RuntimeError("Unreachable retry state.")
 
 
@@ -1324,7 +1332,16 @@ async def score_records_with_ragas(
                         try:
                             res = await _run_metric_with_retry(
                                 lambda ms=mset, k=key: _make_call(ms, k),
-                                max_retries=max_rate_limit_retries if idx_j == 0 else 1,
+                                # Chấm bằng một judge cố định (ablation, kiểm định judge) thì
+                                # không có model dự phòng để chuyển sang, nên chờ hạn mức hồi lại
+                                # thay vì ghi lỗi cho cả loạt ca.
+                                max_retries=(
+                                    max(max_rate_limit_retries, SINGLE_JUDGE_RATE_LIMIT_RETRIES)
+                                    if len(judge_chain) == 1
+                                    else max_rate_limit_retries
+                                    if idx_j == 0
+                                    else 1
+                                ),
                                 metric_timeout_seconds=metric_timeout_seconds,
                             )
                             consecutive_transient_failures[model_name] = 0
