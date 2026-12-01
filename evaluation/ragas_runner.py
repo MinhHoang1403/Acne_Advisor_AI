@@ -1175,6 +1175,11 @@ async def score_records_with_ragas(
         degraded_timeout_models: set[str] = set()
         consecutive_transient_failures: dict[str, int] = {m: 0 for m, _ in judge_chain}
 
+        # RAGAS_METRIC_CONCURRENCY cho phép giảm số metric chấm song song khi nhà cung cấp judge
+        # đang giới hạn tốc độ (vd NVIDIA NIM trả 429 kéo dài) mà không phải sửa lệnh gọi.
+        env_concurrency = os.getenv("RAGAS_METRIC_CONCURRENCY", "").strip()
+        if metric_concurrency is None and env_concurrency.isdigit():
+            metric_concurrency = int(env_concurrency)
         effective_concurrency = (
             max(1, int(metric_concurrency))
             if metric_concurrency is not None
