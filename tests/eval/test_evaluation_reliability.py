@@ -296,3 +296,27 @@ def test_leave_one_out_config_changes_exactly_one_setting(name: str) -> None:
 def test_ablation_configs_pin_every_retrieval_setting() -> None:
     keys = {frozenset(config["env"]) for config in ABLATION_CONFIGS.values()}
     assert len(keys) == 1
+
+
+def test_rescore_cli_passes_metric_subset(monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> None:
+    import json as _json
+    from pathlib import Path as _Path
+
+    from evaluation import judge_reliability
+
+    captured: dict[str, Any] = {}
+
+    async def fake_rescore(records: Any, **kwargs: Any) -> list[dict[str, Any]]:
+        captured.update(kwargs)
+        return []
+
+    raw = _Path(tmp_path) / "raw.json"
+    raw.write_text(_json.dumps({"records": [], "kb_build_id": "b"}), encoding="utf-8")
+    monkeypatch.setattr(judge_reliability, "rescore_with_single_judge", fake_rescore)
+    monkeypatch.setattr(judge_reliability, "RELIABILITY_RESULTS_DIR", _Path(tmp_path) / "out")
+    monkeypatch.setattr(judge_reliability, "load_dotenv", lambda *_a, **_k: None, raising=False)
+    monkeypatch.setattr("dotenv.load_dotenv", lambda *_a, **_k: None)
+    judge_reliability.main(
+        ["rescore", "--input", str(raw), "--label", "subset", "--metrics", "faithfulness, answer_correctness"]
+    )
+    assert captured["metric_keys"] == ("faithfulness", "answer_correctness")
