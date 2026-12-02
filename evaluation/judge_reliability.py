@@ -285,6 +285,7 @@ async def _run_rescore(args: argparse.Namespace) -> Path:
         judge_provider=judge_provider,
         embedding_model=args.embedding_model,
         checkpoint_path=out_dir / "scored_checkpoint.json",
+        metric_keys=args.metrics,
     )
     source_meta = json.loads(Path(args.input).read_text(encoding="utf-8"))
     summary = summarize_evaluation(
@@ -295,6 +296,7 @@ async def _run_rescore(args: argparse.Namespace) -> Path:
         kb_build_id=source_meta.get("kb_build_id") if isinstance(source_meta, dict) else None,
     )
     summary["rescored_from"] = str(args.input)
+    summary["rescored_metrics"] = list(args.metrics) if args.metrics else "all"
     _, raw_path = export_evaluation_artifacts(summary, output_dir=out_dir)
     return raw_path
 
@@ -349,6 +351,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         cmd.add_argument("--label", required=name == "rescore", default="planted_errors")
         if name == "planted":
             cmd.add_argument("--limit", type=int, default=20)
+        else:
+            # Chấm lại chỉ một tập chỉ số (vd faithfulness,answer_correctness) để đo độ ổn
+            # định/đồng thuận của judge mà không tốn quota cho các chỉ số không cần so sánh.
+            cmd.add_argument(
+                "--metrics",
+                type=lambda raw: tuple(m.strip() for m in raw.split(",") if m.strip()),
+                default=None,
+                help="Danh sách chỉ số cách nhau bởi dấu phẩy (mặc định: cả 5).",
+            )
     args = parser.parse_args(argv)
 
     if args.command == "rescore":
