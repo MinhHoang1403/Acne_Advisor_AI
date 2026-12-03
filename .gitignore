@@ -70,6 +70,8 @@ dmypy.json
 
 # Ignore notebooks by default
 *.ipynb
+# Notebook báo cáo đánh giá là sản phẩm chính thức, lưu kèm output của lần chạy chính thức
+!evaluation/report.ipynb
 
 # Local notebook recovery backups
 local_notebook_backups/
