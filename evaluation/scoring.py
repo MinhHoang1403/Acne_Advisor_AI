@@ -14,8 +14,11 @@ from __future__ import annotations
 
 import asyncio
 from collections import deque
+import hashlib
+import json
 import math
 import os
+from pathlib import Path
 import time
 from typing import Any
 
@@ -279,9 +282,22 @@ async def _score_metric(metric: Any, key: str, record: dict[str, Any], response:
     return await asyncio.wait_for(call, timeout=METRIC_TIMEOUT_SECONDS)
 
 
+def score_signature(record: dict[str, Any], judge_model: str | None) -> str:
+    """Chữ ký của đúng những gì Judge nhìn thấy; đổi câu trả lời/ngữ cảnh/Judge là chấm lại."""
+
+    payload = {
+        key: record.get(key)
+        for key in ("case_id", "judge_question", "reference", "response", "retrieved_contexts")
+    }
+    payload["judge_model"] = judge_model
+    encoded = json.dumps(payload, ensure_ascii=False, sort_keys=True).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()[:20]
+
+
 async def score_records(
     records: list[dict[str, Any]],
     *,
+    checkpoint: Path | None = None,
     use_judge: bool = True,
     judge_model: str | None = None,
     concurrency: int = 4,
@@ -291,10 +307,21 @@ async def score_records(
     """Chấm mọi bản ghi. ``use_judge=False`` chỉ chấm phần tất định (ID, từ chối) để chạy thử.
 
     Ca phải trả lời nhưng hệ thống từ chối hoặc lỗi nhận 0 ở chỉ số sinh (không loại khỏi mẫu
-    số); Context Precision/Recall vẫn được chấm nếu đã có ngữ cảnh truy hồi.
+    số); Context Precision/Recall vẫn được chấm nếu đã có ngữ cảnh truy hồi. Mỗi ca chấm xong
+    được ghi vào ``checkpoint``; lần chạy sau chỉ chấm lại ca chưa có hoặc còn lỗi metric.
     """
 
     model = judge_model or os.getenv("RAGAS_JUDGE_MODEL") or DEFAULT_JUDGE_MODEL
+    active_model = model if use_judge else None
+    cached: dict[str, dict[str, Any]] = {}
+    if checkpoint is not None and checkpoint.is_file():
+        for item in json.loads(checkpoint.read_text(encoding="utf-8")):
+            if not item.get("metric_errors") and item.get("score_signature"):
+                cached[item["score_signature"]] = item
+    run_ids = {r["case_id"] for r in records}
+    kept = [item for item in cached.values() if item["case_id"] not in run_ids]
+    completed: dict[str, dict[str, Any]] = {}
+    write_lock = asyncio.Lock()
     metrics: dict[str, Any] = {}
     http_client: httpx.AsyncClient | None = None
     if use_judge:
@@ -318,6 +345,13 @@ async def score_records(
 
     async def score_one(record: dict[str, Any]) -> dict[str, Any]:
         nonlocal done
+        signature = score_signature(record, active_model)
+        if signature in cached:
+            done += 1
+            if verbose:
+                print(f"[score {done}/{len(records)}] {record['case_id']} (checkpoint)", flush=True)
+            completed[record["case_id"]] = cached[signature]
+            return cached[signature]
         scored = dict(record)
         scores: dict[str, float | None] = dict.fromkeys(RAGAS_METRICS)
         errors: dict[str, str] = {}
@@ -336,6 +370,9 @@ async def score_records(
                 if use_judge and contexts
                 else []
             )
+            if use_judge and not contexts and not unexpected:
+                # Câu trả lời sinh ra mà không có ngữ cảnh thì không chấm được: báo lỗi thay vì bỏ qua.
+                errors["retrieved_contexts"] = "Câu trả lời không có ngữ cảnh truy hồi để chấm."
             results = await asyncio.gather(*(run_metric(k, record, response) for k in keys))
             for key, (value, error) in zip(keys, results, strict=True):
                 scores[key] = value
@@ -345,8 +382,16 @@ async def score_records(
                 scores = dict.fromkeys(RAGAS_METRICS)
         scored["ragas_scores"] = scores
         scored["metric_errors"] = errors
-        scored["judge_model"] = model if use_judge else None
+        scored["judge_model"] = active_model
+        scored["score_signature"] = signature
         done += 1
+        if checkpoint is not None:
+            async with write_lock:
+                completed[record["case_id"]] = scored
+                checkpoint.parent.mkdir(parents=True, exist_ok=True)
+                checkpoint.write_text(
+                    json.dumps([*completed.values(), *kept], ensure_ascii=False, indent=2), encoding="utf-8"
+                )
         if verbose:
             shown = " ".join(f"{k[:5]}={v}" for k, v in scores.items() if v is not None)
             print(f"[score {done}/{len(records)}] {record['case_id']} {shown}"
@@ -361,7 +406,13 @@ async def score_records(
             async with case_semaphore:
                 return await score_one(record)
 
-        return list(await asyncio.gather(*(guarded(r) for r in records)))
+        scored_records = list(await asyncio.gather(*(guarded(r) for r in records)))
+        if checkpoint is not None:
+            checkpoint.parent.mkdir(parents=True, exist_ok=True)
+            checkpoint.write_text(
+                json.dumps([*scored_records, *kept], ensure_ascii=False, indent=2), encoding="utf-8"
+            )
+        return scored_records
     finally:
         if http_client is not None:
             await http_client.aclose()

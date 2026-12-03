@@ -23,8 +23,8 @@ có `GOOGLE_API_KEY` (System LLM và embeddings) và `NVIDIA_API_KEY` (Judge). C
 | `dataset.json` | 100 ca tiếng Việt trên build `7f5511b8dda3979a5552`: 80 ca trả lời (mỗi ca có đoạn chuẩn `reference_context_ids`, phủ 53 nguồn; 46 đơn lượt, 16 văn nói, 9 biệt dược, 9 đa lượt có `standalone_question`) và 20 ca phải từ chối (8 luật an toàn có mức độ, 6 thiếu bằng chứng, 6 ngoài phạm vi). |
 | `safety_holdout.json` | 80 ca cho 10 luật an toàn: `holdout` 57 ca viết trước khi sửa luật (phép đo độc lập), `regression` 23 ca (ngôi thứ ba, cách hỏi "tại sao", sản phẩm bôi) viết sau đợt sửa lỗi. |
 | `run_all.py` | Điều phối 5 bước; `--stages`, `--limit`, `--cases`, `--no-judge`, `--results-dir`. |
-| `collect.py` | Chạy `run_clinical_agent` thật, checkpoint theo fingerprint pipeline và mã `src/`, điều tiết 15 RPM của Gemini. |
-| `scoring.py` | 5 chỉ số RAGAS với Judge NVIDIA NIM, chỉ số theo ID đoạn chuẩn, độ đúng khi từ chối. |
+| `collect.py` | Chạy `run_clinical_agent` thật, checkpoint theo fingerprint pipeline và mã `src/`, điều tiết 15 RPM của Gemini (tính cả lượt thử lại), dừng hẳn sau 3 ca lỗi hạ tầng liên tiếp. |
+| `scoring.py` | 5 chỉ số RAGAS với Judge NVIDIA NIM, chỉ số theo ID đoạn chuẩn, độ đúng khi từ chối; checkpoint theo chữ ký (câu hỏi, đáp án chuẩn, câu trả lời, ngữ cảnh, Judge). |
 | `safety.py` | Recall và tỷ lệ báo động nhầm của luật an toàn, offline. |
 | `ablation.py` | 3 cấu hình truy xuất lồng nhau, chấm Recall@K, MRR, NDCG. |
 | `report.py` | `summary.json`, `REPORT.md`, `figures/*.png`. |
@@ -52,5 +52,7 @@ Mọi trung bình kèm CI95 bootstrap percentile (Efron & Tibshirani, 1993; 2.00
 ## Kết quả
 
 `evaluation/results/`: `system_records.json` (đầu ra hệ thống, cũng là checkpoint),
-`scored_records.json`, `safety.json`, `ablation.json`, `summary.json`, `REPORT.md`, `figures/`.
+`scored_records.json` (checkpoint chấm điểm), `safety.json`, `ablation.json`, `summary.json`, `REPORT.md`, `figures/`.
+Bước `report` dừng nếu điểm chấm không khớp bản ghi hệ thống hiện tại hoặc trộn nhiều Judge/fingerprint,
+nên báo cáo không bao giờ ghép số liệu của các lần chạy khác nhau.
 Bộ đánh giá cũ (RAGChecker, judge reliability, 8 cấu hình ablation) lưu ở Git tag `eval-archive`.

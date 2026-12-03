@@ -33,6 +33,50 @@ def _load_if_exists(path: Path) -> Any:
     return read_json(path) if path.is_file() else None
 
 
+def run_metadata(
+    cases: list[Any],
+    records: list[dict[str, Any]],
+    scored: list[dict[str, Any]],
+    kb_build_id: str | None,
+    current_fingerprint: str,
+    *,
+    strict: bool,
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """Định danh lần chạy, kiểm tra bản ghi/điểm chấm cùng một lần chạy; trả về điểm còn hợp lệ.
+
+    Với ``strict`` (bước report) dừng hẳn khi điểm chấm không khớp bản ghi hệ thống (chấm trên
+    đầu ra cũ), bản ghi đến từ nhiều phiên bản code hoặc nhiều Judge: báo cáo trộn như vậy cho
+    số liệu sai mà nhìn vẫn hợp lệ. Các bước khác chỉ bỏ điểm cũ khỏi phần hiển thị.
+    """
+
+    by_case = {r["case_id"]: r.get("signature") for r in records}
+    stale = sorted(r["case_id"] for r in scored if by_case.get(r["case_id"]) != r.get("signature"))
+    if stale and strict:
+        raise RuntimeError(f"Điểm chấm không khớp bản ghi hệ thống hiện tại ở {len(stale)} ca "
+                           f"({stale[:5]}...): chạy lại bước score.")
+    scored = [r for r in scored if r["case_id"] not in set(stale)]
+    versions = {(r.get("pipeline_fingerprint"), r.get("code_hash")) for r in records}
+    if len(versions) > 1 and strict:
+        raise RuntimeError(f"Bản ghi hệ thống đến từ {len(versions)} phiên bản code: chạy lại bước collect.")
+    models = Counter(r.get("actual_model") for r in records if r.get("actual_model"))
+    judges = {r.get("judge_model") for r in scored if r.get("judge_model")}
+    if len(judges) > 1 and strict:
+        raise RuntimeError(f"Điểm chấm dùng nhiều Judge khác nhau {sorted(judges)}: chạy lại bước score.")
+    selected = {c.case_id for c in cases}
+    fingerprint, code_hash = next(iter(versions)) if len(versions) == 1 else (current_fingerprint, None)
+    meta = {
+        "kb_build_id": kb_build_id,
+        "pipeline_fingerprint": fingerprint,
+        "code_hash": code_hash,
+        "system_model": models.most_common(1)[0][0] if models else None,
+        "judge_model": next(iter(judges), None),
+        "cases_selected": len(cases),
+        "missing_records": sorted(selected - set(by_case)) if records else sorted(selected),
+        "missing_scores": sorted(selected - {r["case_id"] for r in scored}),
+    }
+    return meta, scored
+
+
 async def run(
     *,
     stages: tuple[str, ...] = STAGES,
@@ -93,22 +137,18 @@ async def run(
     if "score" in stages:
         if not records:
             raise RuntimeError("Chưa có system_records.json: chạy bước collect trước.")
-        scored = await scoring.score_records(records, use_judge=use_judge, judge_model=judge_model, verbose=verbose)
-        write_json(paths["scored"], scored)
+        scored = await scoring.score_records(
+            records, checkpoint=paths["scored"], use_judge=use_judge, judge_model=judge_model, verbose=verbose
+        )
 
     ablation_result = _load_if_exists(paths["ablation"])
     if "ablation" in stages:
         ablation_result = await ablation_mod.run_ablation(cases, records or None, verbose=verbose)
         write_json(paths["ablation"], ablation_result)
 
-    models = Counter(r.get("actual_model") for r in records if r.get("actual_model"))
-    meta = {
-        "kb_build_id": kb_build_id,
-        "pipeline_fingerprint": current_pipeline_fingerprint(),
-        "system_model": models.most_common(1)[0][0] if models else None,
-        "judge_model": next((r.get("judge_model") for r in scored if r.get("judge_model")), None),
-        "cases_selected": len(cases),
-    }
+    meta, scored = run_metadata(
+        cases, records, scored, kb_build_id, current_pipeline_fingerprint(), strict="report" in stages
+    )
     summary = report.build_summary(meta=meta, scored=scored or None, safety=safety_result, ablation=ablation_result)
     if "report" in stages:
         write_json(results_dir / "summary.json", summary)

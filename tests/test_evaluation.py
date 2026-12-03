@@ -118,3 +118,63 @@ def test_report_renders_from_partial_results() -> None:
     summary = build_summary(meta={"kb_build_id": "kb"}, scored=None, safety=safety, ablation=None)
     assert summary["end_to_end"] is None and "rows" not in summary["safety"]
     assert "Luật an toàn" in render_markdown(summary)
+
+
+def test_score_signature_changes_with_what_the_judge_sees() -> None:
+    from evaluation.scoring import score_signature
+
+    record = {"case_id": "A", "judge_question": "q", "reference": "r", "response": "x", "retrieved_contexts": ["c"]}
+    base = score_signature(record, "judge")
+    assert score_signature(dict(record), "judge") == base
+    assert score_signature({**record, "response": "y"}, "judge") != base
+    assert score_signature(record, None) != base
+
+
+@pytest.mark.asyncio
+async def test_scoring_checkpoint_reuses_finished_cases(tmp_path) -> None:
+    from evaluation.scoring import score_records
+
+    record = {
+        "case_id": "ABS", "expected_behavior": "abstain", "expected_abstention": "out_of_scope",
+        "action": "abstain", "reason_code": "out_of_scope", "judge_question": "q", "reference": "r",
+        "response": "", "retrieved_contexts": [],
+    }
+    checkpoint = tmp_path / "scored.json"
+    first = await score_records([record], checkpoint=checkpoint, use_judge=False, verbose=False)
+    assert first[0]["abstention_correct"] is True and checkpoint.is_file()
+    again = await score_records([record], checkpoint=checkpoint, use_judge=False, verbose=False)
+    assert again[0]["score_signature"] == first[0]["score_signature"]
+
+
+def test_run_metadata_blocks_mixed_results_only_for_report() -> None:
+    from evaluation.run_all import run_metadata
+
+    _, cases = load_dataset(DATASET_PATH)
+    records = [{"case_id": cases[0].case_id, "signature": "new", "pipeline_fingerprint": "f", "code_hash": "c"}]
+    stale_scores = [{"case_id": cases[0].case_id, "signature": "old", "judge_model": "j"}]
+    with pytest.raises(RuntimeError, match="score"):
+        run_metadata(cases[:1], records, stale_scores, "kb", "f", strict=True)
+    meta, kept = run_metadata(cases[:1], records, stale_scores, "kb", "f", strict=False)
+    assert kept == [] and meta["missing_scores"] == [cases[0].case_id]
+    assert meta["pipeline_fingerprint"] == "f" and meta["code_hash"] == "c"
+
+
+@pytest.mark.asyncio
+async def test_collect_stops_after_consecutive_infra_failures(tmp_path, monkeypatch) -> None:
+    import evaluation.collect as collect
+    import src.agent.graph as graph
+    import src.retrieval.service as service
+
+    async def unavailable(**_: object) -> dict:
+        return {"fallback_reason_code": "provider_unavailable", "agent_decision_history": [{}]}
+
+    async def noop() -> None:
+        return None
+
+    monkeypatch.setattr(graph, "run_clinical_agent", unavailable)
+    monkeypatch.setattr(service, "warm_process_reranker", noop)
+    monkeypatch.setattr(service, "warm_graph_channel", noop)
+    _, cases = load_dataset(DATASET_PATH)
+    with pytest.raises(RuntimeError, match="lỗi hạ tầng"):
+        await collect.collect_records(cases[:5], tmp_path / "records.json", max_retries=0, verbose=False)
+    assert len(collect.read_json(tmp_path / "records.json")) == collect.MAX_CONSECUTIVE_INFRA_FAILURES

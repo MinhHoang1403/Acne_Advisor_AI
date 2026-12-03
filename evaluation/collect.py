@@ -24,6 +24,9 @@ GEMINI_SAFE_RPM = 14
 RPM_WINDOW_SECONDS = 62.0
 MAX_CALLS_PER_CASE = 4  # decide + retry decide + decide sau retry + generate
 INFRA_FAILURE_REASONS = {"provider_unavailable", "retrieval_unavailable", "generation_unavailable"}
+# Số ca liên tiếp lỗi hạ tầng (sau khi đã thử lại) thì dừng hẳn: thường là hết quota ngày
+# hoặc dịch vụ sập; chạy tiếp chỉ đốt thời gian và ghi ra bản ghi vô giá trị.
+MAX_CONSECUTIVE_INFRA_FAILURES = 3
 _TRANSIENT_MARKERS = ("429", "500", "502", "503", "504", "resource_exhausted", "unavailable", "timeout")
 
 
@@ -164,6 +167,7 @@ async def collect_records(
     kept = [item for item in cached.values() if item["case_id"] not in run_ids]
     calls: deque[float] = deque()
     records: list[dict[str, Any]] = []
+    consecutive_infra = 0
     for index, case in enumerate(cases, 1):
         signature = case_signature(case, fingerprint, code_hash)
         if signature in cached:
@@ -196,6 +200,8 @@ async def collect_records(
                 )
             except Exception as exc:  # ghi lại để báo cáo, không nuốt lỗi
                 error = f"{type(exc).__name__}: {exc}"
+            # Mọi lần thử (kể cả lần lỗi) đều đã gọi LLM nên phải tính vào cửa sổ RPM.
+            calls.extend([time.perf_counter()] * (llm_call_count(result) if error is None else MAX_CALLS_PER_CASE))
             transient = result.get("fallback_reason_code") in INFRA_FAILURE_REASONS or (
                 error is not None and any(m in error.lower() for m in _TRANSIENT_MARKERS)
             )
@@ -206,9 +212,7 @@ async def collect_records(
             await asyncio.sleep(retry_delay_seconds * (attempt + 1))
 
         latency_ms = round((time.perf_counter() - started) * 1000.0, 1)
-        finished = time.perf_counter()
         n_calls = llm_call_count(result) if error is None else MAX_CALLS_PER_CASE
-        calls.extend([finished] * n_calls)
         record = build_record(
             case,
             result,
@@ -228,6 +232,14 @@ async def collect_records(
                 f"| ctx={len(record['retrieved_contexts'])} | {latency_ms:.0f}ms"
                 + (f" | ERROR={error}" if error else ""),
                 flush=True,
+            )
+        infra_failed = error is not None or record["fallback_reason_code"] in INFRA_FAILURE_REASONS
+        consecutive_infra = consecutive_infra + 1 if infra_failed else 0
+        if consecutive_infra >= MAX_CONSECUTIVE_INFRA_FAILURES:
+            raise RuntimeError(
+                f"{consecutive_infra} ca liên tiếp lỗi hạ tầng (gần nhất {case.case_id}: "
+                f"{error or record['fallback_reason_code']}). Có thể đã hết quota Gemini trong ngày "
+                "hoặc dịch vụ đang sập; checkpoint đã lưu, chạy lại cùng lệnh để tiếp tục."
             )
     write_json(checkpoint, records + kept)
     return records
