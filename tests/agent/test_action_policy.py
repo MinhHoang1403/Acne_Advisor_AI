@@ -67,6 +67,12 @@ def test_legal_action_reason_matrix_is_owned_by_deterministic_policy(
     if reason in LEGAL_REASONS_BY_ACTION[action]:  # type: ignore[index]
         assert result.decision.action == action
         assert result.decision.reason_code == reason
+    elif action == "retrieve":
+        # Lượt 0 chưa có bằng chứng: đề xuất sai nhãn vẫn được truy xuất bằng truy vấn của model.
+        assert result.decision == ActionProposal(
+            "retrieve", "initial acne query", None, "needs_evidence", None
+        )
+        assert result.policy_reason_code == "illegal_action_reason"
     else:
         assert result.decision == ActionProposal(
             action="abstain",
@@ -88,11 +94,6 @@ def test_legal_action_reason_matrix_is_owned_by_deterministic_policy(
         ),
         (
             ActionProposal("retrieve", "   ", None, "needs_evidence", None),
-            ActionPolicyContext(0, False),
-            "invalid_initial_retrieval",
-        ),
-        (
-            ActionProposal("retrieve", "query", "gap", "needs_evidence", None),
             ActionPolicyContext(0, False),
             "invalid_initial_retrieval",
         ),
@@ -168,6 +169,30 @@ def test_policy_rejects_important_invalid_transition_shapes(
     assert result.decision.action == "abstain"
     assert result.decision.reason_code == "evidence_gap"
     assert result.policy_reason_code == expected_reason
+    assert result.changed_by_policy is True
+
+
+@pytest.mark.parametrize(
+    ("proposal", "expected_query"),
+    [
+        (ActionProposal("retrieve", "query", "gap", "needs_evidence", None), "query"),
+        (ActionProposal("retrieve", None, None, "needs_evidence", None), "câu hỏi gốc"),
+        (ActionProposal("generate", None, None, "evidence_sufficient", ("x",)), "câu hỏi gốc"),
+        (ActionProposal("retry", "new query", "gap", "evidence_gap", None), "new query"),
+    ],
+)
+def test_invalid_initial_proposal_falls_back_to_retrieval(
+    proposal: ActionProposal,
+    expected_query: str,
+) -> None:
+    # Chưa truy xuất lần nào thì không thể kết luận thiếu bằng chứng: truy xuất mặc định.
+    result = validate_action_proposal(
+        proposal, ActionPolicyContext(0, False, fallback_query="câu hỏi gốc")
+    )
+
+    assert result.decision == ActionProposal(
+        "retrieve", expected_query, None, "needs_evidence", None
+    )
     assert result.changed_by_policy is True
 
 
@@ -250,7 +275,7 @@ def test_prompt_schema_and_budget_match_pre_extraction_baseline() -> None:
     )
 
     assert hashlib.sha256(system_prompt.encode()).hexdigest() == (
-        "154d5a4fb866672614857f0d5c9c56eb2f026784e3550f7c629a63aa61772de0"
+        "72b5b9ddff21671186429cfd4390bb330dc5d1f9cf925542f98be58a75e3b225"
     )
     assert hashlib.sha256(payload.encode()).hexdigest() == (
         "502f9114c170990e4415d45e2a56680ef271aab33ff343637fd04224af57ac59"
@@ -355,7 +380,7 @@ async def test_provider_failures_surface_as_retryable_infrastructure_errors(
 
 
 @pytest.mark.asyncio
-async def test_malformed_action_output_still_fails_closed_to_abstention(
+async def test_malformed_initial_action_output_falls_back_to_retrieval(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     async def malformed(**_: object) -> dict[str, object]:
@@ -366,8 +391,10 @@ async def test_malformed_action_output_still_fails_closed_to_abstention(
         {"normalized_question": "Mụn là gì?", "retrieval_attempt": 0}
     )
 
-    assert result["next_action"] == "abstain"
-    assert result["fallback_reason_code"] != "provider_unavailable"
+    # Lượt 0: output sai schema được thay bằng truy xuất câu hỏi gốc, không từ chối.
+    assert result["next_action"] == "retrieve"
+    assert result["retrieval_query"] == "Mụn là gì?"
+    assert "fallback_reason_code" not in result
 
 
 @pytest.mark.asyncio
@@ -405,7 +432,7 @@ async def test_malformed_action_output_still_fails_closed_to_abstention(
         ),
     ],
 )
-async def test_invalid_model_outputs_preserve_fail_closed_outcome(
+async def test_invalid_model_outputs_retrieve_first_then_fail_closed(
     monkeypatch: pytest.MonkeyPatch,
     payload: str,
     state: dict[str, object],
@@ -422,9 +449,14 @@ async def test_invalid_model_outputs_preserve_fail_closed_outcome(
     monkeypatch.setattr(decision_module, "generate_llm_response", fake_generate)
     result = await decision_module.select_agent_action({"normalized_question": "question", **state})
 
-    assert result["next_action"] == "abstain"
-    assert result["agent_decision"]["reason_code"] == "evidence_gap"
-    assert result["fallback_reason_code"] == "insufficient_evidence"
+    if state["retrieval_attempt"] == 0:
+        # Lượt 0: đề xuất sai được thay bằng truy xuất, không gán nhãn "thiếu bằng chứng".
+        assert result["next_action"] == "retrieve"
+        assert result["retrieval_query"] in {"question", "q"}
+    else:
+        assert result["next_action"] == "abstain"
+        assert result["agent_decision"]["reason_code"] == "evidence_gap"
+        assert result["fallback_reason_code"] == "insufficient_evidence"
     validation = result["agent_decision"]["policy_validation"]
     if policy_reason is None:
         assert validation is None

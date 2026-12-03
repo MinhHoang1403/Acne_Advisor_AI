@@ -67,7 +67,7 @@ def build_pipeline_version_manifest(
     def value(name: str, default: Any = "") -> Any:
         return settings[name] if name in settings else os.getenv(name, default)
 
-    reranker_enabled = _env_bool(value("RERANKER_ENABLED", "false"), False)
+    reranker_enabled = _env_bool(value("RERANKER_ENABLED", "true"), True)
     reranker_model = str(value("RERANKER_MODEL", "BAAI/bge-reranker-v2-m3") or "").strip()
     reranker_precision = canonical_reranker_precision(value("RERANKER_PRECISION", "bfloat16"))
     # Dùng chung default với retriever: nếu lệch, fingerprint sẽ ghi GraphRAG tắt trong khi

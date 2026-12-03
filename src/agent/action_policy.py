@@ -39,7 +39,7 @@ LEGAL_REASONS_BY_ACTION: dict[DecisionAction, frozenset[DecisionReason]] = {
 PolicyReasonCode = Literal[
     "accepted",
     "normalized_abstention",
-    "illegal_action_reason",
+        "illegal_action_reason",
     "invalid_generate_shape",
     "invalid_direct_evidence_ids",
     "invalid_initial_retrieval",
@@ -58,6 +58,9 @@ class ActionPolicyContext:
     retrieval_status: str | None = None
     visible_evidence_ids: frozenset[str] = frozenset()
     previous_queries: tuple[str, ...] = ()
+    # Câu hỏi hiện tại của người dùng, dùng làm truy vấn mặc định khi đề xuất ở lượt 0
+    # không hợp lệ (chưa truy xuất lần nào thì chưa thể kết luận "thiếu bằng chứng").
+    fallback_query: str | None = None
 
 
 @dataclass(frozen=True)
@@ -91,7 +94,7 @@ def validate_action_proposal(
     direct_support_ids = _normalize_evidence_ids(proposal.direct_supporting_evidence_ids)
 
     if proposal.reason_code not in LEGAL_REASONS_BY_ACTION[proposal.action]:
-        return _rejected(proposal, "illegal_action_reason")
+        return _rejected(proposal, "illegal_action_reason", context)
 
     if proposal.action == "abstain":
         validated = ActionProposal(
@@ -105,9 +108,9 @@ def validate_action_proposal(
 
     if proposal.action == "generate":
         if not context.evidence_available or missing_evidence is not None or not direct_support_ids:
-            return _rejected(proposal, "invalid_generate_shape")
+            return _rejected(proposal, "invalid_generate_shape", context)
         if not set(direct_support_ids).issubset(context.visible_evidence_ids):
-            return _rejected(proposal, "invalid_direct_evidence_ids")
+            return _rejected(proposal, "invalid_direct_evidence_ids", context)
         validated = ActionProposal(
             action="generate",
             retrieval_query=None,
@@ -124,7 +127,7 @@ def validate_action_proposal(
             or query is None
             or missing_evidence is not None
         ):
-            return _rejected(proposal, "invalid_initial_retrieval")
+            return _rejected(proposal, "invalid_initial_retrieval", context)
         validated = ActionProposal(
             action="retrieve",
             retrieval_query=query,
@@ -135,7 +138,7 @@ def validate_action_proposal(
         return _accepted(proposal, validated)
 
     if context.attempt_index >= MAX_RETRIEVAL_ATTEMPTS:
-        return _rejected(proposal, "retry_budget_exhausted")
+        return _rejected(proposal, "retry_budget_exhausted", context)
     if (
         context.attempt_index <= 0
         or (
@@ -145,12 +148,12 @@ def validate_action_proposal(
         or query is None
         or missing_evidence is None
     ):
-        return _rejected(proposal, "invalid_retry_transition")
+        return _rejected(proposal, "invalid_retry_transition", context)
 
     previous = {comparison_key(item) for item in context.previous_queries}
     current_key = comparison_key(query)
     if not current_key or current_key in previous:
-        return _rejected(proposal, "retry_query_not_revised")
+        return _rejected(proposal, "retry_query_not_revised", context)
     validated = ActionProposal(
         action="retry",
         retrieval_query=query,
@@ -161,8 +164,20 @@ def validate_action_proposal(
     return _accepted(proposal, validated)
 
 
+def initial_retrieval_proposal(query: str) -> ActionProposal:
+    """Quyết định mặc định ở lượt 0: truy xuất bằng câu hỏi hiện tại."""
+
+    return ActionProposal(
+        action="retrieve",
+        retrieval_query=query,
+        missing_evidence=None,
+        reason_code="needs_evidence",
+        direct_supporting_evidence_ids=None,
+    )
+
+
 def invalid_action_proposal() -> ActionProposal:
-    """Return the existing fail-closed decision for invalid model output."""
+    """Quyết định fail-closed khi đề xuất sai sau khi đã truy xuất ít nhất một lần."""
 
     return ActionProposal(
         action="abstain",
@@ -203,7 +218,20 @@ def _accepted(
 def _rejected(
     original: ActionProposal,
     reason: PolicyReasonCode,
+    context: ActionPolicyContext,
 ) -> ActionPolicyResult:
+    # Ở lượt 0 chưa có bằng chứng nào được xem xét, nên từ chối với lý do "evidence_gap"
+    # là gán nhãn sai; truy xuất bằng truy vấn model đề xuất (nếu có) hoặc câu hỏi gốc.
+    query = _normalize_optional_text(original.retrieval_query) or _normalize_optional_text(
+        context.fallback_query
+    )
+    if context.attempt_index == 0 and not context.evidence_available and query:
+        validated = initial_retrieval_proposal(query)
+        return ActionPolicyResult(
+            decision=validated,
+            changed_by_policy=True,
+            policy_reason_code=reason,
+        )
     validated = invalid_action_proposal()
     return ActionPolicyResult(
         decision=validated,
@@ -222,6 +250,7 @@ __all__ = [
     "DecisionReason",
     "PolicyReasonCode",
     "comparison_key",
+    "initial_retrieval_proposal",
     "invalid_action_proposal",
     "validate_action_proposal",
 ]

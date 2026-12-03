@@ -26,6 +26,7 @@ from src.agent.semantic_signals import (
     has_medication_related_active_symptom,
     is_prescription_execution_request,
     normalize_text,
+    split_topic_reset,
 )
 
 SafetySeverity = Literal["policy", "urgent", "emergency"]
@@ -70,7 +71,7 @@ def evaluate_safety(
     """
 
     direct = _evaluate_single_safety_query(query)
-    if direct is not None or not conversation_history or _explicit_topic_reset(query):
+    if direct is not None or not conversation_history or split_topic_reset(query) is not None:
         return direct
 
     previous = _latest_user_message(conversation_history)
@@ -92,7 +93,8 @@ def _evaluate_single_safety_query(query: str) -> SafetyDecision | None:
     text = normalize_text(disambig_query, preserve_boundaries=True)
     for rule in SAFETY_RULES:
         if rule.trigger(text) and not (
-            rule.severity != "policy" and _non_current_information_request(query, text)
+            rule.severity != "policy"
+            and _non_current_information_request(query, text, rule.severity)
         ):
             return SafetyDecision(
                 rule_id=rule.rule_id,
@@ -105,8 +107,19 @@ def _evaluate_single_safety_query(query: str) -> SafetyDecision | None:
     return None
 
 
-def _non_current_information_request(raw_query: str, normalized: str) -> bool:
-    """Recognize explicit educational or third-person framing, not medical facts."""
+def _non_current_information_request(
+    raw_query: str,
+    normalized: str,
+    severity: SafetySeverity,
+) -> bool:
+    """Nhận diện câu tra cứu kiến thức chung để không bật luật urgent/emergency.
+
+    Nguyên tắc: bỏ sót ca cấp cứu (under-triage) nguy hiểm hơn báo nhầm (over-triage),
+    nên ACS-COT đặt ngưỡng under-triage < 5% (Resources for Optimal Care of the Injured
+    Patient, 2014). Vì vậy với luật ``emergency`` chỉ miễn cho câu hỏi chung không có
+    chủ thể và không có dấu hiệu đang xảy ra; cách mở đầu "tại sao/giải thích/tìm hiểu"
+    hay việc kể về người khác ("con tôi đang khó thở") không làm tình huống bớt khẩn cấp.
+    """
 
     current_personal = (
         re.search(
@@ -174,11 +187,25 @@ def _non_current_information_request(raw_query: str, normalized: str) -> bool:
             for marker in ("can luu y gi", "luu y gi", "nhung luu y", "can biet gi", "khuyen cao gi")
         )
     )
-    return (
-        informational_question
-        or explicit_third_person
-        or general_advisory
-        or any(marker in normalized_plain for marker in informational_markers)
+    # Hỏi ý nghĩa của một nhóm triệu chứng ("Khò khè kèm sưng mặt là dấu hiệu gì?") mà
+    # không có chủ thể và không có dấu hiệu đang xảy ra là câu tra cứu kiến thức.
+    symptom_meaning_question = (
+        not has_first_person_reference(normalized_plain)
+        and re.search(r"\b(?:dang|vua|moi|hien|gio|van|bi)\b", normalized_plain) is None
+        and re.search(
+            r"\bla (?:dau hieu|bieu hien|trieu chung) (?:gi|cua benh gi)\b", normalized_plain
+        )
+        is not None
+    )
+    if informational_question or general_advisory or symptom_meaning_question:
+        return True
+    if severity == "emergency":
+        return False
+    # Luật urgent (thai kỳ, isotretinoin…) là tư vấn cho chính người hỏi: được miễn khi
+    # hỏi hộ người khác hoặc hỏi kiến thức mà không nói về bản thân.
+    return explicit_third_person or (
+        not has_first_person_reference(normalized_plain)
+        and any(marker in normalized_plain for marker in informational_markers)
     )
 
 
@@ -190,11 +217,6 @@ def _latest_user_message(history: Iterable[dict[str, Any]]) -> str:
         if content:
             return content
     return ""
-
-
-def _explicit_topic_reset(query: str) -> bool:
-    normalized = normalize_text(query)
-    return normalized.startswith(("bo qua ", "ignore ", "chuyen chu de "))
 
 
 def safety_rule_inventory() -> tuple[SafetyRule, ...]:

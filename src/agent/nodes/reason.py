@@ -37,16 +37,17 @@ def _runtime_budget(state: ClinicalState, settings: RuntimeResilienceSettings) -
     return DeadlineBudget.from_timeout(settings.agent_total_timeout_seconds)
 
 
-def _prioritize_supporting_contexts(
+def _select_supporting_contexts(
     contexts: list[dict[str, Any]],
     packed_context: dict[str, Any],
     supporting_ids: list[str] | None,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    """Đưa các đoạn bằng chứng được ``action_decision`` xác nhận hỗ trợ trực tiếp lên đầu.
+    """Chỉ giữ các đoạn mà ``action_decision`` xác nhận hỗ trợ trực tiếp, theo thứ tự đó.
 
-    Áp dụng nguyên lý Corrective RAG (Yan et al., 2024) và Lost in the Middle (Liu et al.,
-    2023): chỉ giữ các đoạn trực tiếp hỗ trợ khi ``direct_supporting_evidence_ids`` khớp
-    với tập chứng cứ đã đóng gói để loại bỏ đoạn nhiễu gây giảm Context Precision và Faithfulness.
+    Đây là bước LỌC: đoạn không nằm trong ``direct_supporting_evidence_ids`` bị bỏ khỏi
+    ngữ cảnh sinh câu trả lời, tương tự bước decompose-then-recompose của Corrective RAG
+    (Yan et al., 2024, arXiv:2401.15884) loại các mảnh tri thức không liên quan. Nếu không
+    có ID hợp lệ nào khớp thì giữ nguyên toàn bộ ngữ cảnh đã đóng gói.
     """
 
     valid_ids = [str(item).strip() for item in (supporting_ids or []) if str(item).strip()]
@@ -122,7 +123,7 @@ async def generate_answer_node(state: ClinicalState) -> dict:
         packed_context = state.get("packed_context") or {}
         decision = state.get("agent_decision") or {}
         supporting_ids = decision.get("direct_supporting_evidence_ids")
-        contexts, packed_context = _prioritize_supporting_contexts(
+        contexts, packed_context = _select_supporting_contexts(
             contexts,
             packed_context,
             supporting_ids if isinstance(supporting_ids, list) else None,
