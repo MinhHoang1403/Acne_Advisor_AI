@@ -318,8 +318,6 @@ async def score_records(
         for item in json.loads(checkpoint.read_text(encoding="utf-8")):
             if not item.get("metric_errors") and item.get("score_signature"):
                 cached[item["score_signature"]] = item
-    run_ids = {r["case_id"] for r in records}
-    kept = [item for item in cached.values() if item["case_id"] not in run_ids]
     completed: dict[str, dict[str, Any]] = {}
     write_lock = asyncio.Lock()
     metrics: dict[str, Any] = {}
@@ -389,8 +387,10 @@ async def score_records(
             async with write_lock:
                 completed[record["case_id"]] = scored
                 checkpoint.parent.mkdir(parents=True, exist_ok=True)
+                # Giữ cả ca cũ chưa duyệt tới, để dừng giữa chừng không làm rơi điểm đã chấm.
+                pending = [c for c in cached.values() if c["case_id"] not in completed]
                 checkpoint.write_text(
-                    json.dumps([*completed.values(), *kept], ensure_ascii=False, indent=2), encoding="utf-8"
+                    json.dumps([*completed.values(), *pending], ensure_ascii=False, indent=2), encoding="utf-8"
                 )
         if verbose:
             shown = " ".join(f"{k[:5]}={v}" for k, v in scores.items() if v is not None)
@@ -410,7 +410,9 @@ async def score_records(
         if checkpoint is not None:
             checkpoint.parent.mkdir(parents=True, exist_ok=True)
             checkpoint.write_text(
-                json.dumps([*scored_records, *kept], ensure_ascii=False, indent=2), encoding="utf-8"
+                json.dumps([*scored_records, *(c for c in cached.values() if c["case_id"] not in completed)],
+                           ensure_ascii=False, indent=2),
+                encoding="utf-8",
             )
         return scored_records
     finally:

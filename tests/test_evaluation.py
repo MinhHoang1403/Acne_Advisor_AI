@@ -178,3 +178,35 @@ async def test_collect_stops_after_consecutive_infra_failures(tmp_path, monkeypa
     with pytest.raises(RuntimeError, match="lỗi hạ tầng"):
         await collect.collect_records(cases[:5], tmp_path / "records.json", max_retries=0, verbose=False)
     assert len(collect.read_json(tmp_path / "records.json")) == collect.MAX_CONSECUTIVE_INFRA_FAILURES
+
+
+@pytest.mark.asyncio
+async def test_scoring_checkpoint_keeps_cached_cases_not_yet_reached(tmp_path, monkeypatch) -> None:
+    import json
+    import pathlib
+
+    from evaluation.common import write_json
+    from evaluation.scoring import score_records
+
+    def record(case_id: str) -> dict:
+        return {
+            "case_id": case_id, "expected_behavior": "abstain", "expected_abstention": "out_of_scope",
+            "action": "abstain", "reason_code": "out_of_scope", "judge_question": case_id, "reference": "r",
+            "response": "", "retrieved_contexts": [],
+        }
+
+    checkpoint = tmp_path / "scored.json"
+    later = (await score_records([record("B")], use_judge=False, verbose=False))[0]
+    write_json(checkpoint, [later])
+    # Ca mới "A" chấm trước; ca cũ "B" phải còn trong checkpoint ngay sau lần ghi đầu tiên.
+    seen: list[list[str]] = []
+    original = pathlib.Path.write_text
+
+    def spy(self, data, *args, **kwargs):
+        if self == checkpoint:
+            seen.append([item["case_id"] for item in json.loads(data)])
+        return original(self, data, *args, **kwargs)
+
+    monkeypatch.setattr(pathlib.Path, "write_text", spy)
+    await score_records([record("A"), record("B")], checkpoint=checkpoint, use_judge=False, verbose=False)
+    assert seen[0] == ["A", "B"]
