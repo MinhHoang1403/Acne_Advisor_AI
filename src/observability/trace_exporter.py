@@ -8,11 +8,9 @@ mặc định, nên lỗi ghi log không được làm hỏng response path.
 from __future__ import annotations
 
 import hashlib
-import json
 import logging
 import os
 from datetime import datetime, timezone
-from pathlib import Path
 from typing import Any
 
 from src.observability.contracts import (
@@ -223,32 +221,6 @@ def build_observability_event(
     )
 
 
-def export_observability_event(
-    event: ObservabilityEvent,
-    output_dir: str | Path = "logs/request_traces",
-    *,
-    enabled: bool | None = None,
-) -> bool:
-    """Append một event JSONL chỉ khi observability được bật rõ ràng."""
-
-    if enabled is None:
-        enabled = os.getenv("OBSERVABILITY_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
-    if not enabled:
-        return False
-    try:
-        target_dir = Path(output_dir)
-        target_dir.mkdir(parents=True, exist_ok=True)
-        target = target_dir / f"request_traces-{datetime.now(timezone.utc):%Y%m%d}.jsonl"
-        with target.open("a", encoding="utf-8") as handle:
-            handle.write(json.dumps(event.model_dump(mode="json"), ensure_ascii=False, sort_keys=True) + "\n")
-        return True
-    except Exception as exc:  # pragma: no cover - fail-open observability
-        logger.warning(
-            "Observability sink failed safely: error_family=observability "
-            "owner=observability error_type=%s",
-            exc.__class__.__name__,
-        )
-        return False
 
 
 def emit_request_completion(
@@ -286,13 +258,7 @@ def emit_request_completion(
             error=error,
             error_stage=error_stage,
         )
-        file_exported = export_observability_event(
-            event,
-            output_dir=os.getenv("OBSERVABILITY_TRACE_DIR", "logs/request_traces"),
-            enabled=True,
-        )
-        langfuse_exported = export_event_to_langfuse(event, handle=langfuse_handle)
-        return file_exported or langfuse_exported
+        return export_event_to_langfuse(event, handle=langfuse_handle)
     except Exception as exc:  # fail-open includes serialization/contract failures
         if langfuse_handle is not None:
             langfuse_handle.close()
@@ -570,11 +536,7 @@ def _build_stage_telemetry(
             _stage(
                 "database/api",
                 "persistence",
-                (
-                    "skipped"
-                    if result.get("persistence_skipped")
-                    else "failed" if persistence_error else "success"
-                ),
+                "failed" if persistence_error else "success",
                 timings["persistence"],
                 error_family=family,
                 error_owner=owner,
@@ -754,6 +716,5 @@ __all__ = [
     "MAX_OBSERVABILITY_CANDIDATE_IDS",
     "build_observability_event",
     "emit_request_completion",
-    "export_observability_event",
     "sanitize_for_observability",
 ]

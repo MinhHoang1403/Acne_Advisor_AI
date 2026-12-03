@@ -280,7 +280,6 @@ async def test_chat_metadata_exposes_requested_and_actual_model(monkeypatch):
         return None
 
     monkeypatch.setattr("src.api.app.run_clinical_agent", fake_run_clinical_agent)
-    monkeypatch.setenv("RELEASE_READINESS_TEST_MODE", "")
     monkeypatch.setenv("API_DEBUG_METADATA", "true")
     monkeypatch.setattr("src.api.app._persist_chat_to_db", fake_persist_chat_to_db)
 
@@ -365,7 +364,6 @@ async def test_chat_metadata_preserves_non_generation_reason_without_fake_model(
 
     monkeypatch.setattr("src.api.app.run_clinical_agent", fake_run_clinical_agent)
     monkeypatch.setattr("src.api.app._persist_chat_to_db", fake_persist_chat_to_db)
-    monkeypatch.setenv("RELEASE_READINESS_TEST_MODE", "")
 
     async with AsyncClient(
         transport=ASGITransport(app=app), base_url="http://test"
@@ -443,9 +441,16 @@ async def test_chat_creates_and_propagates_canonical_request_id(monkeypatch, tmp
 
     monkeypatch.setattr("src.api.app.run_clinical_agent", fake_run_clinical_agent)
     monkeypatch.setattr("src.api.app._persist_chat_to_db", fake_persist_chat_to_db)
-    monkeypatch.setenv("RELEASE_READINESS_TEST_MODE", "")
+    exported_events: list = []
+
+    def capture_export(event, handle=None):
+        exported_events.append(event)
+        return True
+
+    monkeypatch.setattr(
+        "src.observability.trace_exporter.export_event_to_langfuse", capture_export
+    )
     monkeypatch.setenv("OBSERVABILITY_ENABLED", "true")
-    monkeypatch.setenv("OBSERVABILITY_TRACE_DIR", str(tmp_path))
 
     supplied_request_id = "79aa7410-b3bd-4431-9aed-609ff1ef9c20"
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
@@ -462,9 +467,8 @@ async def test_chat_creates_and_propagates_canonical_request_id(monkeypatch, tmp
     assert captured_db["db_metadata"]["request_id"] == request_id
     assert captured_db["request_id"] == request_id
 
-    files = list(tmp_path.glob("request_traces-*.jsonl"))
-    assert len(files) == 1
-    event = json.loads(files[0].read_text(encoding="utf-8").splitlines()[0])
+    assert len(exported_events) == 1
+    event = exported_events[0].model_dump(mode="json")
     assert event["request_id"] == request_id
     assert event["summary"]["complete"] is True
     assert event["summary"]["timings_ms"]["agent_total"] == 1.0
@@ -503,19 +507,16 @@ async def test_observability_sink_failure_does_not_fail_chat(monkeypatch, tmp_pa
     monkeypatch.setattr("src.api.app.run_clinical_agent", fake_run_clinical_agent)
     monkeypatch.setattr("src.api.app._persist_chat_to_db", fake_persist_chat_to_db)
     monkeypatch.setattr(
-        "src.observability.trace_exporter.export_observability_event",
+        "src.observability.trace_exporter.export_event_to_langfuse",
         broken_export,
     )
-    monkeypatch.setenv("RELEASE_READINESS_TEST_MODE", "")
     monkeypatch.setenv("OBSERVABILITY_ENABLED", "true")
-    monkeypatch.setenv("OBSERVABILITY_TRACE_DIR", str(tmp_path))
 
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         response = await client.post("/chat", json={"message": "Mụn đầu đen là gì?"})
 
     assert response.status_code == 200
     assert response.json()["answer"] == "Câu trả lời kiểm thử."
-    assert list(tmp_path.iterdir()) == []
 
 
 def test_openapi_has_explicit_success_schemas_for_active_endpoints():
@@ -570,7 +571,6 @@ async def test_chat_prefers_client_history_and_uses_recent_db_fallback(monkeypat
     monkeypatch.setattr("src.api.app.run_clinical_agent", fake_run_clinical_agent)
     monkeypatch.setattr("src.api.app._load_recent_history_from_db", fake_load_recent_history)
     monkeypatch.setattr("src.api.app._persist_chat_to_db", fake_persist_chat_to_db)
-    monkeypatch.setenv("RELEASE_READINESS_TEST_MODE", "")
 
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         with_client = await client.post(

@@ -71,5 +71,5 @@ therefore names St John Ambulance rather than presenting the guidance as NHS-own
 
 The two NICE-mapped rules use the official recommendation URL as a current safety
 cross-check. The NICE-derived retrieval snapshot has the provenance discrepancy
-documented in [Data Pipeline](DATA_PIPELINE.md); passing this safety contract
+documented in [Architecture — Data Pipeline](ARCHITECTURE.md); passing this safety contract
 does not independently reconcile that source version.

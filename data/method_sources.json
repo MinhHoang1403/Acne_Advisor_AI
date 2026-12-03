@@ -526,6 +526,21 @@
       "project_method": "Canonical medical evidence corpus",
       "date_verified": "2026-08-14",
       "limitations": "This ID names the immutable parent acquisition artifact only. Record-level source IDs, publisher authority, URLs and raw text hashes are defined in data/sources/web_records.yaml; individual pages may change after retrieval."
+    },
+    {
+      "source_id": "ragas_es_2024",
+      "title": "RAGAs: Automated Evaluation of Retrieval Augmented Generation",
+      "authors_or_organization": "Es, James, Espinosa-Anke and Schockaert",
+      "publication_date": "2024",
+      "venue_or_publisher": "EACL 2024 System Demonstrations",
+      "doi": "10.18653/v1/2024.eacl-demo.16",
+      "url": "https://aclanthology.org/2024.eacl-demo.16/",
+      "source_type": "peer_reviewed_research",
+      "role": "evaluation_method",
+      "claim_supported": "RAGAS defines reference-free and reference-based LLM-judged metrics for faithfulness, answer relevancy and context quality of RAG pipelines.",
+      "project_method": "Formal evaluation suite in evaluation/ using ragas 0.4.4 collections metrics with one fixed judge model",
+      "date_verified": "2026-12-03",
+      "limitations": "LLM-judged scores depend on the judge model and are not clinical validation."
     }
   ]
 }

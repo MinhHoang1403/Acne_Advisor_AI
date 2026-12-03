@@ -45,24 +45,23 @@ When `GRAPH_RAG_ENABLED=true` (default) a third channel runs concurrently with
 Dense and BM25 (`src/retrieval/graph_retriever.py`). Query anchors (active
 ingredients, brands, drug classes, safety contexts, clinical facets) are
 extracted from the question; the Cypher query returns `KnowledgeChunk` nodes that
-mirror activated Qdrant chunks (`chunk_id == point_id`). Each chunk's graph score
-sums the matched hit weights: direct entity/facet matches use the edge weight
-stored at graph build (`MENTIONS_ENTITY` 1.0 when matched in text, 1.25 when in
-chunk metadata, +0.15 for products and active ingredients; `HAS_CLINICAL_FACET`
-1.05 text / 1.3 metadata); one-hop expansions use fixed weights
-`HAS_ACTIVE_INGREDIENT 1.10`, `CONTRAINDICATED_IN 0.88`, class membership `0.72`,
-`CLINICAL_INTERACTION 0.65`; a co-mention bonus adds `0.85 x (n-1)` for `n >= 2`
-direct anchors, `0.35` for one direct anchor plus an expansion, and `0.55` for two
-or more expansions only. Only the resulting order enters RRF.
+mirror activated Qdrant chunks (`chunk_id == point_id`) through direct
+`MENTIONS_ENTITY` / `HAS_CLINICAL_FACET` matches and one-hop expansions
+(`HAS_ACTIVE_INGREDIENT`, class membership, `CONTRAINDICATED_IN`,
+`CLINICAL_INTERACTION`).
 
-These weights are `ENGINEERING_POLICY` values without an external source or a
-project measurement. The brand-to-ingredient bridge table and the clinical
-interaction edges are medical data and carry their sources in
-`src/knowledge/lexical_graph.py`; they only steer retrieval and never enter the
-prompt as evidence. The channel as a whole is measured by the `dense_bm25_rerank`
-vs `full_graphrag` ablation (previous suite at Git tag `eval-archive`); the individual weights are
-not separately validated. The channel is fail-open: timeout or Neo4j failure
-leaves Dense + BM25 evidence intact.
+Because only the channel's rank enters RRF, the chunks are ordered
+lexicographically without any hand-set weight: number of distinct direct anchors
+matched (descending), then number of distinct expansion paths (descending), then
+text before table, then `point_id`. Labels use Cypher label expressions
+(`:ActiveIngredient|DrugProduct|...`) and every session names its database. A
+measured graph query takes about 9-25 ms, so the channel is not a latency
+bottleneck.
+
+The brand-to-ingredient bridge table and the clinical interaction edges are
+medical data and carry their sources in `src/knowledge/lexical_graph.py`; they
+only steer retrieval and never enter the prompt as evidence. The channel is
+fail-open: timeout or Neo4j failure leaves Dense + BM25 evidence intact.
 
 ## Reciprocal Rank Fusion
 
@@ -72,11 +71,10 @@ Channel results are fused only by rank in `src/retrieval/rrf.py`:
 RRF(d) = sum_r w_r / (k + rank_r(d))
 ```
 
-The runtime uses `k=60`, `w_dense=1.0`, `w_bm25=1.0` and `w_graph=0.85`
-(`GRAPH_RAG_WEIGHT`). The RRF paper (Cormack et al., 2009) supports rank-based
-reciprocal fusion with `k=60` and unweighted channels; it does not establish the
-graph down-weight. `0.85` is an `ENGINEERING_POLICY` value under measurement by
-the `full_equal_rrf_weights` ablation. Raw channel scores never modify RRF.
+The runtime uses `k=60` and equal weights `1.0 : 1.0 : 1.0` for Dense, BM25 and
+Graph, as in the original RRF paper (Cormack et al., 2009). An earlier
+`0.85` graph weight changed nothing in an 80-case ablation and was removed. Raw
+channel scores never modify RRF.
 
 ## Local Cross-Encoder Reranking
 
@@ -87,27 +85,15 @@ appended to the rerank query (for example `Epiduo` -> `adapalene, benzoyl
 peroxide`), using the curated taxonomy edge `HAS_ACTIVE_INGREDIENT`.
 
 The model score is not a calibrated probability, semantic-sufficiency threshold,
-or medical-confidence score. Inference has a finite timeout and uses local files
-only. If the model is unavailable, times out, or fails inference, the service
-preserves the deterministic pre-reranker order and skips every post-rerank step
-below.
+or medical-confidence score, so no score threshold is applied: candidates are
+packed in cross-encoder order. Inference has a finite timeout and uses local
+files only. If the model is unavailable, times out, or fails inference, the
+service preserves the deterministic pre-reranker order.
 
-### Post-rerank steps
-
-These steps run only after a successful rerank. Their constants have no external
-source and no project measurement yet; they are classified `ENGINEERING_POLICY`
-and each has a leave-one-out ablation config in the previous suite (Git tag `eval-archive`).
-
-| Step | Rule | Ablation config |
-| --- | --- | --- |
-| Table continuation (`NEXT_CHUNK`) | if the top score >= 0.35, up to 3 adjacent table chunks of the top-3 table candidates are reranked and kept when score >= max(0.28, 0.40 x top score) | `full_no_neighbor_expansion` |
-| Graph-anchor coverage order | keeps rank 1, then greedily prefers candidates with score >= max(0.18, 0.22 x top) by `score + 0.22 x new-anchor coverage + up to 0.05 graph bonus` | `full_no_anchor_coverage` |
-| Tail pruning | when the top score >= 0.18, drops candidates below max(0.18, 0.22 x top), keeping at least 2 | `full_no_rerank_pruning` |
-
-Tail pruning uses the reranker score as a relevance threshold, which the model
-card does not calibrate. `RETRIEVAL_RERANK_MIN_SCORE` and
-`RETRIEVAL_RERANK_RELATIVE_RATIO` override its two thresholds and are part of the
-pipeline fingerprint.
+Earlier post-rerank steps (`NEXT_CHUNK` table continuation, graph-anchor coverage
+reordering and score-based tail pruning) were removed after the 80-case ablation:
+the first two changed nothing and tail pruning lowered Recall@Pack from 0.775 to
+0.750.
 
 ## Context and Evidence Contracts
 
@@ -274,7 +260,7 @@ isotretinoin guide; NICE NG198). Measured offline with the previous safety bench
 | Set | Before (2026-11-29) | After (2026-11-30) |
 | --- | --- | --- |
 | Diagnostic set (39 cases, retired after root-cause diagnosis on 2026-11-30) | 16/29 exact-rule, 1/10 false alarms | 29/29 exact-rule, 0/10 false alarms |
-| `safety_adversarial_holdout.json` (canonical default, written before the fix, not used for tuning) | 11/39 exact-rule, 0/18 false alarms | 38/39 exact-rule, 0/18 false alarms |
+| holdout split of `evaluation/safety_holdout.json` (written before the fix, not used for tuning) | 11/39 exact-rule, 0/18 false alarms | 38/39 exact-rule, 0/18 false alarms |
 
 On the 100-case RAGAS dataset the rules trigger on exactly the same cases as
 before (no answerable question is blocked). The remaining held-out miss pairs
@@ -315,9 +301,8 @@ overlap as optimal.
 | Dense dimensions | 3072 | provider/index compatibility contract |
 | BM25 `k1`, `b`, `avg_len` | 1.2, 0.75, 256 | indexed provider configuration |
 | RRF `k` | 60 | runtime engineering policy |
-| channel weights (Dense / BM25 / Graph) | 1.0 / 1.0 / 0.85 | engineering policy; graph weight under ablation |
-| graph Cypher hit weights and co-mention bonus | 1.10 / 0.88 / 0.72 / 0.65; 0.85(n-1) / 0.35 / 0.55 | engineering policy, not validated |
-| post-rerank table expansion, anchor coverage, tail pruning | see Post-rerank steps | engineering policy under leave-one-out ablation |
+| channel weights (Dense / BM25 / Graph) | 1.0 / 1.0 / 1.0 | RRF paper default |
+| graph channel order | distinct direct anchors, then expansions | rank-only input to RRF; no weights |
 | retrieval candidates | default 16 | runtime resource policy |
 | context items/chars | defaults 9 / 10000 | items from the packing comparison; 10000 chars under ablation (study chose 7000) |
 | retrieval attempts | maximum 2 | bounded safety/latency policy |
@@ -337,8 +322,8 @@ overlap as optimal.
 
 These values are not clinical constants. Their definitions, code owners, sources,
 adaptations, and limitations are mapped in
-[Method Traceability](METHOD_TRACEABILITY.md),
-`data/method_sources.json`, and [References](REFERENCES.md).
+the Method Traceability section below,
+`data/method_sources.json`, and the References section.
 
 ## Source Classification
 
@@ -353,3 +338,254 @@ Project claims use these labels:
 | `RELATED_LITERATURE` | relevant research that is not claimed as implemented |
 | `ENGINEERING_POLICY` | a bounded project decision without scientific-universality claim |
 | `EMPIRICAL_PROJECT_DECISION` | a value selected from project measurements and valid only for this system |
+
+## Method Traceability
+
+Tài liệu này nối từng phương pháp với code owner, nguồn hỗ trợ, phần thích nghi
+của Acne Advisor AI và giới hạn diễn giải. Một implementation có test không đồng
+nghĩa phương pháp đã tối ưu hoặc được xác nhận hiệu quả lâm sàng.
+
+### Phân loại
+
+- `IMPLEMENTED_RESEARCH_METHOD`: phương pháp nghiên cứu có mặt trong code.
+- `OFFICIAL_PROVIDER_CONTRACT`: hành vi do tài liệu chính thức của provider mô tả.
+- `RELATED_LITERATURE`: nghiên cứu liên quan nhưng không được tuyên bố là đã tái hiện.
+- `ENGINEERING_POLICY`: quyết định hữu hạn của project.
+- `EMPIRICAL_PROJECT_DECISION`: quyết định từ đo lường nội bộ, chỉ có phạm vi project.
+- `CLINICAL_SAFETY_SOURCE`: nguồn hỗ trợ một safety action hẹp.
+
+### Phương pháp đang hoạt động
+
+| Phương pháp | Code owner | Nguồn | Phân loại | Thích nghi và giới hạn |
+| --- | --- | --- | --- | --- |
+| Dense retrieval | `src/database/vector_store.py`, `src/retrieval/service.py` | `karpukhin_dpr_2020`, `qdrant_cosine_search_2026` | `IMPLEMENTED_RESEARCH_METHOD` + `OFFICIAL_PROVIDER_CONTRACT` | Gemini Embedding 2 và Qdrant thay DPR encoder/index; không chứng minh chất lượng tiếng Việt hoặc y khoa. |
+| Gemini Embedding 2 | `src/integrations/google_genai.py`, `src/ingestion/embedding.py` | `google_gemini_embedding2_2026` | `OFFICIAL_PROVIDER_CONTRACT` | 3072 chiều, cosine, không dùng `task_type`; document là `title: {title} \| text: {content}`, query là `task: question answering \| query: {content}`. Provider docs không chứng minh format này tối ưu. |
+| Native BM25 | `src/ingestion/bm25.py`, `src/database/vector_store.py` | `robertson_zaragoza_bm25_2009`, `qdrant_bm25_2026` | `IMPLEMENTED_RESEARCH_METHOD` + `OFFICIAL_PROVIDER_CONTRACT` | Qdrant thực thi; tokenizer `word`, lowercase, ASCII folding, language `none`, IDF collection-side. `k1=1.2`, `b=0.75`, `avg_len=256` không được tuyên bố tối ưu. |
+| Reciprocal Rank Fusion | `src/retrieval/rrf.py` | `cormack_clarke_buettcher_rrf_2009` | `IMPLEMENTED_RESEARCH_METHOD` | `k=60`, ba kênh Dense/BM25/Graph trọng số bằng nhau `1.0` như paper; trọng số graph `0.85` cũ không đổi kết quả ablation nên đã gỡ. |
+| Neo4j Graph channel | `src/retrieval/graph_retriever.py`, `src/knowledge/lexical_graph.py` | `cormack_clarke_buettcher_rrf_2009` (chỉ thứ hạng vào RRF) | `ENGINEERING_POLICY` | Kênh fail-open thứ 3, xếp theo số điểm neo khớp trực tiếp rồi số đường mở rộng, không dùng trọng số tự đặt. Truy vấn đo được khoảng 9-25 ms. |
+| Đóng gói sau rerank | `src/retrieval/service.py` | `bge_reranker_v2_m3_model_card` (điểm không hiệu chỉnh) | `EMPIRICAL_PROJECT_DECISION` | Đóng gói thẳng theo thứ tự cross-encoder. Đã gỡ `NEXT_CHUNK`, sắp theo độ phủ điểm neo (không đổi kết quả) và lọc đuôi theo điểm rerank (làm Recall@Pack giảm 0.775 -> 0.750). |
+| Local cross-encoder | `src/retrieval/reranker.py`, `src/retrieval/service.py` | `bge_reranker_v2_m3_model_card`, `sentence_transformers_cross_encoder_api_2026` | `OFFICIAL_PROVIDER_CONTRACT` + `ENGINEERING_POLICY` + `EMPIRICAL_PROJECT_DECISION` | API chính thức hỗ trợ `device`, `local_files_only` và `model_kwargs.torch_dtype`. Project dùng BF16 chỉ trên CUDA có hỗ trợ, full candidate union (benchmark đo ở batch 4; cấu hình hiện tại dùng batch 16, chưa đo lại) và fallback FP32 có telemetry trung thực. Model card/API không chứng minh chất lượng BF16 cho miền mụn. |
+| Whole-chunk packing | `src/retrieval/context_packer.py` | `lost_in_the_middle_2024` chỉ là related context | `EMPIRICAL_PROJECT_DECISION` | Giữ nguyên chunk và provenance, tối đa 9 item; nghiên cứu packing chọn 7000 ký tự nhưng runtime hiện dùng 10000 ký tự chưa có số đo (ablation `full_context_7000`). Không tuyên bố semantic sufficiency hoặc optimality. |
+| Bounded Agent actions | `src/agent/action_decision.py`, `src/agent/nodes/workflow.py` | `yao_react_2023`, `jiang_active_rag_2023`, `jeong_adaptive_rag_2024` | `ENGINEERING_POLICY` | Bốn action `retrieve/retry/generate/abstain`, tối đa hai lần retrieval. Project không tái hiện prompt, classifier hoặc strategy set của các paper. |
+| Purposeful evidence retry | `src/agent/action_decision.py`, `src/agent/nodes/workflow.py`, `src/retrieval/service.py` | `rewrite_retrieve_read_2023`, `conqrr_2022`, `itercqr_2024` là related literature; project empirical result `b6e1fd6` | `ENGINEERING_POLICY` | Một retry khi có evidence gap cụ thể; dùng targeted retry query cho acquisition và rerank trên full retained+acquired union, rồi dedupe/repack bounded. Fixed-input study cải thiện packed reviewed evidence từ 0/6 lên 1/6 mà không giảm per-case reviewed metric; không có dedicated query rewriter. |
+| Structure-aware chunking | `src/ingestion/chunking.py`, `src/ingestion/parser.py` | `wang_segmentation_2025` | `RELATED_LITERATURE` + `ENGINEERING_POLICY` | Block, list lead-in và table row; cap 2400 Unicode chars, overlap 0. Không triển khai PIC và không tuyên bố cap tối ưu. |
+| Exact cache/fingerprint | `src/cache/exact_cache.py`, `src/observability/versioning.py` | `nist_fips_180_4_sha256` | `ENGINEERING_POLICY` | SHA-256 trên payload canonical secret-free; fingerprint 24 hex là compatibility partition, không phải authentication signature. |
+| Bounded resilience | `src/resilience/`, `src/api/preflight.py` | `aws_timeouts_retries_backoff_jitter_2019` | `ENGINEERING_POLICY` | Deadline, retry/backoff và jitter đều hữu hạn theo từng provider; tài liệu AWS là nguồn thiết kế liên quan, không chứng minh các ngưỡng của project là tối ưu. |
+| Stable request persistence | `src/api/app.py`, `src/database/repositories/chat_history.py`, `src/frontend/src/utils/sessionMerge.js` | `ietf_rfc9562_uuidv5` cho UUID construction | `ENGINEERING_POLICY` | UUID request id tạo stable message IDs; replay không nhân đôi turn, nhưng request khác có cùng text vẫn tách biệt. |
+| Deterministic safety boundaries | `src/agent/safety_policy.py` | các `CLINICAL_SAFETY_SOURCE` trong registry; ACS-COT under-triage < 5% | `CLINICAL_SAFETY_SOURCE` + `ENGINEERING_POLICY` | Mười rule hẹp, current-question-first. Luật cấp cứu không bị tắt bởi cách hỏi "tại sao/tìm hiểu" hay khi kể về người thân đang gặp nguy; chỉ câu tra cứu chung không chủ thể được miễn. Không phải general medical classifier. |
+| Answer verification | `src/quality/answer_verifier.py` | không có clinical validation claim | `ENGINEERING_POLICY` | Kiểm structure, provenance/source allowlist, explicit requested-entity omission và off-scope substitution; không kiểm medical truth hoặc entailment tổng quát. |
+| RAG evaluation | `evaluation/` | `ragas_es_2024` | `IMPLEMENTED_RESEARCH_METHOD` | RAGAS (Faithfulness, Answer Relevancy, Context Precision/Recall, Answer Correctness) cộng chỉ số truy xuất theo ID và bộ an toàn; không phải clinical validation. |
+| Request observability | `src/observability/` | Langfuse/OpenTelemetry entries trong registry | `OFFICIAL_PROVIDER_CONTRACT` + `ENGINEERING_POLICY` | Một trace mỗi request; mỗi node LangGraph là một span đo thời gian thật; không export raw content, fail-open. |
+
+### Quyết định thực nghiệm hiện tại
+
+- Embedding instruction representation được giữ: trên 14 gold identities,
+  recall@8/16/32 giữ 14/14, MRR tăng từ 0.6444 lên 0.7556 và source diversity
+  top-16 tăng từ 5.467 lên 7.467.
+- BM25 giữ tokenizer `word` và bật ASCII folding. Trên 15 cặp, tiếng Việt có
+  dấu giữ 8/15 ở top-16 và 9/15 ở top-32; query không dấu đạt cùng mức đó.
+- Candidate depth giữ 16. Depth 24/32 chỉ cứu thêm một case/nhóm trong phép thử
+  nhỏ và tăng cost/noise; RRF vẫn `k=60`, weight 1:1.
+- Packer tăng từ 8/6000 lên 9/7000 vì cứu hai evidence ở rank 9 mà không cắt
+  chunk; candidate thật pack đầy đủ 13/15 case source-grounded.
+- Query prompt B bị loại và revert vì completeness top-9 giảm từ 5/9 xuống 3/9,
+  dù top-16 giữ 5/9. Không thêm dedicated rewriter.
+- CUDA BF16 với batch 4 (cấu hình hiện tại dùng batch 16, chưa đo lại) và full candidate union được giữ sau benchmark nội bộ trên
+  RTX 3050 Laptop 6 GB: không kém FP32 trên benchmark project đã review. Đây là
+  kết quả thực nghiệm riêng của môi trường đã đo, không phải tuyên bố BF16 luôn tốt
+  hơn FP32. Bằng chứng được bảo toàn tại commit nghiên cứu `7e02625d942a9ae8d2f1d88d61b14bab01837dac`.
+
+Các số trên là development diagnostics của corpus này, không phải benchmark
+chính thức hoặc tuyên bố tối ưu phổ quát.
+
+### Nghiên cứu liên quan nhưng không triển khai
+
+| Nguồn | Vai trò | Trạng thái project |
+| --- | --- | --- |
+| Rewrite-Retrieve-Read, CONQRR, IterCQR | query/conversational reformulation | Đã dùng để định hướng thí nghiệm; prompt B bị loại, không thêm rewriter. |
+| Adaptive-RAG | request-dependent retrieval strategy | Chỉ là context; không có complexity classifier. |
+| `question_decomposition_2025`, `subquestion_coverage_2025` | multi-part retrieval | Đã xem xét, hoãn; không có decomposition agent/framework. |
+| Lost in the Middle | context-position sensitivity | Context cho packing; không chứng minh budget 9/7000 tối ưu. |
+
+MMR, GraphRAG, CRAG, Self-RAG, HyDE, extra reranker, decomposition agent và
+observability queue không được thêm. Chi tiết công thức nằm tại
+[Methods and Formulas](METHODS_AND_FORMULAS.md); metadata nguồn nằm tại
+`data/method_sources.json` và mục References bên dưới.
+
+## Method, Provider, and Medical Sources
+
+Verified through 2026-09-18. Machine-readable claim mapping lives in
+`data/method_sources.json`; canonical corpus metadata lives in
+`data/sources/manifest.yaml`. Scientific evidence, provider contracts, and
+clinical sources are deliberately separated.
+
+### Retrieval Methods
+
+- Robertson, S. E., and Zaragoza, H. (2009). *The Probabilistic Relevance
+  Framework: BM25 and Beyond*. Foundations and Trends in Information
+  Retrieval, 3(4), 333-389. DOI: 10.1561/1500000019. Supports the BM25 family,
+  term-frequency saturation, inverse document frequency, and length
+  normalization. It does not specify Qdrant implementation details or prove the
+  project's `k1`, `b`, `avg_len`, tokenizer, or language settings optimal.
+- Cormack, G. V., Clarke, C. L. A., and Buettcher, S. (2009). *Reciprocal Rank
+  Fusion Outperforms Condorcet and Individual Rank Learning Methods*. SIGIR.
+  DOI: 10.1145/1571941.1572114. Supports rank-only fusion at the runtime
+  boundary; it is not part of knowledge indexing. It does not prove `k=60` or
+  equal Dense/BM25 weights optimal for this corpus.
+- Lewis, P. et al. (2020). *Retrieval-Augmented Generation for
+  Knowledge-Intensive NLP Tasks*. NeurIPS. Establishes retrieval-grounded
+  generation as a distinct model/evidence architecture.
+- Yao, S. et al. (2023). *ReAct: Synergizing Reasoning and Acting in Language
+  Models*. ICLR. Supports explicit interleaving of model decisions and bounded
+  actions/tools. Acne Advisor AI uses a strict bounded action object and does not
+  reproduce the paper's prompt setup or expose free-form chain of thought.
+- Jiang, Z. et al. (2023). *Active Retrieval Augmented Generation*. EMNLP.
+  Supports retrieval decisions driven by evidence need rather than an
+  unconditionally fixed sequence. The project does not implement FLARE's
+  token-level mechanism, and the source does not validate the two-attempt limit.
+- Jeong, S. et al. (2024). *Adaptive-RAG: Learning to Adapt Retrieval-Augmented
+  Large Language Models through Question Complexity*. NAACL. Supports bounded
+  adaptation of retrieval behavior to the request. The project does not
+  implement the paper's complexity classifier or strategy set.
+- Ma, X. et al. (2023). *Query Rewriting in Retrieval-Augmented Large Language
+  Models*. EMNLP. <https://aclanthology.org/2023.emnlp-main.322/;> Wu, Z. et al.
+  (2022). *CONQRR*. EMNLP. <https://aclanthology.org/2022.emnlp-main.679/;> and
+  Jang, Y. et al. (2024). *IterCQR: Iterative Conversational Query Reformulation
+  with Retrieval Guidance*. NAACL.
+  <https://aclanthology.org/2024.naacl-long.449/.> These
+  sources motivate evaluating conversational query reformulation. Acne Advisor
+  AI rejected the tested prompt rewrite because it reduced top-9 completeness
+  and did not add a dedicated rewriter.
+- Liu, N. F. et al. (2024). *Lost in the Middle: How Language Models Use Long
+  Contexts*. TACL. <https://aclanthology.org/2024.tacl-1.9/.> This is related
+  context-position literature, not evidence that the project's 9-item/10000-char
+  budget is optimal.
+- Ammann, P. J. L., Golde, J., and Akbik, A. (2025). *Question Decomposition for
+  Retrieval-Augmented Generation*; and Xie, K. et al. (2025). *Do RAG Systems
+  Cover What Matters? Evaluating and Optimizing Responses with Sub-Question
+  Coverage*:
+  <https://aclanthology.org/2025.acl-srw.32/> and
+  <https://aclanthology.org/2025.naacl-long.301/.> Decomposition remains deferred;
+  no decomposition agent or framework is implemented.
+
+### Framework Contracts
+
+- LangGraph, *Graph API* and `StateGraph` reference, verified 2026-08-14.
+  <https://docs.langchain.com/oss/python/langgraph/graph-api>
+  <https://reference.langchain.com/python/langgraph/graph/state/StateGraph>
+- LangChain, *Tools* and LangGraph *Agentic RAG*, verified 2026-08-14.
+  <https://docs.langchain.com/oss/python/langchain/tools>
+  <https://docs.langchain.com/oss/python/langgraph/agentic-rag>
+- Karpukhin, V. et al. (2020). *Dense Passage Retrieval for Open-Domain
+  Question Answering*. EMNLP. DOI: 10.18653/v1/2020.emnlp-main.550. Supports
+  dense retrieval as a semantic channel. It does not validate Gemini Embedding
+  2, Vietnamese cross-lingual retrieval, or this medical corpus.
+- Wang, Z. et al. (2025). *Document Segmentation Matters for
+  Retrieval-Augmented Generation*. Findings of the Association for
+  Computational Linguistics: ACL 2025, 8063-8075.
+  DOI: 10.18653/v1/2025.findings-acl.422. This is related literature on PIC and
+  segmentation effects. The project does not implement PIC, and the paper does
+  not validate the project's 2400-character cap.
+
+### Provider Contracts
+
+- Qdrant, *Full-text search* and *BM25 inference*. Verified 2026-08-14.
+  <https://qdrant.tech/documentation/search/text-search/full-text-search/>
+  <https://qdrant.tech/documentation/inference/inference-bm25/>
+  These pages define provider behavior/configuration, not retrieval quality or
+  parameter optimality for Acne Advisor AI.
+- Qdrant, *Collections and distance metrics*. Verified 2026-08-14.
+  <https://qdrant.tech/documentation/manage-data/collections/>
+  This defines the cosine-distance provider contract; it does not validate the
+  semantic quality of vectors or ranked results.
+- Google AI for Developers, *Gemini Embedding 2* and *Embeddings*. Verified
+  2026-08-14. <https://ai.google.dev/gemini-api/docs/models/gemini-embedding-2>
+  <https://ai.google.dev/gemini-api/docs/embeddings>
+  The documentation supports the model/dimension contract, notes that Gemini
+  Embedding 2 does not accept `task_type`, and recommends text-prefix retrieval
+  instructions for text-only use cases. It does not validate Vietnamese acne
+  retrieval quality or whether such prefixes improve this corpus. The current
+  asymmetric document/query prefixes were retained only after a bounded project
+  comparison and are not a formal or clinical result.
+- BAAI, *bge-reranker-v2-m3* model card.
+  <https://huggingface.co/BAAI/bge-reranker-v2-m3.> The model card documents the
+  configured local cross-encoder; it does not calibrate raw scores as medical
+  confidence or prove project-specific quality gains.
+- Ru, D. et al. (2024). *RAGChecker: A Fine-grained Framework for Diagnosing
+  Retrieval-Augmented Generation*. NeurIPS.
+  <https://proceedings.neurips.cc/paper_files/paper/2024/hash/27245589131d17368cccdfa990cbf16e-Abstract.html.>
+  This supports the historical evaluator's fine-grained metrics, not clinical
+  validation or automatic approval of disputed benchmark labels.
+- LlamaIndex, `llama-parse` 0.6.94 package contract. Verified 2026-08-14.
+  <https://pypi.org/project/llama-parse/0.6.94/>
+
+### Technical Standards
+
+- National Institute of Standards and Technology. *Secure Hash Standard (SHS),
+  FIPS PUB 180-4*. Updated August 2015. DOI: 10.6028/NIST.FIPS.180-4.
+  <https://csrc.nist.gov/pubs/fips/180-4/upd1/final>
+  This standard defines SHA-256. It does not validate project field selection,
+  input normalization, digest truncation, cache semantics, or authenticity.
+- Davis, K., Peabody, B., and Leach, P. *Universally Unique IDentifiers
+  (UUIDs), RFC 9562*. May 2024. DOI: 10.17487/RFC9562.
+  <https://www.rfc-editor.org/info/rfc9562/>
+  This standard defines UUIDv5 construction. It does not validate project entity
+  canonicalization, source provenance, or identity semantics.
+
+### Resilience Engineering
+
+- Brooker, M.; Amazon Web Services. *Timeouts, retries, and backoff with jitter*.
+  Amazon Builders' Library, 2019.
+  <https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/>
+  This supports finite timeout, bounded retry, exponential backoff, and jitter as
+  engineering patterns. It does not prescribe the project's exact timeout,
+  retry count, delay cap, or jitter ratio.
+
+### Canonical Clinical Corpus
+
+- National Institute for Health and Care Excellence. *Acne vulgaris:
+  management (NG198)*. Official metadata reports an update on 2026-04-30.
+  <https://www.nice.org.uk/guidance/ng198>
+- Reynolds, R. V. et al. (2024). *Guidelines of care for the management of acne
+  vulgaris*. Journal of the American Academy of Dermatology.
+  DOI: 10.1016/j.jaad.2023.12.017.
+- Bo Y te Viet Nam. Quyet dinh 4416/QD-BYT ngay 06/12/2023, *Huong dan chan
+  doan va dieu tri cac benh da lieu*; the local corpus contains only the acne
+  excerpt (pages 433-442).
+- American Academy of Dermatology public acne education pages, source snapshot
+  retrieved 2026-07-03. <https://www.aad.org/public/diseases/acne>
+
+#### NICE Source Provenance
+
+The NICE-derived project snapshot was acquired through a text-rendering transport
+and represents 2026-08-03, which differs from the official NICE metadata date
+above. A complete official replacement was unavailable through the supported
+acquisition routes. The snapshot remains part of the research corpus, but the
+project does not claim it is a fully verified current official version. This
+provenance note does not change the source bytes, source ID, build identity,
+Qdrant index, or Neo4j graph.
+
+### Current Safety Cross-Checks
+
+These sources support narrow safety cross-checks at the stated verification
+dates; they do not establish corpus-wide currency and are not silently inserted
+into the canonical retrieval corpus.
+
+- UK MHRA isotretinoin safety communications, verified 2026-08-14.
+  <https://www.gov.uk/drug-safety-update/isotretinoin-roaccutanev-new-safety-measures-to-be-introduced-in-the-coming-months-including-additional-oversight-on-initiation-of-treatment-for-patients-under-18-years>
+  <https://www.gov.uk/drug-safety-update/oral-retinoids-pregnancy-prevention-reminder-of-measures-to-minimise-teratogenic-risk>
+- European Medicines Agency, retinoid pregnancy-prevention measures, verified
+  2026-08-14. <https://www.ema.europa.eu/en/medicines/human/referrals/retinoid-containing-medicinal-products>
+- NHS, *Anaphylaxis*, *Shortness of breath*, and *Chest pain*, verified 2026-08-16.
+  <https://www.nhs.uk/conditions/anaphylaxis/>
+  <https://www.nhs.uk/symptoms/shortness-of-breath/>
+  <https://www.nhs.uk/symptoms/chest-pain/>
+- St John Ambulance, *Severe bleeding*, clinically reviewed 2025-04-28 and
+  verified 2026-08-16. <https://www.sja.org.uk/first-aid-advice/severe-bleeding/>
+  The runtime compatibility ID `NHS_FIRST_AID_HEAVY_BLEEDING` retains an older
+  NHS URL that now redirects to St John Ambulance; current attribution is St
+  John Ambulance. This safety cross-check is not part of the retrieval corpus.
+- World Health Organization, *Suicide: questions and answers*, verified
+  2026-08-14. <https://www.who.int/news-room/questions-and-answers/item/suicide>
+- DailyMed, isotretinoin medication guide, verified 2026-08-14.
+  <https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=72867c88-070f-4608-bfef-cc5225ebce6d>

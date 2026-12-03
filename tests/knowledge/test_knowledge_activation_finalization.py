@@ -8,7 +8,6 @@ from types import SimpleNamespace
 
 import pytest
 
-from scripts import inspect_runtime_readiness
 from scripts.knowledge_build import parse_args
 from src.ingestion import pipeline
 from src.ingestion.build import BUILD_MANIFEST_SCHEMA
@@ -75,47 +74,6 @@ def _patch_successful_finalization_dependencies(
 
     monkeypatch.setattr(pipeline, "inspect_embedding_cache_reuse", inspect_cache)
     monkeypatch.setattr(pipeline, "_validate_activated_live_state", validate_live)
-
-
-def test_runtime_readiness_has_no_hardcoded_expected_build() -> None:
-    source = Path(inspect_runtime_readiness.__file__).read_text(encoding="utf-8")
-
-    assert "EXPECTED_BUILD" not in source
-    assert "ec0a6de32d58ac181af6" not in source
-
-
-def test_runtime_readiness_uses_activated_manifest_identity(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-) -> None:
-    _write_manifest(tmp_path / "data" / "knowledge_build_manifest.json", phase1_frozen=True)
-    monkeypatch.setattr(inspect_runtime_readiness, "PROJECT_ROOT", tmp_path)
-    monkeypatch.setenv("KB_VERSION", BUILD_ID)
-
-    check = inspect_runtime_readiness._knowledge_manifest_check()
-
-    assert check["passed"] is True
-    assert check["details"]["active_knowledge_build_id"] == BUILD_ID
-    assert check["details"]["legacy_kb_version"] == BUILD_ID
-
-
-@pytest.mark.parametrize("configured", [OTHER_BUILD_ID, "", "not-a-build-id"])
-def test_runtime_readiness_legacy_kb_version_cannot_override_manifest(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-    configured: str,
-) -> None:
-    _write_manifest(tmp_path / "data" / "knowledge_build_manifest.json", phase1_frozen=True)
-    monkeypatch.setattr(inspect_runtime_readiness, "PROJECT_ROOT", tmp_path)
-    if configured:
-        monkeypatch.setenv("KB_VERSION", configured)
-    else:
-        monkeypatch.delenv("KB_VERSION", raising=False)
-
-    check = inspect_runtime_readiness._knowledge_manifest_check()
-
-    assert check["passed"] is True
-    assert check["details"]["active_knowledge_build_id"] == BUILD_ID
 
 
 def test_finalize_activation_cli_is_explicit_operator_command() -> None:

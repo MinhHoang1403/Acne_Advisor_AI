@@ -202,6 +202,27 @@ def contains_bounded_sequence(
     return bool(ends)
 
 
+# Tiền tố đổi chủ đề tường minh ("Bỏ qua chuyện X. Hỏi Y?"): dùng chung cho quyết định
+# hành động, luật an toàn và bộ kiểm tra câu trả lời để ba nơi hiểu giống nhau.
+_TOPIC_RESET = re.compile(
+    r"^\s*(?:bỏ\s+qua|bo\s+qua|ignore|chuyển\s+chủ\s+đề|chuyen\s+chu\s+de)\b"
+    r"(?P<superseded>[^.!?;\n]*)[.!?;\n]+\s*(?P<question>.+)$",
+    flags=re.IGNORECASE | re.DOTALL,
+)
+
+
+def split_topic_reset(text: str) -> tuple[str, str] | None:
+    """Trả (phần bị bỏ qua, câu hỏi hiện tại) khi câu mở đầu bằng lệnh đổi chủ đề."""
+
+    match = _TOPIC_RESET.match(text or "")
+    if not match:
+        return None
+    question = " ".join(match.group("question").split())
+    if not question:
+        return None
+    return " ".join(match.group("superseded").split()), question
+
+
 def has_active_symptom(text: str, concepts: Iterable[Concept]) -> bool:
     """Trả true khi ít nhất một occurrence của symptom đang hoạt động."""
 
@@ -300,13 +321,13 @@ def has_medication_related_active_symptom(
     ]
     for event_start, event_end in _medication_event_spans(tokens):
         for symptom_start, symptom_end in active_symptoms:
+            # Khó thở đang diễn ra sau dùng thuốc là cấp cứu dù người gặp là người hỏi hay
+            # người thân ("bạn tôi đang khó thở…"); triệu chứng đã qua bị loại từ trước bởi
+            # _occurrence_is_active. Chỉ loại khi thuốc và triệu chứng thuộc hai chủ thể
+            # khác nhau đã xác định ("sau khi tôi bôi thuốc, giờ mẹ tôi khó thở").
             symptom_owner = _nearest_subject_owner(tokens, symptom_start)
-            if symptom_owner is False:
-                continue
-            # Tiếng Việt thường lược chủ ngữ ("vừa uống thuốc xong giờ thở không được").
-            # Khi cả sự kiện dùng thuốc lẫn triệu chứng không gắn với ai, người nói là
-            # chủ thể; chỉ loại khi sự kiện thuộc rõ người khác (ngôi thứ ba).
-            if symptom_owner is None and _nearest_subject_owner(tokens, event_start) is False:
+            event_owner = _nearest_subject_owner(tokens, event_start)
+            if None not in (symptom_owner, event_owner) and symptom_owner != event_owner:
                 continue
             distance = max(0, max(event_start, symptom_start) - min(event_end, symptom_end))
             if distance > max_distance:
@@ -855,8 +876,6 @@ def _medication_event_spans(tokens: list[str]) -> list[tuple[int, int]]:
     for action, action_start, action_end in action_spans:
         if _medication_action_is_nonactual(tokens, action_start):
             continue
-        if _nearest_subject_owner(tokens, action_start) is False:
-            continue
         for medication_start, medication_end in _medication_spans(tokens):
             gap = max(action_start, medication_start) - min(action_end, medication_end)
             bridge = (
@@ -1030,6 +1049,7 @@ __all__ = [
     "has_first_person_reference",
     "has_local_concept_groups",
     "has_medication_related_active_symptom",
+    "split_topic_reset",
     "is_comparison_intent",
     "is_medication_management_intent",
     "is_prescription_execution_request",

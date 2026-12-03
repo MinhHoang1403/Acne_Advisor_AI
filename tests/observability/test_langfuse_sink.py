@@ -11,6 +11,7 @@ from src.observability import langfuse_sink
 from src.observability.langfuse_sink import (
     LangfuseSettings,
     LangfuseSink,
+    traced_node,
     export_event_to_langfuse,
     langfuse_backend_status,
     mask_langfuse_otel_spans,
@@ -318,67 +319,10 @@ def test_client_unavailable_fails_open(settings):
     assert sink.last_error_category == "unavailable"
 
 
-def test_dense_failure_bm25_success_is_degraded_not_fatal(settings):
-    event = _event(
-        retrieval_status="degraded_dense",
-        retrieval_trace={
-            "channels": {
-                "dense": {"count": 0, "error": "ProviderUnavailableError"},
-                "bm25": {"count": 2, "error": None},
-            },
-            "selected_ids": ["bm25-1"],
-            "reranker": {"enabled": False},
-        },
-    )
-    _, root = _export(settings, event)
-    text = _serialized(root)
-
-    assert '"status": "degraded"' in text
-    assert '"stage": "dense"' in text
-    assert '"stage": "bm25"' in text
 
 
-def test_both_retrieval_channels_failed_are_truthful(settings):
-    event = _event(
-        retrieval_status="failed",
-        retrieval_trace={
-            "channels": {
-                "dense": {"count": 0, "error": "TimeoutError"},
-                "bm25": {"count": 0, "error": "RuntimeError"},
-            },
-            "selected_ids": [],
-            "reranker": {"enabled": False},
-        },
-    )
-    _, root = _export(settings, event)
-    stages = [
-        obs.created.get("metadata", {})
-        for obs in _all_observations(root)
-        if obs.created.get("metadata", {}).get("stage") in {"dense", "bm25", "retrieve"}
-    ]
-
-    assert {stage["stage"]: stage["status"] for stage in stages} == {
-        "dense": "failed",
-        "bm25": "failed",
-        "retrieve": "failed",
-    }
 
 
-def test_provider_fallback_exports_actual_generation_identity(settings):
-    event = _event(
-        generation_provider="ollama",
-        generation_model="qwen3:8b",
-        llm_fallback_used=True,
-    )
-    _, root = _export(settings, event)
-    generation = next(
-        obs for obs in _all_observations(root) if obs.created.get("as_type") == "generation"
-    )
-
-    assert generation.created["model"] == "qwen3:8b"
-    assert generation.created["metadata"]["provider"] == "ollama"
-    assert generation.created["metadata"]["fallback"] is True
-    assert generation.created["metadata"]["status"] == "degraded"
 
 
 def test_request_complete_timing_is_preserved(settings):
@@ -406,36 +350,8 @@ def test_candidate_ids_are_bounded_before_sink_mapping(settings):
     )
 
 
-def test_agent_actions_and_reason_codes_are_mapped_without_reasoning(settings):
-    _, root = _export(settings)
-    agent_observations = [
-        obs
-        for obs in _all_observations(root)
-        if obs.created.get("name") == "agent-decision"
-    ]
-
-    assert [obs.created["metadata"]["action"] for obs in agent_observations] == [
-        "retrieve",
-        "generate",
-    ]
-    assert "must-never-export" not in _serialized(root)
 
 
-def test_retrieval_substages_are_nested_under_retrieval(settings):
-    _, root = _export(settings)
-    retrieval = next(obs for obs in root.children if obs.created.get("name") == "retrieve")
-
-    assert {child.created["name"] for child in retrieval.children} >= {
-        "dense",
-        "bm25",
-        "rrf",
-        "rerank",
-        "pack",
-    }
-    rrf = next(child for child in retrieval.children if child.created["name"] == "rrf")
-    assert rrf.created["metadata"]["candidate_count"] == 2
-    assert retrieval.created["metadata"]["retained_candidate_count"] == 1
-    assert retrieval.created["metadata"]["duplicate_candidate_count"] == 1
 
 
 def test_sink_does_not_mutate_business_event(settings):
@@ -559,7 +475,7 @@ async def test_langfuse_export_failure_does_not_change_chat_response(
     from src.api import app as app_module
 
     class FailingObservation(FakeObservation):
-        def start_observation(self, **_kwargs: Any) -> FakeObservation:
+        def update(self, **_kwargs: Any) -> FakeObservation:
             raise ConnectionError("Langfuse unavailable")
 
     class FailingClient(FakeClient):
@@ -568,10 +484,23 @@ async def test_langfuse_export_failure_does_not_change_chat_response(
             self.roots.append(root)
             return root
 
+    async def fake_agent(**kwargs: Any) -> dict[str, Any]:
+        return {
+            "request_id": kwargs["request_id"],
+            "answer": "Câu trả lời kiểm thử.",
+            "session_id": kwargs["session_id"],
+            "sources": [],
+            "is_in_domain": True,
+            "answer_quality_report": {"passed": True, "issues": []},
+        }
+
+    async def skip_persist(**_kwargs: Any) -> None:
+        return None
+
     sink = LangfuseSink(settings, FailingClient())
-    monkeypatch.setenv("RELEASE_READINESS_TEST_MODE", "deterministic")
+    monkeypatch.setattr(app_module, "run_clinical_agent", fake_agent)
+    monkeypatch.setattr(app_module, "_persist_chat_to_db", skip_persist)
     monkeypatch.setenv("OBSERVABILITY_ENABLED", "true")
-    monkeypatch.setenv("OBSERVABILITY_TRACE_DIR", str(tmp_path))
     monkeypatch.setenv("LANGFUSE_ENABLED", "true")
     monkeypatch.setenv("LANGFUSE_BASE_URL", settings.base_url)
     monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", settings.public_key)
@@ -588,14 +517,7 @@ async def test_langfuse_export_failure_does_not_change_chat_response(
     assert sink.last_error_category == "unavailable"
 
 
-def test_generation_exports_numeric_usage_details_and_mask_preserves_usage_attrs(settings):
-    event = _event(generation_token_usage={"input": 420, "output": 135, "total": 555})
-    _, root = _export(settings, event)
-    generation = next(
-        obs for obs in _all_observations(root) if obs.created.get("as_type") == "generation"
-    )
-    assert generation.created["usage_details"] == {"input": 420, "output": 135, "total": 555}
-
+def test_mask_preserves_usage_attributes_and_deletes_content() -> None:
     params = SimpleNamespace(
         spans={
             "span": SimpleNamespace(
@@ -616,3 +538,91 @@ def test_generation_exports_numeric_usage_details_and_mask_preserves_usage_attrs
     assert "langfuse.observation.usage_details" not in deleted
     assert "http.request.header.auth_token" in deleted
     assert "gen_ai.prompt.0.content" in deleted
+
+
+def _open_request(settings: LangfuseSettings) -> tuple[FakeClient, Any]:
+    client = FakeClient()
+    sink = LangfuseSink(settings, client)
+    handle = sink.begin_request(REQUEST_ID)
+    langfuse_sink._ACTIVE_REQUEST.set(handle)
+    return client, handle
+
+
+@pytest.mark.asyncio
+async def test_traced_node_records_live_span_with_safe_metadata(settings):
+    client, handle = _open_request(settings)
+
+    async def retrieve(_state: dict[str, Any]) -> dict[str, Any]:
+        return {
+            "retrieval_status": "ok",
+            "retrieval_attempt": 1,
+            "vector_contexts": [{"text": RAW_ANSWER}],
+            "retrieval_trace": {
+                "channels": {"dense": {"elapsed_ms": 12.5}, "graph": {"elapsed_ms": 9.0}},
+                "reranker": {"elapsed_ms": 40.0},
+            },
+        }
+
+    update = await traced_node("retrieve", retrieve)({"user_question": RAW_QUERY})
+
+    assert update["retrieval_status"] == "ok"
+    span = client.roots[0].children[0]
+    assert span.created["name"] == "retrieve"
+    assert span.created["as_type"] == "retriever"
+    assert span.end_calls == 1
+    metadata = span.updates[-1]["metadata"]
+    assert metadata["retrieval_status"] == "ok"
+    assert metadata["dense_ms"] == 12.5 and metadata["graph_ms"] == 9.0
+    assert metadata["reranker_ms"] == 40.0
+    assert metadata["duration_ms"] >= 0
+    serialized = json.dumps(span.as_dict(), ensure_ascii=False, default=str)
+    assert RAW_ANSWER not in serialized and RAW_QUERY not in serialized
+    handle.close()
+
+
+@pytest.mark.asyncio
+async def test_traced_node_without_active_request_calls_node_directly():
+    langfuse_sink._ACTIVE_REQUEST.set(None)
+
+    async def node(_state: dict[str, Any]) -> dict[str, Any]:
+        return {"next_action": "generate"}
+
+    assert await traced_node("decide", node)({}) == {"next_action": "generate"}
+
+
+@pytest.mark.asyncio
+async def test_traced_node_marks_error_and_reraises(settings):
+    client, handle = _open_request(settings)
+
+    async def broken(_state: dict[str, Any]) -> dict[str, Any]:
+        raise RuntimeError(RAW_EXCEPTION)
+
+    with pytest.raises(RuntimeError):
+        await traced_node("generate", broken)({})
+
+    span = client.roots[0].children[0]
+    assert span.updates[-1]["level"] == "ERROR"
+    assert span.updates[-1]["metadata"]["error_type"] == "RuntimeError"
+    assert RAW_EXCEPTION not in json.dumps(span.as_dict(), default=str)
+    assert span.end_calls == 1
+    handle.close()
+
+
+@pytest.mark.asyncio
+async def test_traced_generation_exports_model_and_numeric_usage(settings):
+    client, handle = _open_request(settings)
+
+    async def generate(_state: dict[str, Any]) -> dict[str, Any]:
+        return {
+            "answer": RAW_ANSWER,
+            "actual_model": "gemini-test",
+            "generation_token_usage": {"input": 420, "output": 135, "total": 555, "flag": True},
+        }
+
+    await traced_node("generate", generate)({})
+
+    span = client.roots[0].children[0]
+    assert span.created["as_type"] == "generation"
+    assert span.updates[-1]["model"] == "gemini-test"
+    assert span.updates[-1]["usage_details"] == {"input": 420, "output": 135, "total": 555}
+    handle.close()

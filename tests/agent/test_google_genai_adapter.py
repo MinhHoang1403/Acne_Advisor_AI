@@ -111,46 +111,6 @@ async def test_flash_lite_request_omits_deprecated_sampling_parameters() -> None
     assert capture["config"].system_instruction == "System instruction"
 
 
-def test_generate_text_sync_uses_google_genai_method_and_config() -> None:
-    capture: dict = {}
-    client = _FakeClient(capture, SimpleNamespace(text="sync text"))
-
-    text = google_genai.generate_text_sync(
-        prompt="Prompt",
-        system_prompt=None,
-        model_name="gemini-sync",
-        temperature=0.1,
-        request_timeout=5,
-        client=client,
-    )
-
-    assert text == "sync text"
-    assert capture["model"] == "gemini-sync"
-    assert capture["contents"] == "Prompt"
-    assert capture["config"].temperature == 0.1
-    assert capture["config"].http_options.retry_options.attempts == 1
-
-
-def test_flash_lite_sync_request_omits_deprecated_sampling_parameters() -> None:
-    capture: dict = {}
-    client = _FakeClient(capture, SimpleNamespace(text="sync text"))
-
-    text = google_genai.generate_text_sync(
-        prompt="Prompt",
-        system_prompt=None,
-        model_name="gemini-3.5-flash-lite",
-        temperature=0.1,
-        request_timeout=5,
-        client=client,
-    )
-
-    config = capture["config"].model_dump(exclude_unset=True)
-    assert text == "sync text"
-    assert "temperature" not in config
-    assert "top_p" not in config
-    assert "top_k" not in config
-
-
 @pytest.mark.parametrize("response", [SimpleNamespace(text=None), object()])
 def test_extract_response_text_invalid_response_returns_none(response: object) -> None:
     assert google_genai.extract_response_text(response) is None

@@ -37,8 +37,8 @@ User -> FastAPI -> LangGraph
                      |      +-> Dense search (Qdrant cosine)
                      |      +-> native BM25 search (Qdrant sparse)
                      |      +-> Neo4j Lexical & Clinical Graph search (fail-open)
-                     |      +-> Tri-Channel RRF (1.0 : 1.0 : 0.85)
-                     |      +-> local BGE cross-encoder reranking + NEXT_CHUNK table expansion
+                     |      +-> Tri-Channel RRF (1.0 : 1.0 : 1.0)
+                     |      +-> local BGE cross-encoder reranking
                      |      +-> whole-chunk provenance packing
                      +-> assess evidence presence and source identity
                      +-> retrieve again when requested (maximum two executions)
@@ -94,14 +94,14 @@ reasoning channel. Keeping the rewrite is an empirical project decision: a
 fixed-input study found that using the normalized user question directly reduced
 RRF acquisition recall from `1.00` to `0.95` and removed all required evidence
 for one reviewed case. Python `ActionPolicy` owns legal transitions, query novelty,
-evidence-ID membership, and attempt limits; invalid proposals fail closed to
+evidence-ID membership, and attempt limits. An invalid first proposal falls back
+to one retrieval with the user's question; later invalid proposals fail closed to
 abstention.
 
 Each retrieval executes concurrent Dense, native BM25, and Neo4j Lexical/Clinical
-Graph search, Tri-Channel RRF (`1.0 : 1.0 : 0.85`), local BGE cross-encoder
+Graph search, Tri-Channel RRF (`1.0 : 1.0 : 1.0`), local BGE cross-encoder
 reranking (augmented with canonical INN active ingredients when commercial brands
-are detected, plus `NEXT_CHUNK` table continuation scoring), submodular graph-anchor
-coverage ordering, and whole-chunk context packing. The first acquisition query is
+are detected), and whole-chunk context packing in cross-encoder order. The first acquisition query is
 also its base rerank query. A retry uses the targeted evidence-gap query for both
 new acquisition and reranking. Prior and newly acquired candidates are merged,
 stable-deduplicated, and the complete union is reranked before packing. The
@@ -214,10 +214,9 @@ quality, but it cannot change runtime state, source labels, or benchmark truth.
 Deterministic checks remain authoritative for safety outcomes, evidence-gap
 classification, citation IDs, provenance, pipeline identity, retry accounting,
 provider/fallback identity, latency, and runtime errors. Quantitative RAG
-evaluation uses RAGAS (suite being rebuilt under `evaluation/`; the previous suite is kept at Git tag `eval-archive`)
-with an independent NVIDIA NIM judge (primary `nvidia/nemotron-3.5-super-vl-120b-a12b`,
-fallbacks `mistralai/mistral-large-4-1t-a52b` and `nvidia/nemotron-3-ultra-550b-a55b`), while
-historical RAGChecker experiments remain archived under `research/`.
+evaluation uses RAGAS (`evaluation/`, one command `python -m evaluation.run_all`) with one
+fixed, independent NVIDIA NIM judge (`nvidia/nemotron-3.5-super-vl-120b-a12b`);
+historical research studies are kept at Git tag `research-archive`.
 
 PostgreSQL stores chat history, Redis stores versioned eligible answers,
 Qdrant serves read-only Dense + BM25 runtime evidence, and Neo4j serves both the
@@ -266,3 +265,206 @@ The supported deployment boundary is local, single-user development. Chat
 history routes do not implement end-user authentication or tenant authorization.
 A public deployment requires authentication, TLS, authorization, restrictive
 CORS, rate limiting, tenant isolation, and operational hardening.
+
+## Agent Workflow
+
+`build_clinical_graph()` in `src/agent/graph.py` compiles the production
+LangGraph `StateGraph`. The eight semantic nodes are:
+
+```text
+START -> prepare -> guard -> decide
+                           | retrieve -> assess -> decide
+                           | generate -> finalize -> END
+                           | abstain  -> finalize -> END
+                           | finalize -> END
+```
+
+`decide` is a genuine model action boundary. Except for deterministic terminal
+routing after a safety override or exact-cache hit, it asks the configured LLM
+for strict JSON matching `AgentDecision`. The allowed semantic actions are
+`retrieve`, `retry`, `generate`, and `abstain`; the schema cannot carry medical
+facts or free-form reasoning. Invalid output, impossible transitions, repeated
+queries, or exhausted attempts fail closed to abstention. Formatting and
+whitespace normalization are not agent actions.
+
+Semantic abstention keeps two meanings separate: `out_of_scope` is reserved
+for questions unrelated to acne or related skincare, while `evidence_gap`
+means an in-scope request could not be supported at the requested specificity.
+Infrastructure failures are never presented as missing medical knowledge. A
+model provider that does not respond (timeout, HTTP 429/5xx, quota, network) at
+either the action-decision or the generation step raises a runtime resilience
+error, which the API maps to a retryable HTTP 503/504; nothing is persisted.
+Retrieval outages that survive the bounded retry, and generated drafts that are
+empty or structurally broken, return the owned "temporary technical problem,
+please retry" fallback. Only a genuine `evidence_gap` returns the
+"not enough medical evidence" fallback. Malformed action JSON from a responding
+model still fails closed to abstention.
+
+`retrieve` calls the typed `retrieve_evidence` tool. `assess` proves only that at
+least one item has non-empty text and source identity. It does not prove medical
+relevance, completeness, or claim entailment. `retrieve` is legal only for the
+first evidence acquisition at attempt zero; `retry` is legal only after one
+retrieval and requires a query that differs after normalized lexical comparison
+unless the prior failure is recoverable. A request may execute the retrieval tool at most twice. Once the
+counter reaches two, both `retrieve` and `retry` fail closed to abstention;
+generation remains legal only with provenance-complete evidence.
+
+Safety remains deterministic and outside optional tool choice. Generation may
+use provider fallback, but the final node still applies structural/provenance
+verification, source validation, presentation, cache eligibility, and sanitized
+observability.
+
+### Request Sequence
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant API as FastAPI
+    participant Agent as LangGraph
+    participant Cache as Redis
+    participant Tool as retrieve_evidence
+    participant Qdrant
+    participant Neo4j as Neo4j GraphRAG
+    participant Reranker as Local BGE reranker
+    participant LLM as Gemini/Ollama
+
+    User->>API: POST /chat or /chat/stream (SSE)
+    API->>Agent: validated state and history
+    Agent->>Agent: prepare and narrow safety check
+    Agent->>Agent: deterministic safety before cache
+    alt safety override
+        Agent->>Agent: finalize source-mapped system response
+    else no safety override
+        Agent->>Cache: exact versioned cache lookup
+        alt eligible cache hit
+            Cache-->>Agent: grounded cached answer
+        else cache miss
+            Agent->>LLM: select initial typed action
+            LLM-->>Agent: retrieve or abstain
+            opt retrieve selected
+                Agent->>Tool: retrieve source evidence with attempt-scoped query
+                par Qdrant & Neo4j channels
+                    Tool->>Qdrant: Dense and native BM25 queries
+                    Qdrant-->>Tool: ranked source chunks
+                and
+                    Tool->>Neo4j: Lexical + Clinical Facet graph query (fail-open)
+                    Neo4j-->>Tool: graph-anchored source chunks
+                end
+                Tool->>Reranker: Tri-Channel RRF union
+                Reranker-->>Tool: reranked candidates or deterministic RRF fallback
+                Tool-->>Agent: whole-chunk bounded provenance
+                Agent->>Agent: assess evidence
+                Agent->>LLM: select post-retrieval action
+                LLM-->>Agent: retry, generate, or abstain
+            end
+            opt generate selected with usable evidence
+                Agent->>LLM: system policy + user data + bounded source evidence
+                LLM-->>Agent: draft answer
+            end
+            Agent->>Agent: verify, format, finalize
+            Agent->>Cache: store only when eligible
+        end
+    end
+    Agent-->>API: answer, sources, sanitized metadata
+    API-->>User: UTF-8 JSON
+```
+
+The graph schema is `ClinicalState` in `src/agent/state.py` with 75 fields.
+`src/agent/nodes/workflow.py` owns all eight semantic node functions and routing
+decisions; support modules do not create hidden graph actions.
+
+On the first retrieval, the pre-decision acquisition query is also the rerank
+query. On a retry, the targeted evidence-gap query is used for both new
+acquisition and reranking the full retained-plus-acquired candidate union. The
+union is stable-deduplicated before reranking and packed again from the resulting
+order. Previously acquired candidates are therefore not discarded merely because
+the new acquisition succeeds.
+
+Normal medical meaning follows `retrieved evidence -> LLM synthesis -> narrow
+presentation/provenance processing`. Deterministic Python may replace content
+only for the documented safety/failsafe paths in [Safety](SAFETY.md).
+
+## Knowledge Preparation and Indexing
+
+The canonical pipeline is implemented under `src/ingestion/` and exposed by
+`scripts/knowledge_build.py` through the `build`, `validate`, and `status` commands. The
+current validated build is recorded in `data/knowledge_build_manifest.json` as
+`7f5511b8dda3979a5552`: one unified curated source package (`Acne_data_source.json`,
+covering 53 medical sources), 965 knowledge chunks, 32 EntityCards, and
+a Neo4j graph with 32 nodes and 27 relationships.
+
+### NICE Source Provenance
+
+The NICE-derived snapshot was acquired through a text-rendering transport. Its
+represented date is 2026-08-03, while official NICE NG198 metadata reports
+2026-04-30. A complete replacement from the official source was not available
+through the supported acquisition routes. The snapshot remains part of the
+project's research corpus, but the project does not claim that it is a fully
+verified current official version.
+
+This disclosure does not alter source identity, build identity, Qdrant, Neo4j,
+or any indexed artifact. Replacing the snapshot requires a controlled knowledge
+migration with new provenance and a new build identity.
+
+```text
+data/sources/manifest.yaml
+  -> content-addressed parsing
+  -> conservative normalization
+  -> structure-aware chunks (2400 Unicode characters, no overlap)
+  -> proof-based artifact filtering and exact deduplication
+  -> portable provenance
+  -> Gemini Embedding 2 Dense vectors + Qdrant-native BM25 documents
+  -> versioned Qdrant knowledge/entity candidates
+  -> deterministic source-backed Neo4j graph
+  -> layered validation and content-derived build manifest
+  -> rollback-guarded alias cutover
+```
+
+| Responsibility | Code |
+| --- | --- |
+| Source identity and verification | `src/ingestion/source_manifest.py` |
+| Parsed artifact cache | `src/ingestion/parser.py` |
+| Normalization | `src/ingestion/normalization.py` |
+| Chunking | `src/ingestion/chunking.py` |
+| Filtering | `src/ingestion/filtering.py` |
+| Provenance identities | `src/ingestion/provenance.py` |
+| Dense embedding/cache | `src/ingestion/embedding.py` |
+| Native BM25 contract | `src/ingestion/bm25.py` |
+| Candidate indexing and cutover | `src/ingestion/index.py`, `pipeline.py` |
+| Taxonomy, EntityCards, and graph | `src/knowledge/` |
+| Layered validation and manifest | `src/ingestion/validation.py`, `manifest.py` |
+
+Unchanged parsing and embedding outputs are reused through strict content and
+contract identity. Structural output is deterministic. Provider vectors are
+cached and validated, but floating-point provider output is not claimed to be
+bitwise reproducible. LLM semantic graph extraction is not part of the current
+pipeline.
+
+The maintained sequence source is
+[`docs/diagrams/knowledge-foundation.mmd`](diagrams/knowledge-foundation.mmd).
+The diagram describes the current knowledge-build workflow.
+
+### Build Contracts
+
+- four-source registry with SHA-256 content identity;
+- conservative Unicode normalization;
+- structure-aware blocks, list lead-ins, and table rows capped at 2400 Unicode
+  characters with zero overlap;
+- proof-based filtering, exact deduplication, and complete provenance;
+- Gemini Embedding 2, 3072 dimensions, cosine distance, no task type, document
+  text `title: {title} | text: {content}`, and query text
+  `task: question answering | query: {content}`;
+- Qdrant-native BM25 with tokenizer `word`, lowercase and ASCII folding enabled,
+  using the parameters in
+  [Methods and Formulas](METHODS_AND_FORMULAS.md);
+- source-backed taxonomy, 32 EntityCards, and a deterministic 32/27 graph;
+- logical aliases `acne_knowledge` and `acne_entities`.
+
+### Change Control
+
+Normal runtime development reuses the current indexed build. A new build is
+appropriate for a confirmed implementation defect, corrupt or lost datastore,
+materially updated authoritative source, provider incompatibility, or approved
+research revision. Candidate indexes are built in parallel, native Qdrant
+snapshots and a Neo4j cold backup are preserved, layered validation is required,
+and alias cutover remains guarded.

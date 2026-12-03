@@ -10,15 +10,13 @@ Module cung cấp kênh truy xuất thứ 3 song song với Qdrant Dense và Qdr
      * ``DrugClass <-[:BELONGS_TO_CLASS]- ActiveIngredient``
      * ``SafetyContext <-[:CONTRAINDICATED_IN]- DrugProduct/ActiveIngredient/DrugClass``
      * ``ActiveIngredient/DrugClass -[:CLINICAL_INTERACTION]- ActiveIngredient/DrugClass``
-   - Cộng điểm giao thoa (co-mention synergy) cho các ``KnowledgeChunk`` nằm tại
-     giao điểm của nhiều ràng buộc lâm sàng trong cùng câu hỏi.
-3. Mở rộng láng giềng ``NEXT_CHUNK`` có kiểm soát cho các đoạn bảng biểu bị tách
-   để đưa qua BGE Cross-Encoder Reranker chấm điểm trước khi đóng gói ngữ cảnh.
+3. Xếp hạng ``KnowledgeChunk`` theo số điểm neo khác nhau khớp trực tiếp, rồi số đường
+   mở rộng. Kênh này chỉ đưa THỨ HẠNG vào RRF (Cormack et al., 2009), nên không cần và
+   không dùng trọng số tự đặt cho từng loại quan hệ.
 """
 
 from __future__ import annotations
 
-from collections.abc import Sequence
 from dataclasses import dataclass, field
 import json
 import logging
@@ -37,7 +35,6 @@ logger = logging.getLogger(__name__)
 # Retriever (src/retrieval/service.py) và pipeline fingerprint (src/observability/versioning.py)
 # cùng đọc các hằng số này để cache identity luôn phản ánh đúng cấu hình truy xuất thực tế.
 GRAPH_RAG_ENABLED_DEFAULT = True
-GRAPH_RAG_WEIGHT_DEFAULT = 0.85
 
 # Task đóng driver cũ khi cấu hình Neo4j thay đổi trong lúc process đang chạy.
 _PENDING_DRIVER_CLOSES: set[Any] = set()
@@ -55,6 +52,8 @@ class GraphSearchResult:
 
 
 def _neo4j_runtime_config() -> tuple[str, str, str]:
+    """Đọc URI và tài khoản Neo4j; thiếu mật khẩu thì báo lỗi thay vì đoán "password"."""
+
     uri = os.getenv("NEO4J_URI", "bolt://127.0.0.1:7687").strip()
     user = os.getenv("NEO4J_USERNAME", "").strip()
     password = os.getenv("NEO4J_PASSWORD", "").strip()
@@ -63,35 +62,42 @@ def _neo4j_runtime_config() -> tuple[str, str, str]:
         parsed_user, parsed_pass = auth_env.split("/", 1)
         user = user or parsed_user.strip()
         password = password or parsed_pass.strip()
-    return uri, (user or "neo4j"), (password or "password")
+    if not password:
+        raise RuntimeError("NEO4J_PASSWORD hoặc NEO4J_AUTH chưa được cấu hình.")
+    return uri, (user or "neo4j"), password
 
 
-# Truy vấn Cypher hợp nhất đa hướng trên đồ thị hai tầng:
-# - Tính điểm khớp trực tiếp thực thể, khớp trực tiếp khía cạnh lâm sàng, mở rộng
-#   taxonomy/interaction 1 bước có định hướng, và thưởng điểm giao thoa đa ràng buộc.
+def _neo4j_database() -> str:
+    # Chỉ định database giúp driver bỏ bước tra home database ở mỗi phiên
+    # (Neo4j Python Driver Manual, "Performance recommendations").
+    return os.getenv("NEO4J_DATABASE", "neo4j").strip() or "neo4j"
+
+
+# Truy vấn Cypher hợp nhất: khớp trực tiếp thực thể/khía cạnh lâm sàng và mở rộng
+# taxonomy/interaction 1 bước. Nhãn viết dạng label expression (A|B) để planner dùng
+# được index theo nhãn (Cypher Manual, "Label expressions").
 _HYBRID_GRAPH_SEARCH_CYPHER = """
 CALL () {
-  MATCH (de)
-  WHERE (de:ActiveIngredient OR de:DrugProduct OR de:DrugClass OR de:SafetyContext)
-    AND de.canonical_name IN $entity_names
+  MATCH (de:ActiveIngredient|DrugProduct|DrugClass|SafetyContext)
+  WHERE de.canonical_name IN $entity_names
   WITH de
-  MATCH (de)<-[me:MENTIONS_ENTITY]-(c:KnowledgeChunk)
+  MATCH (de)<-[:MENTIONS_ENTITY]-(c:KnowledgeChunk)
   WHERE ($kb_version = '' OR c.kb_version = $kb_version)
-  RETURN c, 'entity' AS kind, head(labels(de)) + ':' + de.canonical_name AS token, coalesce(me.weight, 1.0) AS w
+  RETURN c, 'entity' AS kind, head(labels(de)) + ':' + de.canonical_name AS token
   UNION ALL
   MATCH (df:ClinicalFacet)
   WHERE df.facet_key IN $facet_keys
   WITH df
-  MATCH (df)<-[hf:HAS_CLINICAL_FACET]-(c:KnowledgeChunk)
+  MATCH (df)<-[:HAS_CLINICAL_FACET]-(c:KnowledgeChunk)
   WHERE ($kb_version = '' OR c.kb_version = $kb_version)
-  RETURN c, 'facet' AS kind, 'ClinicalFacet:' + df.facet_key AS token, coalesce(hf.weight, 1.0) AS w
+  RETURN c, 'facet' AS kind, 'ClinicalFacet:' + df.facet_key AS token
   UNION ALL
   MATCH (seed_prod:DrugProduct)-[:HAS_ACTIVE_INGREDIENT]->(prod_ing:ActiveIngredient)
   WHERE seed_prod.canonical_name IN $entity_names
   WITH seed_prod, prod_ing
   MATCH (prod_ing)<-[:MENTIONS_ENTITY]-(c:KnowledgeChunk)
   WHERE ($kb_version = '' OR c.kb_version = $kb_version)
-  RETURN c, 'expansion' AS kind, seed_prod.canonical_name + '-[HAS_ACTIVE_INGREDIENT]->' + prod_ing.canonical_name AS token, 1.10 AS w
+  RETURN c, 'expansion' AS kind, seed_prod.canonical_name + '-[HAS_ACTIVE_INGREDIENT]->' + prod_ing.canonical_name AS token
   UNION ALL
   MATCH (seed_cls:DrugClass)<-[:BELONGS_TO_CLASS]-(cls_ing:ActiveIngredient)
   WHERE seed_cls.canonical_name IN $entity_names
@@ -99,73 +105,43 @@ CALL () {
   WITH seed_cls, cls_ing
   MATCH (cls_ing)<-[:MENTIONS_ENTITY]-(c:KnowledgeChunk)
   WHERE ($kb_version = '' OR c.kb_version = $kb_version)
-  RETURN c, 'expansion' AS kind, seed_cls.canonical_name + '-[CLASS_MEMBER]->' + cls_ing.canonical_name AS token, 0.72 AS w
+  RETURN c, 'expansion' AS kind, seed_cls.canonical_name + '-[CLASS_MEMBER]->' + cls_ing.canonical_name AS token
   UNION ALL
   MATCH (seed_safe:SafetyContext)<-[:CONTRAINDICATED_IN]-(contra)
   WHERE seed_safe.canonical_name IN $entity_names
   WITH seed_safe, contra
   MATCH (contra)<-[:MENTIONS_ENTITY]-(c:KnowledgeChunk)
   WHERE ($kb_version = '' OR c.kb_version = $kb_version)
-  RETURN c, 'expansion' AS kind, seed_safe.canonical_name + '<-[CONTRAINDICATED_IN]-' + contra.canonical_name AS token, 0.88 AS w
+  RETURN c, 'expansion' AS kind, seed_safe.canonical_name + '<-[CONTRAINDICATED_IN]-' + contra.canonical_name AS token
   UNION ALL
-  MATCH (seed_int)-[:CLINICAL_INTERACTION]-(inter_target)
-  WHERE (seed_int:ActiveIngredient OR seed_int:DrugClass)
-    AND seed_int.canonical_name IN $entity_names
+  MATCH (seed_int:ActiveIngredient|DrugClass)-[:CLINICAL_INTERACTION]-(inter_target)
+  WHERE seed_int.canonical_name IN $entity_names
   WITH seed_int, inter_target
   MATCH (inter_target)<-[:MENTIONS_ENTITY]-(c:KnowledgeChunk)
   WHERE ($kb_version = '' OR c.kb_version = $kb_version)
-  RETURN c, 'expansion' AS kind, seed_int.canonical_name + '-[CLINICAL_INTERACTION]->' + inter_target.canonical_name AS token, 0.65 AS w
+  RETURN c, 'expansion' AS kind, seed_int.canonical_name + '-[CLINICAL_INTERACTION]->' + inter_target.canonical_name AS token
 }
-WITH c, kind, token, max(w) AS weight
-WITH c, collect({kind: kind, token: token, weight: weight}) AS hits
+WITH c, collect(DISTINCT {kind: kind, token: token}) AS hits
 WITH c,
      [h IN hits WHERE h.kind = 'entity' | h.token] AS matched_entities,
      [h IN hits WHERE h.kind = 'facet' | h.token] AS matched_facets,
-     [h IN hits WHERE h.kind = 'expansion' | h.token] AS expanded_paths,
-     reduce(s = 0.0, h IN hits | s + h.weight) AS base_score,
-     size([h IN hits WHERE h.kind IN ['entity', 'facet']]) AS direct_anchor_hits,
-     size([h IN hits WHERE h.kind = 'expansion']) AS expansion_hits
+     [h IN hits WHERE h.kind = 'expansion' | h.token] AS expanded_paths
 WITH c, matched_entities, matched_facets, expanded_paths,
-     (
-       base_score
-       + CASE
-           WHEN direct_anchor_hits >= 2 THEN 0.85 * (direct_anchor_hits - 1)
-           WHEN direct_anchor_hits = 1 AND expansion_hits >= 1 THEN 0.35
-           WHEN direct_anchor_hits = 0 AND expansion_hits >= 2 THEN 0.55
-           ELSE 0.0
-         END
-     ) AS graph_score
-ORDER BY graph_score DESC,
+     size(matched_entities) + size(matched_facets) AS direct_anchor_hits,
+     size(expanded_paths) AS expansion_hits
+ORDER BY direct_anchor_hits DESC,
+         expansion_hits DESC,
          CASE WHEN c.content_kind = 'text' THEN 1 ELSE 0 END DESC,
          c.point_id ASC
 LIMIT $top_k
 RETURN c.point_id AS point_id,
        c.text AS text,
        c.payload_json AS payload_json,
-       round(graph_score * 10000.0) / 10000.0 AS score,
+       direct_anchor_hits + expansion_hits AS score,
        matched_entities,
        matched_facets,
        expanded_paths
 """
-
-_ADJACENT_CHUNKS_CYPHER = """
-MATCH (seed:KnowledgeChunk)-[r:NEXT_CHUNK]-(neighbor:KnowledgeChunk)
-WHERE seed.point_id IN $seed_ids
-  AND NOT neighbor.point_id IN $exclude_ids
-  AND ($kb_version = '' OR neighbor.kb_version = $kb_version)
-  AND (
-    coalesce(r.same_table, false) = true
-    OR (seed.content_kind = 'table' AND coalesce(r.same_section, false) = true)
-  )
-WITH neighbor,
-     max(CASE WHEN coalesce(r.same_table, false) = true THEN 2 ELSE 1 END) AS priority
-ORDER BY priority DESC, neighbor.chunk_index ASC, neighbor.point_id ASC
-LIMIT $limit
-RETURN neighbor.point_id AS point_id,
-       neighbor.text AS text,
-       neighbor.payload_json AS payload_json
-"""
-
 
 def _hydrate_chunk_candidate(
     *,
@@ -273,7 +249,7 @@ class Neo4jGraphStore:
         collected_paths: list[str] = list(anchors.brand_bridge_paths)
         seen_paths: set[str] = set(collected_paths)
 
-        async with driver.session() as session:
+        async with driver.session(database=_neo4j_database()) as session:
             result = await session.run(
                 _HYBRID_GRAPH_SEARCH_CYPHER,
                 entity_names=anchors.entity_names,
@@ -316,47 +292,6 @@ class Neo4jGraphStore:
             elapsed_ms=elapsed_ms,
         )
 
-    async def fetch_adjacent_table_chunks(
-        self,
-        seed_chunk_ids: Sequence[str],
-        *,
-        exclude_ids: set[str] | None = None,
-        kb_version: str | None = None,
-        limit: int = 3,
-    ) -> list[dict[str, Any]]:
-        """Lấy các đoạn bảng biểu liền kề qua cạnh NEXT_CHUNK để tránh đứt gãy ngữ cảnh bảng."""
-
-        clean_seeds = [str(cid).strip() for cid in seed_chunk_ids if str(cid).strip()]
-        if not clean_seeds or limit <= 0:
-            return []
-
-        excluded = set(exclude_ids or set()) | set(clean_seeds)
-        driver = self._get_driver()
-        async with driver.session() as session:
-            result = await session.run(
-                _ADJACENT_CHUNKS_CYPHER,
-                seed_ids=clean_seeds,
-                exclude_ids=sorted(excluded),
-                kb_version=str(kb_version or "").strip(),
-                limit=int(limit),
-            )
-            rows = await result.data()
-
-        neighbors: list[dict[str, Any]] = []
-        for row in rows:
-            point_id = str(row.get("point_id") or "").strip()
-            if not point_id:
-                continue
-            neighbors.append(
-                _hydrate_chunk_candidate(
-                    point_id=point_id,
-                    text=str(row.get("text") or ""),
-                    payload_json=row.get("payload_json"),
-                    score=0.0,
-                )
-            )
-        return neighbors
-
     async def close(self) -> None:
         """Giữ shared driver sống hết vòng đời process; chỉ đóng qua close_shared_driver."""
 
@@ -375,7 +310,6 @@ class Neo4jGraphStore:
 
 __all__ = [
     "GRAPH_RAG_ENABLED_DEFAULT",
-    "GRAPH_RAG_WEIGHT_DEFAULT",
     "GraphSearchResult",
     "Neo4jGraphStore",
 ]

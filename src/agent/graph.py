@@ -31,6 +31,7 @@ from src.agent.nodes.workflow import (
     retrieve_node,
 )
 from src.agent.state import AgentAction, ClinicalState
+from src.observability.langfuse_sink import traced_node
 from src.observability.versioning import (
     build_pipeline_version_manifest,
     compute_pipeline_fingerprint,
@@ -55,14 +56,14 @@ def build_clinical_graph() -> CompiledStateGraph[Any, None, Any, Any]:
     # Pyrefly cannot match that protocol to TypedDicts; widen only the schema
     # class at this library boundary. Node inputs retain ClinicalState typing.
     builder = StateGraph(cast(type[Any], ClinicalState))
-    builder.add_node("prepare", prepare_node)
-    builder.add_node("guard", guard_node)
-    builder.add_node("decide", decide_node)
-    builder.add_node("retrieve", retrieve_node)
-    builder.add_node("assess", assess_evidence_node)
-    builder.add_node("generate", generate_node)
-    builder.add_node("abstain", abstain_node)
-    builder.add_node("finalize", finalize_node)
+    builder.add_node("prepare", traced_node("prepare", prepare_node))
+    builder.add_node("guard", traced_node("guard", guard_node))
+    builder.add_node("decide", traced_node("decide", decide_node))
+    builder.add_node("retrieve", traced_node("retrieve", retrieve_node))
+    builder.add_node("assess", traced_node("assess", assess_evidence_node))
+    builder.add_node("generate", traced_node("generate", generate_node))
+    builder.add_node("abstain", traced_node("abstain", abstain_node))
+    builder.add_node("finalize", traced_node("finalize", finalize_node))
 
     builder.add_edge(START, "prepare")
     builder.add_edge("prepare", "guard")

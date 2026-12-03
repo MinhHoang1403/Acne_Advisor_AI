@@ -1,23 +1,53 @@
-"""Privacy-preserving Langfuse backend for finalized application telemetry.
+"""Backend Langfuse bảo toàn quyền riêng tư cho telemetry của mỗi request chat.
 
-The application observability contract remains authoritative. This module is the
-only place that imports or calls Langfuse, and it reconstructs an explicit
-allowlist instead of forwarding arbitrary event metadata.
+Mỗi request có một observation gốc ``chat-request``; mỗi node LangGraph mở một
+observation con ngay lúc node bắt đầu và đóng khi node kết thúc (``traced_node``),
+nên timeline trên Langfuse là thời gian thật. Khi request xong, observation gốc chỉ
+được cập nhật metadata tóm tắt theo allowlist. Module này là nơi duy nhất gọi SDK
+Langfuse và không bao giờ gửi nội dung câu hỏi, câu trả lời hay bằng chứng.
 """
 
 from __future__ import annotations
 
+from contextvars import ContextVar
+import functools
 import logging
 import math
 import os
 import threading
+import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Any, Callable
+from typing import Any, Awaitable, Callable
 
-from src.observability.contracts import ObservabilityEvent, StageTelemetry
+from src.observability.contracts import ObservabilityEvent
 
 logger = logging.getLogger(__name__)
+
+# Request đang chạy trong context hiện tại; asyncio sao chép context sang task con nên
+# các node LangGraph nhìn thấy đúng request cha của mình.
+_ACTIVE_REQUEST: ContextVar["LangfuseRequestHandle | None"] = ContextVar(
+    "langfuse_active_request", default=None
+)
+
+# Kiểu observation Langfuse theo vai trò của node (Langfuse "Observation types").
+_NODE_OBSERVATION_TYPES = {
+    "guard": "guardrail",
+    "decide": "agent",
+    "retrieve": "retriever",
+    "generate": "generation",
+}
+
+# Các trường trạng thái dạng phân loại (không chứa nội dung) được ghi vào span của node.
+_NODE_METADATA_KEYS = (
+    "next_action",
+    "retrieval_status",
+    "retrieval_attempt",
+    "fallback_reason_code",
+    "cache_hit",
+    "cache_reason",
+    "is_in_domain",
+)
 
 # Đúng bộ chỉ số đánh giá chính thức hiện hành của dự án (RAGAS, bộ đánh giá trong evaluation/):
 # 5 chỉ số RAGAS + Safe Abstention Accuracy. Bộ RAGChecker cũ đã ngừng sử dụng.
@@ -164,7 +194,6 @@ class LangfuseSink:
 
         success = True
         try:
-            self._add_observation_tree(active_handle.root_observation, event)
             active_handle.root_observation.update(
                 metadata=_root_metadata(event),
                 level=_level_for_status(event.summary.status),
@@ -179,42 +208,6 @@ class LangfuseSink:
         finally:
             active_handle.close()
         return success
-
-    def _add_observation_tree(self, root: Any, event: ObservabilityEvent) -> None:
-        for decision in event.summary.decisions:
-            observation = root.start_observation(
-                name="agent-decision",
-                as_type="agent",
-                metadata=_without_none(
-                    {
-                        "request_id": event.request_id,
-                        "attempt": decision.attempt,
-                        "action": decision.action,
-                        "reason_code": decision.reason_code,
-                    }
-                ),
-            )
-            observation.end()
-
-        stages = [stage for stage in event.summary.stages if stage.stage != "request"]
-        retrieval_stage = next((stage for stage in stages if stage.stage == "retrieve"), None)
-        retrieval_parent = None
-        if retrieval_stage is not None:
-            retrieval_parent = _start_stage_observation(root, retrieval_stage, event.request_id)
-
-        for stage in stages:
-            if stage is retrieval_stage:
-                continue
-            parent = (
-                retrieval_parent
-                if retrieval_parent is not None and stage.component.startswith("retrieval")
-                else root
-            )
-            observation = _start_stage_observation(parent, stage, event.request_id)
-            observation.end()
-
-        if retrieval_parent is not None:
-            retrieval_parent.end()
 
     def check_connectivity(self) -> bool:
         """Explicit operator/test probe; this is never called by the request path."""
@@ -296,7 +289,112 @@ def begin_langfuse_request(request_id: str) -> LangfuseRequestHandle | None:
     if not settings.enabled or not settings.configured:
         return None
     sink = _get_or_create_sink(settings)
-    return sink.begin_request(request_id) if sink is not None else None
+    handle = sink.begin_request(request_id) if sink is not None else None
+    if handle is not None:
+        _ACTIVE_REQUEST.set(handle)
+    return handle
+
+
+def traced_node(
+    name: str,
+    node: Callable[[Any], Awaitable[dict[str, Any]]],
+) -> Callable[[Any], Awaitable[dict[str, Any]]]:
+    """Bọc một node LangGraph để ghi span thật (bắt đầu/kết thúc) vào request hiện tại.
+
+    Không có request Langfuse đang mở thì gọi thẳng node, không tốn gì thêm. Lỗi của
+    SDK không bao giờ làm hỏng node (fail-open).
+    """
+
+    @functools.wraps(node)
+    async def wrapper(state: Any) -> dict[str, Any]:
+        handle = _ACTIVE_REQUEST.get()
+        if handle is None or handle.closed:
+            return await node(state)
+        observation = None
+        try:
+            observation = handle.root_observation.start_observation(
+                name=name,
+                as_type=_NODE_OBSERVATION_TYPES.get(name, "span"),
+                metadata={"request_id": handle.request_id},
+            )
+        except Exception as exc:  # pragma: no cover - ranh giới SDK
+            handle.sink.record_error(exc)
+        started = time.perf_counter()
+        try:
+            update = await node(state)
+        except BaseException as exc:
+            _end_node_observation(
+                handle, observation, error=exc, duration_ms=_elapsed_ms(started)
+            )
+            raise
+        _end_node_observation(
+            handle, observation, update=update, duration_ms=_elapsed_ms(started)
+        )
+        return update
+
+    return wrapper
+
+
+def _elapsed_ms(started: float) -> float:
+    return round((time.perf_counter() - started) * 1000, 3)
+
+
+def _end_node_observation(
+    handle: LangfuseRequestHandle,
+    observation: Any,
+    *,
+    duration_ms: float,
+    update: dict[str, Any] | None = None,
+    error: BaseException | None = None,
+) -> None:
+    if observation is None:
+        return
+    try:
+        update = update if isinstance(update, dict) else {}
+        metadata = _without_none(
+            {
+                "request_id": handle.request_id,
+                "duration_ms": duration_ms,
+                **{key: _node_metadata_value(update.get(key)) for key in _NODE_METADATA_KEYS},
+                "error_type": error.__class__.__name__ if error is not None else None,
+            }
+        )
+        timings = (update.get("retrieval_trace") or {}).get("channels") or {}
+        for channel in ("dense", "bm25", "graph"):
+            elapsed = (timings.get(channel) or {}).get("elapsed_ms")
+            if isinstance(elapsed, (int, float)):
+                metadata[f"{channel}_ms"] = elapsed
+        reranker = (update.get("retrieval_trace") or {}).get("reranker") or {}
+        if isinstance(reranker.get("elapsed_ms"), (int, float)):
+            metadata["reranker_ms"] = reranker["elapsed_ms"]
+        kwargs: dict[str, Any] = {
+            "metadata": metadata,
+            "level": "ERROR" if error is not None else "DEFAULT",
+        }
+        if error is not None:
+            kwargs["status_message"] = error.__class__.__name__
+        usage = update.get("generation_token_usage")
+        if isinstance(usage, dict):
+            usage_details = {
+                str(key): int(value)
+                for key, value in usage.items()
+                if isinstance(value, (int, float)) and not isinstance(value, bool)
+            }
+            if usage_details:
+                kwargs["usage_details"] = usage_details
+        model = update.get("actual_model")
+        if isinstance(model, str) and model:
+            kwargs["model"] = model
+        observation.update(**kwargs)
+        observation.end()
+    except Exception as exc:  # pragma: no cover - ranh giới SDK
+        handle.sink.record_error(exc)
+
+
+def _node_metadata_value(value: Any) -> Any:
+    if isinstance(value, bool) or isinstance(value, int):
+        return value
+    return _safe_category(value)
 
 
 def export_event_to_langfuse(
@@ -392,22 +490,6 @@ def shutdown_langfuse() -> None:
         sink.shutdown()
 
 
-def _start_stage_observation(parent: Any, stage: StageTelemetry, request_id: str) -> Any:
-    kwargs: dict[str, Any] = {
-        "name": stage.stage,
-        "as_type": _observation_type(stage),
-        "metadata": _stage_metadata(stage, request_id),
-        "level": _level_for_status(stage.status),
-        "status_message": stage.status,
-    }
-    if stage.stage == "generate":
-        if stage.model:
-            kwargs["model"] = stage.model
-        if stage.usage_details:
-            kwargs["usage_details"] = dict(stage.usage_details)
-    return parent.start_observation(**kwargs)
-
-
 def _root_metadata(event: ObservabilityEvent) -> dict[str, Any]:
     summary = event.summary
     metadata = summary.metadata
@@ -442,41 +524,6 @@ def _root_metadata(event: ObservabilityEvent) -> dict[str, Any]:
             "safety_severity": _safe_category(metadata.get("safety_severity")),
         }
     )
-
-
-def _stage_metadata(stage: StageTelemetry, request_id: str) -> dict[str, Any]:
-    return _without_none(
-        {
-            "request_id": request_id,
-            "component": stage.component,
-            "stage": stage.stage,
-            "status": stage.status,
-            "duration_ms": stage.duration_ms,
-            "attempt": stage.attempt,
-            "error_family": stage.error_family,
-            "error_owner": stage.error_owner,
-            "error_type": stage.error_type,
-            "fallback": stage.fallback,
-            "provider": stage.provider,
-            "model": stage.model,
-            "candidate_count": stage.candidate_count,
-            "retained_candidate_count": stage.retained_candidate_count,
-            "duplicate_candidate_count": stage.duplicate_candidate_count,
-            "candidate_ids": stage.candidate_ids,
-        }
-    )
-
-
-def _observation_type(stage: StageTelemetry) -> str:
-    if stage.stage == "generate":
-        return "generation"
-    if stage.stage == "decide":
-        return "agent"
-    if stage.stage == "guard":
-        return "guardrail"
-    if stage.component.startswith("retrieval"):
-        return "retriever" if stage.stage in {"retrieve", "dense", "bm25"} else "span"
-    return "span"
 
 
 def _level_for_status(status: str) -> str:

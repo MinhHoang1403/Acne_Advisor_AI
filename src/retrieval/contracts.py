@@ -12,12 +12,6 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field
 
 
-# Giá trị mặc định của bước lọc đuôi sau rerank (``RETRIEVAL_RERANK_MIN_SCORE`` và
-# ``RETRIEVAL_RERANK_RELATIVE_RATIO``). Retriever và pipeline fingerprint cùng đọc
-# hai hằng số này để cache identity luôn phản ánh đúng ngưỡng đang chạy.
-RERANK_PRUNE_MIN_SCORE_DEFAULT = 0.18
-RERANK_PRUNE_RELATIVE_RATIO_DEFAULT = 0.22
-
 # Ngân sách ký tự mặc định của context packer, dùng chung cho runtime, fingerprint và
 # ablation. Nghiên cứu packing nội bộ chọn 7000; giá trị 10000 đang được đo lại bằng
 # cấu hình ablation ``full_context_7000``.
@@ -108,8 +102,6 @@ __all__ = [
     "ContextItem",
     "NormalizedQuery",
     "PackedContext",
-    "RERANK_PRUNE_MIN_SCORE_DEFAULT",
-    "RERANK_PRUNE_RELATIVE_RATIO_DEFAULT",
     "RETRIEVAL_CONTEXT_MAX_CHARS_DEFAULT",
     "RetrievedCandidate",
     "retrieval_architecture_name",

@@ -8,42 +8,13 @@ from src.observability import trace_exporter
 from src.observability.trace_exporter import (
     build_observability_event,
     emit_request_completion,
-    export_observability_event,
 )
 
 REQUEST_ID = "6a7e1f63-1c3a-4d96-b52c-1d8ca7d18f7c"
 
 
-def test_exporter_disabled_does_not_write(tmp_path):
-    event = build_observability_event(query="Mụn đầu đen là gì?", request_id=REQUEST_ID)
-
-    exported = export_observability_event(event, output_dir=tmp_path, enabled=False)
-
-    assert exported is False
-    assert list(tmp_path.iterdir()) == []
 
 
-def test_exporter_writes_jsonl_when_enabled(tmp_path):
-    event = build_observability_event(
-        query="Benzoyl peroxide có phải kháng sinh không?",
-        request_id=REQUEST_ID,
-        result={
-            "answer_quality_report": {"passed": True, "issues": []},
-            "cache_hit": False,
-        },
-        safe_payload={"api_key": "secret", "context_text": "x" * 20},
-        max_text_chars=8,
-    )
-
-    exported = export_observability_event(event, output_dir=tmp_path, enabled=True)
-
-    files = list(tmp_path.glob("request_traces-*.jsonl"))
-    assert exported is True
-    assert len(files) == 1
-    payload = json.loads(files[0].read_text(encoding="utf-8").splitlines()[0])
-    assert payload["safe_payload"]["api_key"] == "[REDACTED]"
-    assert "truncated" in payload["safe_payload"]["context_text"]
-    assert payload["summary"]["pipeline_fingerprint"]
 
 
 def test_observability_event_redacts_raw_query_and_inline_secrets():
@@ -187,7 +158,7 @@ def test_emit_request_completion_fails_open_on_export_error(monkeypatch):
     def broken_export(*_args, **_kwargs):
         raise OSError("sink unavailable")
 
-    monkeypatch.setattr(trace_exporter, "export_observability_event", broken_export)
+    monkeypatch.setattr(trace_exporter, "export_event_to_langfuse", broken_export)
 
     assert emit_request_completion(
         query="Mụn đầu đen là gì?",

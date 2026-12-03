@@ -30,10 +30,12 @@ from src.agent.action_policy import (
     DecisionAction,
     DecisionReason,
     comparison_key,
+    initial_retrieval_proposal,
     invalid_action_proposal,
     validate_action_proposal,
 )
 from src.agent.llm.provider import generate_llm_response
+from src.agent.semantic_signals import split_topic_reset
 from src.agent.state import ClinicalState
 from src.quality.safe_fallback import (
     fallback_reason_code_from_agent_reason,
@@ -47,12 +49,6 @@ logger = logging.getLogger(__name__)
 
 AGENT_DECISION_VERSION = "direct_proposition_support_action_decision"
 DECISION_EVIDENCE_MAX_ITEMS = 9
-_EXPLICIT_TOPIC_RESET = re.compile(
-    r"^\s*(?:bỏ\s+qua|bo\s+qua|ignore)\b(?P<superseded>[^.!?;\n]*)[.!?;\n]+\s*(?P<question>.+)$",
-    flags=re.IGNORECASE | re.DOTALL,
-)
-
-
 class AgentDecision(BaseModel):
     """Contract nhỏ chỉ chứa action, không mang medical fact hay free reasoning."""
 
@@ -112,7 +108,7 @@ def build_agent_decision_prompt(state: ClinicalState) -> tuple[str, str]:
         "differently qualified evidence cannot justify generate for an unsupported exact or core "
         "proposition. However, for broad, open-ended, or exploratory follow-up questions about an "
         "in-scope acne entity or topic (for example, asking for more details, an overview, or general "
-        "characteristics of whiteheads, blackheads, or a treatment), choose generate whenever the "
+        "characteristics of an acne lesion type or a treatment), choose generate whenever the "
         "packed evidence directly provides factual, source-supported details about that requested "
         "entity or topic—do not abstain merely because the evidence does not cover every possible "
         "subtopic. Similarly, for descriptive comparison questions asking how two acne entities or "
@@ -237,7 +233,7 @@ async def select_agent_action(state: ClinicalState) -> dict[str, Any]:
             logger.warning(
                 "Agent action output failed bounded validation: %s", sanitize_fallback_reason(exc)
             )
-            validated = _invalid_action_abstention()
+            validated = _invalid_action_fallback(state)
             provider_metadata["error"] = sanitize_fallback_reason(exc)
 
     if validated.action == "abstain":
@@ -483,14 +479,20 @@ def _validate_agent_decision_with_policy(
                 for item in state.get("retry_history") or []
                 if isinstance(item, dict)
             ),
+            fallback_query=_decision_question(state)[0] or None,
         ),
     )
     return AgentDecision.model_validate(_proposal_payload(result.decision)), result
 
 
-def _invalid_action_abstention() -> AgentDecision:
-    """Fail closed without mislabelling a technical invalidity as a safety refusal."""
+def _invalid_action_fallback(state: ClinicalState) -> AgentDecision:
+    """Output sai schema: lượt 0 thì truy xuất bằng câu hỏi gốc, sau đó mới fail closed."""
 
+    question = _decision_question(state)[0]
+    if int(state.get("retrieval_attempt", 0) or 0) == 0 and question and not bool(
+        (state.get("evidence_assessment") or {}).get("usable")
+    ):
+        return AgentDecision.model_validate(_proposal_payload(initial_retrieval_proposal(question)))
     return AgentDecision.model_validate(_proposal_payload(invalid_action_proposal()))
 
 
@@ -510,11 +512,8 @@ def _proposal_payload(proposal: ActionProposal) -> dict[str, Any]:
 
 def _decision_question(state: ClinicalState) -> tuple[str, bool]:
     question = str(state.get("normalized_question") or state.get("user_question") or "").strip()
-    match = _EXPLICIT_TOPIC_RESET.match(question)
-    if not match:
-        return question, False
-    current = " ".join(match.group("question").split())
-    return (current, True) if current else (question, False)
+    reset = split_topic_reset(question)
+    return (reset[1], True) if reset else (question, False)
 
 
 def _apply_explicit_topic_reset(
@@ -522,17 +521,14 @@ def _apply_explicit_topic_reset(
     state: ClinicalState,
 ) -> AgentDecision:
     raw_question = str(state.get("normalized_question") or state.get("user_question") or "").strip()
-    match = _EXPLICIT_TOPIC_RESET.match(raw_question)
+    reset = split_topic_reset(raw_question)
     if (
-        not match
+        reset is None
         or int(state.get("retrieval_attempt", 0) or 0) != 0
         or decision.action != "retrieve"
     ):
         return decision
-    current_question = " ".join((match.group("question") or "").split())
-    if not current_question:
-        return decision
-    superseded_raw = " ".join((match.group("superseded") or "").split())
+    superseded_raw, current_question = reset
     ignore_words = {
         "chuyện",
         "chuyen",

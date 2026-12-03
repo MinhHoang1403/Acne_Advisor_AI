@@ -113,7 +113,7 @@ class RerankerSettings:
     @classmethod
     def from_env(cls) -> RerankerSettings:
         return cls(
-            enabled=_env_bool("RERANKER_ENABLED", False),
+            enabled=_env_bool("RERANKER_ENABLED", True),
             model_name=os.getenv("RERANKER_MODEL", DEFAULT_RERANKER_MODEL).strip()
             or DEFAULT_RERANKER_MODEL,
             device=_configured_device(),

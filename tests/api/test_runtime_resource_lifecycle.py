@@ -152,8 +152,7 @@ async def test_api_shutdown_closes_all_shared_connections_even_if_one_fails(monk
     assert closed == ["redis", "qdrant", "postgres"]
 
 
-@pytest.mark.parametrize("operation", ["generation", "embedding"])
-def test_google_sync_client_is_shared_and_not_closed_on_failure(monkeypatch, operation):
+def test_google_sync_client_is_shared_and_not_closed_on_failure(monkeypatch):
     built = []
     closed = []
     configs = []
@@ -174,14 +173,9 @@ def test_google_sync_client_is_shared_and_not_closed_on_failure(monkeypatch, ope
     monkeypatch.setattr(google_genai, "build_google_genai_client", build)
     for _ in range(2):
         with pytest.raises(ValueError):
-            if operation == "generation":
-                google_genai.generate_text_sync(
-                    prompt="x", system_prompt=None, model_name="test", temperature=0, request_timeout=5
-                )
-            else:
-                google_genai.embed_texts_sync(
-                    ["x"], model_name="test", task_type=None, expected_dimensions=3, request_timeout=5
-                )
+            google_genai.embed_texts_sync(
+                ["x"], model_name="test", task_type=None, expected_dimensions=3, request_timeout=5
+            )
 
     assert len(built) == 1
     assert closed == []

@@ -15,7 +15,7 @@ dùng tên tiếng Anh như trong code.
 4. [`src/agent/action_decision.py`](../src/agent/action_decision.py) yêu cầu model
    chọn action; Python kiểm schema, state và giới hạn retrieval.
 5. [`src/retrieval/service.py`](../src/retrieval/service.py) chạy Dense, BM25 và
-   Neo4j GraphRAG song song, fuse rank bằng Tri-Channel RRF, rerank bằng BGE + mở rộng `NEXT_CHUNK` rồi đóng gói context.
+   Neo4j GraphRAG song song, fuse rank bằng Tri-Channel RRF, rerank bằng BGE rồi đóng gói context theo thứ tự rerank.
 6. [`src/agent/nodes/reason.py`](../src/agent/nodes/reason.py) xây prompt từ packed
    evidence và gọi LLM provider để sinh draft.
 7. Response đi qua presentation, source validation, verifier kỹ thuật, exact cache
@@ -42,7 +42,7 @@ dùng tên tiếng Anh như trong code.
 | Structural & Lexical Graph | `src/knowledge/`, `src/retrieval/graph_retriever.py`, Neo4j | EntityCards (32 nút chuẩn) + đồ thị từ vựng/lâm sàng 965 đoạn đồng bộ 1-1 từ Qdrant (fail-open) | Không dùng metadata rời chưa kiểm chứng làm bằng chứng y khoa |
 | API | `src/api/app.py` | HTTP validation, orchestration boundary, response metadata | Không sở hữu retrieval/generation algorithms |
 | Frontend | `src/frontend/src/App.jsx`, `api/chatApi.js`, `components/` | Session UI, request lifecycle và rendering | Không đánh giá safety/evidence |
-| Operator checks | `scripts/check_*.py`, `inspect_*.py`, `pre_ui_runtime_check.py` | Readiness/contract reports có timeout | Không thay đổi dữ liệu trừ script init/build được gọi rõ ràng |
+| Operator scripts | `scripts/check_reproducible_environment.py`, `init_*`, `knowledge_build.py`, `sync_knowledge_graph.py`, `clear_redis_cache.py` | Kiểm tra môi trường, khởi tạo schema, build tri thức | Chỉ thay đổi dữ liệu khi script init/build được gọi rõ ràng |
 
 ## Knowledge preparation và indexing
 
@@ -247,5 +247,5 @@ trực tiếp:
 Tài liệu phương pháp và parameter đầy đủ nằm tại
 [`METHODS_AND_FORMULAS.md`](METHODS_AND_FORMULAS.md). Mapping từ phương pháp tới
 code owner, nguồn, classification và limitation nằm tại
-[`METHOD_TRACEABILITY.md`](METHOD_TRACEABILITY.md). Quy trình vận hành nằm tại
+[`METHODS_AND_FORMULAS.md`](METHODS_AND_FORMULAS.md). Quy trình vận hành nằm tại
 [`OPERATIONS.md`](OPERATIONS.md).

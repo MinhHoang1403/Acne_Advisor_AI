@@ -397,7 +397,8 @@ def test_retry_allows_one_revised_search_after_completed_zero_evidence() -> None
         },
     )
 
-    assert before_first_retrieval.action == "abstain"
+    # Retry trước lần truy xuất đầu không hợp lệ: đổi thành truy xuất lần đầu.
+    assert before_first_retrieval.action == "retrieve"
     assert after_first_retrieval.action == "retry"
     assert failed_retrieval.action == "abstain"
 
@@ -484,12 +485,18 @@ def test_semantic_gap_choice_remains_with_model_under_structural_validation() ->
 
 
 @pytest.mark.asyncio
-async def test_invalid_schema_fails_closed(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_invalid_schema_retrieves_first_then_fails_closed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     await _model(monkeypatch, '{"action":"run_python","reason":"because"}')
-    result = await select_agent_action({"normalized_question": "q", "retrieval_attempt": 0})
-    assert result["next_action"] == "abstain"
-    assert result["agent_decision"]["reason_code"] == "evidence_gap"
-    assert result["fallback_reason_code"] == "insufficient_evidence"
+    initial = await select_agent_action({"normalized_question": "q", "retrieval_attempt": 0})
+    assert initial["next_action"] == "retrieve"
+    assert initial["retrieval_query"] == "q"
+
+    later = await select_agent_action({"normalized_question": "q", "retrieval_attempt": 1})
+    assert later["next_action"] == "abstain"
+    assert later["agent_decision"]["reason_code"] == "evidence_gap"
+    assert later["fallback_reason_code"] == "insufficient_evidence"
 
 
 def test_parser_accepts_omitted_conditional_fields_and_ignores_harmless_extras() -> None:
@@ -560,7 +567,7 @@ def test_generate_without_evidence_is_rejected() -> None:
     [
         ("generate", "out_of_scope", {"retrieval_attempt": 1, "evidence_assessment": {"usable": True}}),
         ("generate", "evidence_gap", {"retrieval_attempt": 1, "evidence_assessment": {"usable": True}}),
-        ("retrieve", "evidence_sufficient", {"retrieval_attempt": 0}),
+        ("retrieve", "evidence_sufficient", {"retrieval_attempt": 1}),
         ("retry", "out_of_scope", {"retrieval_attempt": 1}),
     ],
 )
@@ -804,9 +811,10 @@ async def test_validation_trace_distinguishes_model_decision_from_fail_closed_re
 
     assert result["agent_decision"]["model_decision"]["action"] == "generate"
     assert result["agent_decision"]["model_decision"]["reason_code"] == "evidence_sufficient"
-    assert result["agent_decision"]["action"] == "abstain"
-    assert result["agent_decision"]["reason_code"] == "evidence_gap"
-    assert result["fallback_reason_code"] == "insufficient_evidence"
+    # Lượt 0 chưa có bằng chứng nên "generate" bị thay bằng truy xuất câu hỏi gốc.
+    assert result["agent_decision"]["action"] == "retrieve"
+    assert result["agent_decision"]["reason_code"] == "needs_evidence"
+    assert result["retrieval_query"] == "Mụn là gì?"
     assert result["agent_decision"]["validation_changed"] is True
 
 

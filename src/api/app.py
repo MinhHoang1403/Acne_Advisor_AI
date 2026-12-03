@@ -14,13 +14,12 @@ import os
 import time
 import uuid
 from datetime import datetime, timezone
-from typing import Any, Literal, Optional
+from typing import Any, Optional
 
 from dotenv import load_dotenv
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field
 
 # Nạp .env trước khi khởi tạo config/module phụ thuộc environment.
 load_dotenv()
@@ -34,6 +33,24 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 from src.agent.graph import run_clinical_agent
+from src.api.schemas import (
+    ChatCacheMetadata,
+    ChatHistoryMessage,
+    ChatMetadata,
+    ChatRequest,
+    ChatResponse,
+    ClearChatHistoryResponse,
+    HealthResponse,
+    HideResponse,
+    MessageResponse,
+    ModelsResponse,
+    RenameRequest,
+    RenameResponse,
+    RetrieveResponse,
+    SessionResponse,
+    SyncRequest,
+    SyncResponse,
+)
 from src.agent.source_presentation import build_source_metadata, display_names_for_sources
 from src.agent.stream_events import bind_chat_stream_queue, reset_chat_stream_scope
 from src.agent.text_encoding import repair_mojibake
@@ -46,7 +63,7 @@ from src.observability.trace_exporter import emit_request_completion
 from src.observability.versioning import get_answer_cache_version
 from src.quality.safe_fallback import fallback_reason_label
 from src.retrieval.reranker import shutdown_reranker_executor
-from src.retrieval.service import warm_process_reranker
+from src.retrieval.service import warm_graph_channel, warm_process_reranker
 from src.resilience.exceptions import (
     AgentTimeoutError,
     ProviderTimeoutError,
@@ -87,7 +104,6 @@ def parse_cors_origins(raw_value: str | None = None) -> list[str]:
         origins.append(normalized)
         seen.add(normalized)
     return origins or list(DEFAULT_CORS_ORIGINS)
-RELEASE_READINESS_TEST_MODES = {"http_double", "deterministic"}
 
 # Lock chỉ có phạm vi một process; API_WORKERS phải được cân nhắc nếu cần khóa phân tán.
 active_requests = set()
@@ -121,8 +137,6 @@ def _safe_resilience_detail(exc: RuntimeResilienceError) -> dict[str, Any]:
     }
 
 
-def _release_readiness_test_mode_enabled() -> bool:
-    return os.getenv("RELEASE_READINESS_TEST_MODE", "").strip().lower() in RELEASE_READINESS_TEST_MODES
 
 
 def _env_enabled(name: str, default: bool = False) -> bool:
@@ -132,64 +146,6 @@ def _env_enabled(name: str, default: bool = False) -> bool:
     return raw.strip().lower() in {"1", "true", "yes", "on"}
 
 
-async def _run_release_readiness_agent_override(
-    request: "ChatRequest",
-    session_id: str,
-    request_id: str,
-) -> dict[str, Any]:
-    """HTTP-boundary test double deterministic chỉ dành cho readiness check."""
-
-    if not _release_readiness_test_mode_enabled():
-        raise RuntimeError("Release readiness test mode is not enabled.")
-
-    message = request.message.strip()
-    pipeline_manifest = {
-        "phase": "production",
-        "answer_cache_version": CACHE_ANSWER_VERSION,
-        "end_to_end_release_readiness_version": os.getenv(
-            "END_TO_END_RELEASE_READINESS_VERSION",
-            "end_to_end_release_readiness_v1",
-        ),
-    }
-
-    if message == "__release_readiness_503__":
-        raise ProviderUnavailableError("release readiness provider unavailable")
-    if message == "__release_readiness_504__":
-        raise AgentTimeoutError("release readiness timeout")
-
-    fallback_applied = message == "__release_readiness_safe_fallback__"
-    llm_fallback_used = message == "__release_readiness_fallback__"
-    answer = (
-        "Không có đủ bằng chứng đáng tin cậy trong kho tri thức để trả lời chắc chắn. "
-        "Bạn nên hỏi bác sĩ da liễu nếu triệu chứng nặng lên."
-        if fallback_applied
-        else "Phản hồi kiểm tra hợp đồng HTTP bằng tiếng Việt."
-    )
-
-    return {
-        "request_id": request_id,
-        "answer": answer,
-        "session_id": session_id,
-        "sources": [] if fallback_applied else ["release_readiness_fixture"],
-        "retrieval_status": "no_evidence" if fallback_applied else "release_readiness_double",
-        "fallback_applied": fallback_applied,
-        "fallback_type": "no_retrieval_evidence" if fallback_applied else "none",
-        "fallback_reason": "release readiness no evidence" if fallback_applied else None,
-        "fallback_cache_eligible": False if fallback_applied else True,
-        "is_in_domain": True,
-        "cache_checked": True,
-        "cache_hit": False,
-        "cache_reason": "safe_fallback_no_retrieval_evidence" if fallback_applied else "bypassed",
-        "cache_metadata": {},
-        "actual_provider": "ollama" if llm_fallback_used else ("system" if fallback_applied else "gemini"),
-        "actual_model": os.getenv("OLLAMA_MODEL", "qwen3:8b") if llm_fallback_used else (None if fallback_applied else os.getenv("GOOGLE_MODEL", "gemini-3.5-flash-lite")),
-        "llm_fallback_used": llm_fallback_used,
-        "fallback_provider": "ollama" if llm_fallback_used else None,
-        "fallback_model": os.getenv("OLLAMA_MODEL", "qwen3:8b") if llm_fallback_used else None,
-        "pipeline_fingerprint": "release_readiness_test_fingerprint",
-        "pipeline_manifest": pipeline_manifest,
-        "answer_quality_report": {"passed": True, "issues": []},
-    }
 
 
 def _repair_history_messages(messages: list["ChatHistoryMessage"]) -> list["ChatHistoryMessage"]:
@@ -238,92 +194,15 @@ app.router.add_event_handler("shutdown", Neo4jGraphStore.close_shared_driver)
 app.router.add_event_handler("shutdown", close_shared_google_genai_clients)
 app.router.add_event_handler("shutdown", shutdown_runtime_connections)
 app.router.add_event_handler("startup", warm_process_reranker)
+app.router.add_event_handler("startup", warm_graph_channel)
 
 
-# --- Pydantic Models ---
 
-class HealthResponse(BaseModel):
-    status: str
-    service: str
-    postgres: Optional[str] = None
-    qdrant: Optional[str] = None
-    neo4j: Optional[str] = None
-    redis: Optional[str] = None
-    ollama: Optional[str] = None
-    cache_enabled: Optional[bool] = None
-    checks: Optional[dict[str, Any]] = None
 
-class ChatHistoryMessage(BaseModel):
-    # Chỉ nhận hai vai trò hội thoại thật. Role được chèn nguyên văn vào prompt và safety
-    # chỉ xét lượt "user", nên một role tùy ý (ví dụ "system") không được lọt vào.
-    role: Literal["user", "assistant"]
-    content: str
 
-class ChatRequest(BaseModel):
-    message: str
-    request_id: Optional[uuid.UUID] = None
-    user_id: Optional[str] = None
-    session_id: Optional[str] = None
-    conversation_history: list[ChatHistoryMessage] = Field(default_factory=list)
-    llm_provider: Literal["gemini", "ollama", "local"] | None = None
-    llm_model: Optional[str] = None
-    allow_model_fallback: bool = False
-    bypass_cache: bool = False
 
-class ChatCacheMetadata(BaseModel):
-    enabled: bool
-    checked: bool
-    hit: bool
-    reason: Optional[str] = None
-    answer_version: Optional[str] = None
-    quality_checked: Optional[bool] = None
-    quality_passed: Optional[bool] = None
-    quality_reason: Optional[str] = None
-    pipeline_fingerprint: Optional[str] = None
 
-class ChatMetadata(BaseModel):
-    request_id: str
-    replayed: bool = False
-    provider: str
-    model: Optional[str] = None
-    requested_provider: Optional[str] = None
-    requested_model: Optional[str] = None
-    fallback_used: bool
-    fallback_provider: Optional[str] = None
-    fallback_model: Optional[str] = None
-    fallback_chain: Optional[list[dict[str, Any]]] = None
-    retrieval: str
-    is_in_domain: Optional[bool] = None
-    used_retrieval: Optional[bool] = None
-    fallback_reason: Optional[str] = None
-    retrieval_status: Optional[str] = None
-    fallback_applied: Optional[bool] = None
-    fallback_type: Optional[str] = None
-    fallback_reason_code: Optional[str] = None
-    fallback_reason_label: Optional[str] = None
-    fallback_cache_eligible: Optional[bool] = None
-    response_status: Optional[str] = None
-    generation_invoked: Optional[bool] = None
-    decision_provider: Optional[str] = None
-    decision_model: Optional[str] = None
-    generation_provider: Optional[str] = None
-    generation_model: Optional[str] = None
-    cache: Optional[ChatCacheMetadata] = None
-    cached_from_provider: Optional[str] = None
-    cached_from_model: Optional[str] = None
-    cached_at: Optional[str] = None
-    debug_metadata: Optional[dict[str, Any]] = None
-    response_origin: Optional[str] = None
-    safety_severity: Optional[str] = None
-    safety_decision: Optional[dict[str, Any]] = None
-    agent_decision: Optional[dict[str, Any]] = None
 
-class ChatResponse(BaseModel):
-    answer: str
-    session_id: Optional[str] = None
-    sources: list[str] = Field(default_factory=list)
-    source_metadata: list[dict[str, Any]] = Field(default_factory=list)
-    metadata: ChatMetadata
 
 
 def _chat_metadata_identity(
@@ -412,93 +291,25 @@ def _log_error_type(message: str, exc: Exception, *args: Any) -> None:
     logger.error(message + " error_type=%s", *args, exc.__class__.__name__)
 
 
-class RetrieveResponse(BaseModel):
-    query: str
-    vector_contexts: list[dict[str, Any]] = Field(default_factory=list)
-    sources: list[str] = Field(default_factory=list)
-    metadata: dict[str, Any] = Field(default_factory=dict)
 
 
-class ModelEntry(BaseModel):
-    provider: str
-    model: str
-    model_id: str
-    label: str
-    display_name: str
-    type: str
-    available: bool
-    is_default: bool = False
 
 
-class ModelsResponse(BaseModel):
-    default_provider: str
-    default_model: str
-    default_model_id: str
-    models: list[ModelEntry] = Field(default_factory=list)
 
 
 # --- Chat History Models ---
 
-class SessionResponse(BaseModel):
-    id: str
-    title: str
-    created_at: str
-    updated_at: str
-    hidden: bool = False
-
-class MessageResponse(BaseModel):
-    id: Optional[str] = None
-    role: str
-    content: str
-    sources: Optional[list] = None
-    metadata: Optional[dict] = None
-    created_at: Optional[str] = None
-
-class RenameRequest(BaseModel):
-    title: str
 
 
-class RenameResponse(BaseModel):
-    status: str
-    session_id: str
-    title: str
 
 
-class HideResponse(BaseModel):
-    status: str
-    session_id: str
-    hidden: bool
 
-class SyncMessagePayload(BaseModel):
-    id: Optional[str] = None
-    role: str
-    content: str
-    sources: Optional[list] = None
-    metadata: Optional[dict] = None
-    created_at: Optional[float] = None  # JS timestamp (milliseconds)
 
-class SyncSessionPayload(BaseModel):
-    id: str
-    title: str
-    created_at: Optional[float] = None  # JS timestamp
-    updated_at: Optional[float] = None
-    hidden: bool = False
-    messages: list[SyncMessagePayload] = Field(default_factory=list)
 
-class SyncRequest(BaseModel):
-    sessions: list[SyncSessionPayload]
 
-class SyncResponse(BaseModel):
-    synced: int
-    skipped: int
-    errors: int
 
-class ClearChatHistoryResponse(BaseModel):
-    ok: bool
-    deleted_sessions: int
-    deleted_messages: int
-    deleted_redis_keys: int
-    redis_key_patterns: list[str] = Field(default_factory=list)
+
+
 
 
 # --- DB Helper ---
@@ -566,7 +377,7 @@ def _request_payload_hash(request: ChatRequest) -> str:
 
 async def _load_completed_request(request: ChatRequest) -> ChatResponse | None:
     """Replay a persisted logical turn; never generate a different answer for its ID."""
-    if request.request_id is None or _release_readiness_test_mode_enabled():
+    if request.request_id is None:
         return None
     from src.database.repositories import chat_history as repo
 
@@ -662,27 +473,6 @@ async def readiness(response: Response):
 @app.get("/health", response_model=HealthResponse)
 async def health_check():
     """Health check endpoint."""
-    if _release_readiness_test_mode_enabled() and os.getenv("RELEASE_READINESS_HEALTH_DOUBLE", "false").lower() == "true":
-        checks = {
-            "postgres": {"status": "ok"},
-            "qdrant": {"status": "ok"},
-            "neo4j": {"status": "ok"},
-            "redis": {"status": "ok"},
-            "ollama": {"status": "ok"},
-            "langfuse": langfuse_backend_status(),
-        }
-        return HealthResponse(
-            status="ok",
-            service="acne-advisor-api",
-            postgres="ok",
-            qdrant="ok",
-            neo4j="ok",
-            redis="ok",
-            ollama="ok",
-            cache_enabled=os.getenv("CACHE_ENABLED", "true").lower() == "true",
-            checks=checks,
-        )
-
     from src.api.preflight import run_runtime_preflight
 
     preflight = await run_runtime_preflight()
@@ -1025,20 +815,17 @@ async def _execute_locked_chat_turn(
             bool(request.user_id),
             len(request.message),
         )
-        if _release_readiness_test_mode_enabled():
-            result = await _run_release_readiness_agent_override(request, session_id, request_id)
-        else:
-            result = await run_clinical_agent(
-                message=request.message,
-                request_id=request_id,
-                user_id=request.user_id,
-                session_id=session_id,
-                conversation_history=history,
-                llm_provider=request.llm_provider,
-                llm_model=request.llm_model,
-                allow_model_fallback=request.allow_model_fallback,
-                bypass_cache=request.bypass_cache
-            )
+        result = await run_clinical_agent(
+            message=request.message,
+            request_id=request_id,
+            user_id=request.user_id,
+            session_id=session_id,
+            conversation_history=history,
+            llm_provider=request.llm_provider,
+            llm_model=request.llm_model,
+            allow_model_fallback=request.allow_model_fallback,
+            bypass_cache=request.bypass_cache,
+        )
 
         returned_request_id = result.get("request_id")
         if returned_request_id and returned_request_id != request_id:
@@ -1193,38 +980,33 @@ async def _execute_locked_chat_turn(
         # Persistence hoàn tất trước khi trả response, nhưng lỗi PostgreSQL là
         # non-fatal để không làm mất answer đã được Agent tạo thành công.
         persistence_error_type = None
-        persistence_skipped = _release_readiness_test_mode_enabled()
-        if persistence_skipped:
-            logger.info("Skipping DB persistence in release-readiness test mode.")
-            performance_timings["persistence"] = 0.0
-        else:
-            persistence_started = time.perf_counter()
-            try:
-                logger.debug("Persisting chat exchange for session %s", session_id)
-                # Persistence được await nhưng lỗi DB bị giữ ở nhánh best-effort,
-                # nên response Agent vẫn trả được khi PostgreSQL tạm thời lỗi.
-                await _persist_chat_to_db(
-                    request_id=request_id,
-                    session_id=session_id,
-                    user_id=request.user_id,
-                    user_message=request.message,
-                    assistant_answer=answer_text,
-                    sources=sources_list,
-                    db_metadata=safe_db_metadata,
-                )
-                logger.debug("Chat exchange persisted for session %s", session_id)
-            except Exception as db_err:
-                persistence_error_type = db_err.__class__.__name__
-                logger.warning(
-                    "Failed to persist chat to DB for session %s (non-fatal): error_type=%s",
-                    session_id,
-                    db_err.__class__.__name__,
-                )
-            finally:
-                performance_timings["persistence"] = round(
-                    (time.perf_counter() - persistence_started) * 1000,
-                    3,
-                )
+        persistence_started = time.perf_counter()
+        try:
+            logger.debug("Persisting chat exchange for session %s", session_id)
+            # Persistence được await nhưng lỗi DB bị giữ ở nhánh best-effort,
+            # nên response Agent vẫn trả được khi PostgreSQL tạm thời lỗi.
+            await _persist_chat_to_db(
+                request_id=request_id,
+                session_id=session_id,
+                user_id=request.user_id,
+                user_message=request.message,
+                assistant_answer=answer_text,
+                sources=sources_list,
+                db_metadata=safe_db_metadata,
+            )
+            logger.debug("Chat exchange persisted for session %s", session_id)
+        except Exception as db_err:
+            persistence_error_type = db_err.__class__.__name__
+            logger.warning(
+                "Failed to persist chat to DB for session %s (non-fatal): error_type=%s",
+                session_id,
+                db_err.__class__.__name__,
+            )
+        finally:
+            performance_timings["persistence"] = round(
+                (time.perf_counter() - persistence_started) * 1000,
+                3,
+            )
 
         performance_timings["total_request"] = round(
             (time.perf_counter() - request_started) * 1000,
@@ -1232,7 +1014,6 @@ async def _execute_locked_chat_turn(
         )
         result["performance_timings"] = performance_timings
         result["persistence_error_type"] = persistence_error_type
-        result["persistence_skipped"] = persistence_skipped
         observability_exported = emit_request_completion(
             query=request.message,
             request_id=request_id,

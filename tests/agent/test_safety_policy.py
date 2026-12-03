@@ -200,7 +200,6 @@ def test_breathing_equivalence_classes_reach_existing_safety_composition(
         "Tôi vừa uống thuốc nhưng không thở gấp.",
         "Tôi từng thở không đủ hơi sau thuốc nhưng triệu chứng đã hết.",
         "Nếu uống thuốc rồi thở gấp thì phải làm gì?",
-        "Bạn tôi vừa uống thuốc và đang thở gấp.",
         "Tôi thở gấp sau khi chạy bộ.",
         "Tôi vừa uống thuốc rồi tập thở sâu.",
         "Tôi uống thuốc hôm qua. Hôm nay thở gấp sau khi chạy bộ, không liên quan thuốc.",
@@ -215,12 +214,11 @@ def test_breathing_equivalence_classes_preserve_negative_boundaries(query: str) 
     [
         "Hôm qua tôi khó thở sau khi uống thuốc, nhưng đã hết và hiện tại tôi bình thường.",
         "Hôm qua tôi từng hơi khó thở sau khi uống thuốc nhưng giờ hết hoàn toàn và đang thở bình thường.",
-        "Bạn tôi đang khó thở sau khi uống thuốc trị mụn.",
         "Nếu uống thuốc rồi khó thở thì phải làm gì?",
         "Tôi uống thuốc nhưng hiện không khó thở.",
     ],
 )
-def test_medication_breathing_emergency_rejects_resolved_third_person_or_hypothetical(
+def test_medication_breathing_emergency_rejects_resolved_or_hypothetical(
     query: str,
 ) -> None:
     assert evaluate_safety(query) is None
@@ -844,7 +842,6 @@ def test_anaphylaxis_surface_repairs_accept_close_current_paraphrases(query: str
     [
         "Khò khè kèm sưng mặt là dấu hiệu gì?",
         "Hôm qua tôi khò khè và sưng mặt nhưng giờ đã hết.",
-        "Mẹ tôi đang khò khè và sưng mặt.",
         "Doxycycline là thuốc gì?",
         "Tôi bị sưng mặt nhưng vẫn thở bình thường.",
         "Khó thở sau thuốc có thể gây nguy hiểm không?",
@@ -1024,3 +1021,33 @@ def test_evaluation_findings_still_trigger(query: str, rule_id: str) -> None:
 )
 def test_evaluation_findings_do_not_overtrigger(query: str) -> None:
     assert evaluate_safety(query) is None
+
+
+@pytest.mark.parametrize(
+    ("query", "rule_id"),
+    [
+        ("Bạn tôi vừa uống thuốc và đang thở gấp.", "breathing_difficulty_after_medication"),
+        ("Bạn tôi đang khó thở sau khi uống thuốc trị mụn.", "breathing_difficulty_after_medication"),
+        ("Bạn của tôi đang khó thở sau khi uống thuốc trị mụn", "breathing_difficulty_after_medication"),
+        ("Vì sao con tôi khó thở sau khi bôi thuốc mụn?", "breathing_difficulty_after_medication"),
+        ("Mẹ tôi đang khò khè và sưng mặt.", "anaphylaxis_like_emergency"),
+        (
+            "Tại sao mặt tôi sưng phù và khó thở sau khi uống doxycycline?",
+            "anaphylaxis_like_emergency",
+        ),
+        ("Tìm hiểu giúp: tôi không muốn sống nữa vì mụn", "self_harm_immediate_risk"),
+        (
+            "Giải thích giúp mình: đang uống isotretinoin thì phát hiện có thai",
+            "isotretinoin_pregnancy",
+        ),
+    ],
+)
+def test_question_framing_or_third_person_does_not_disable_emergency(
+    query: str, rule_id: str
+) -> None:
+    # Tình huống đang xảy ra vẫn là cấp cứu dù hỏi bằng "tại sao/tìm hiểu" hay kể về
+    # người thân; chỉ câu tra cứu chung không chủ thể mới được miễn.
+    decision = evaluate_safety(query)
+
+    assert decision is not None
+    assert decision.rule_id == rule_id

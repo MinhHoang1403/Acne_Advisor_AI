@@ -21,14 +21,12 @@ from src.knowledge.graph_schema import (
     ENTITY_GRAPH_RELATIONSHIPS,
 )
 from src.observability.trace_exporter import build_observability_event
-from src.retrieval.contracts import RetrievedCandidate
 from src.retrieval.graph_retriever import GraphSearchResult, Neo4jGraphStore
 from src.retrieval.reranker import CandidateScorer
 from src.retrieval.rrf import reciprocal_rank_fusion
 from src.retrieval.service import (
     EvidenceRetriever,
     _augment_rerank_query_with_brand_ingredients,
-    _reorder_for_graph_anchor_coverage,
 )
 
 
@@ -55,11 +53,9 @@ class _FakeGraphStore(Neo4jGraphStore):
     def __init__(
         self,
         result: GraphSearchResult | BaseException,
-        neighbors: list[dict[str, Any]] | None = None,
     ) -> None:
         super().__init__(driver=object())
         self._result = result
-        self._neighbors = list(neighbors or [])
 
     async def search_graph(
         self,
@@ -71,18 +67,6 @@ class _FakeGraphStore(Neo4jGraphStore):
         if isinstance(self._result, BaseException):
             raise self._result
         return self._result
-
-    async def fetch_adjacent_table_chunks(
-        self,
-        seed_chunk_ids: Any,
-        *,
-        exclude_ids: set[str] | None = None,
-        kb_version: str | None = None,
-        limit: int = 3,
-    ) -> list[dict[str, Any]]:
-        excluded = set(exclude_ids or set())
-        return [item for item in self._neighbors if item["id"] not in excluded][:limit]
-
 
 class _KeywordScorer(CandidateScorer):
     model_name = "keyword-test-reranker"
@@ -224,7 +208,7 @@ def test_tri_channel_rrf_preserves_two_channel_contract_and_boosts_graph_consens
 
 
 @pytest.mark.asyncio
-async def test_evidence_retriever_fuses_graph_channel_and_expands_split_table_neighbor(monkeypatch) -> None:
+async def test_evidence_retriever_fuses_graph_channel_in_rerank_order(monkeypatch) -> None:
     async def fake_embed_query(text: str) -> list[float]:
         return [0.1, 0.2, 0.3]
 
@@ -260,24 +244,6 @@ async def test_evidence_retriever_fuses_graph_channel_and_expands_split_table_ne
             status="ok",
             elapsed_ms=4.2,
         ),
-        neighbors=[
-            {
-                "id": "table-part-2",
-                "chunk_id": "table-part-2",
-                "source_id": "aad_acne_guideline_2024",
-                "content_kind": "table",
-                "score": 0.0,
-                "text": "[TABLE_PART_2] Phần tiếp nối bảng: thoa kem dưỡng ẩm sau thuốc bôi 15-20 phút.",
-            },
-            {
-                "id": "table-noise",
-                "chunk_id": "table-noise",
-                "source_id": "aad_acne_guideline_2024",
-                "content_kind": "table",
-                "score": 0.0,
-                "text": "[NOISE_ROW] Nội dung bảng khác không liên quan.",
-            },
-        ],
     )
     scorer = _KeywordScorer(
         {
@@ -301,9 +267,8 @@ async def test_evidence_retriever_fuses_graph_channel_and_expands_split_table_ne
     trace = result.metadata["retrieval_trace"]
     assert trace["architecture"] == "tri_channel_hybrid_graphrag_local_reranker"
     assert trace["channels"]["graph"]["count"] == 1
-    assert trace["channels"]["graph"]["expanded_neighbors"] == ["table-part-2"]
-    assert set(trace["selected_ids"]) == {"graph-hit-1", "table-part-1", "table-part-2"}
-    assert "table-noise" not in trace["selected_ids"]
+    # Đóng gói thẳng theo thứ tự cross-encoder, không mở rộng NEXT_CHUNK.
+    assert trace["selected_ids"] == ["graph-hit-1", "table-part-1"]
 
     obs_event = build_observability_event(
         query="Cách dùng kem dưỡng ẩm oil-free khi bôi Epiduo?",
@@ -403,7 +368,7 @@ class _MockNeo4jDriver:
         self._session = session_obj
         self.closed = False
 
-    def session(self) -> _MockNeo4jSession:
+    def session(self, **_: Any) -> _MockNeo4jSession:
         return self._session
 
     async def close(self) -> None:
@@ -438,10 +403,6 @@ async def test_neo4j_graph_store_executes_cypher_and_skips_generic_queries() -> 
     assert hit_res.candidates[0]["id"] == "p-1"
     assert hit_res.candidates[0]["source_id"] == "aad_acne_guideline_2024"
     assert "ActiveIngredient:Adapalene" in hit_res.paths
-
-    neighbors = await store.fetch_adjacent_table_chunks(["p-0"], exclude_ids={"skip"}, limit=2)
-    assert len(neighbors) == 1
-    assert neighbors[0]["id"] == "p-1"
 
     Neo4jGraphStore._shared_driver = driver
     await Neo4jGraphStore.close_shared_driver()
@@ -538,7 +499,7 @@ async def test_sync_script_refuses_qdrant_points_from_another_build(
         await sync_knowledge_graph.sync_live_knowledge_graph(manifest_path=manifest_path)
 
 
-def test_brand_query_augmentation_and_submodular_anchor_coverage_promote_uncovered_facets() -> None:
+def test_brand_query_augmentation_adds_active_ingredients() -> None:
     augmented = _augment_rerank_query_with_brand_ingredients(
         "Đang bôi Epiduo có nên dưỡng ẩm không?",
         graph_paths=[
@@ -548,43 +509,6 @@ def test_brand_query_augmentation_and_submodular_anchor_coverage_promote_uncover
     )
     assert "adapalene" in augmented
     assert "benzoyl peroxide" in augmented
-
-    c1 = RetrievedCandidate(
-        candidate_id="c1",
-        collection="acne_knowledge",
-        text="Dưỡng ẩm 1",
-        rerank_score=0.90,
-        rerank_rank=1,
-        payload={"graph_evidence": {"matched_facets": ["ClinicalFacet:moisturizing_barrier"]}},
-        debug={"graph_score": 1.3},
-    )
-    c2 = RetrievedCandidate(
-        candidate_id="c2",
-        collection="acne_knowledge",
-        text="Dưỡng ẩm 2 trùng lặp",
-        rerank_score=0.84,
-        rerank_rank=2,
-        payload={"graph_evidence": {"matched_facets": ["ClinicalFacet:moisturizing_barrier"]}},
-        debug={"graph_score": 1.3},
-    )
-    c3 = RetrievedCandidate(
-        candidate_id="c3",
-        collection="acne_knowledge",
-        text="Adapalene phối hợp Benzoyl Peroxide trong Epiduo",
-        rerank_score=0.78,
-        rerank_rank=3,
-        payload={
-            "graph_evidence": {
-                "expanded_paths": [
-                    "Epiduo-[HAS_ACTIVE_INGREDIENT]->adapalene",
-                    "Epiduo-[HAS_ACTIVE_INGREDIENT]->benzoyl_peroxide",
-                ]
-            }
-        },
-        debug={"graph_score": 2.5},
-    )
-    reordered = _reorder_for_graph_anchor_coverage([c1, c2, c3], top_k=2)
-    assert [item.candidate_id for item in reordered[:2]] == ["c1", "c3"]
 
 
 def test_extended_vietnamese_brand_synonyms_bridge_to_canonical_inn_entities() -> None:
@@ -640,3 +564,45 @@ def test_rerank_query_augmentation_includes_brand_drug_class() -> None:
     )
     assert augmented == "Yasmin trị mụn thế nào? (combined oral contraceptive)"
 
+
+
+@pytest.mark.asyncio
+async def test_graph_warm_up_runs_one_anchored_search(monkeypatch: pytest.MonkeyPatch) -> None:
+    from src.retrieval import service as retrieval_service
+
+    queries: list[str] = []
+
+    async def fake_search(self, query: str, *, top_k: int = 16, kb_version: str | None = None):
+        queries.append(query)
+
+    monkeypatch.setenv("GRAPH_RAG_ENABLED", "true")
+    monkeypatch.setattr(retrieval_service.Neo4jGraphStore, "search_graph", fake_search)
+
+    await retrieval_service.warm_graph_channel()
+
+    assert queries == [retrieval_service._GRAPH_WARMUP_QUERY]
+
+
+@pytest.mark.asyncio
+async def test_graph_warm_up_failure_does_not_break_startup(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    from src.retrieval import service as retrieval_service
+
+    async def unavailable(self, query: str, *, top_k: int = 16, kb_version: str | None = None):
+        raise TimeoutError()
+
+    monkeypatch.setenv("GRAPH_RAG_ENABLED", "true")
+    monkeypatch.setattr(retrieval_service.Neo4jGraphStore, "search_graph", unavailable)
+
+    await retrieval_service.warm_graph_channel()
+
+    assert "Graph channel warm-up failed: TimeoutError" in caplog.text
+
+
+def test_api_startup_registers_graph_warm_up() -> None:
+    from src.api.app import app
+    from src.retrieval.service import warm_graph_channel
+
+    assert warm_graph_channel in app.router.on_startup

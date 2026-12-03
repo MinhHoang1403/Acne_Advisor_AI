@@ -37,7 +37,6 @@ async def persisted_api(monkeypatch, tmp_path):
 
     monkeypatch.setattr(api, "_get_db_session", get_session)
     monkeypatch.setattr(api, "run_clinical_agent", agent)
-    monkeypatch.setenv("RELEASE_READINESS_TEST_MODE", "")
     monkeypatch.setenv("OBSERVABILITY_ENABLED", "false")
     try:
         async with AsyncClient(transport=ASGITransport(app=api.app), base_url="http://test") as client:

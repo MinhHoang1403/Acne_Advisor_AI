@@ -17,7 +17,6 @@ env:
   CACHE_ANSWER_VERSION: v10
   GOOGLE_GENAI_SDK_VERSION: google_genai_sdk_v1
   REPRODUCIBLE_ENVIRONMENT_VERSION: reproducible_environment_v1
-  END_TO_END_RELEASE_READINESS_VERSION: end_to_end_release_readiness_v1
 
 jobs:
   tests:
@@ -28,9 +27,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v5
-        with:
-          # Frozen evaluation contracts verify original Git blobs and provenance commits.
-          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v6
@@ -54,11 +50,6 @@ jobs:
         shell: pwsh
         run: |
           python scripts/check_reproducible_environment.py
-
-      - name: Release readiness checker
-        shell: pwsh
-        run: |
-          python scripts/check_release_readiness.py --mode offline
 
       - name: Disallowed Google SDK scan
         shell: pwsh

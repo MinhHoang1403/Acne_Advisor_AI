@@ -45,9 +45,9 @@ Hệ thống tiếp nhận câu hỏi tiếng Việt qua giao diện web, thực
 
 ## 2. Kết quả đánh giá định lượng (RAGAS)
 
-> **Bộ đánh giá đang được dựng lại.** Thư mục [`evaluation/`](evaluation/) đã được dọn trống ngày 2026-12-03 để thiết kế lại bộ đánh giá gọn hơn theo khung **RAGAS** (*Retrieval Augmented Generation Assessment*, Es et al., 2023, `arXiv:2309.15217`) sau khi hoàn tất đợt chỉnh sửa hệ thống. Bảng điểm sẽ được cập nhật sau **một lần chạy đánh giá đầy đủ duy nhất**.
->
-> Bộ đánh giá cũ (bộ 100 ca, runner RAGAS, ablation, bộ đo an toàn 57 ca) vẫn tra lại được qua tag Git `eval-archive`: `git show eval-archive:evaluation/dataset.json`.
+Bộ đánh giá trong [`evaluation/`](evaluation/README.md) đo hệ thống theo khung **RAGAS** (Es et al., 2024) trên 100 ca tiếng Việt, kèm chỉ số truy hồi theo ID đoạn chuẩn, độ đúng khi từ chối, bộ đo luật an toàn offline (77 ca) và ablation 3 cấu hình truy xuất. Bảng điểm được cập nhật sau **một lần chạy đầy đủ duy nhất** khi hệ thống đã ổn định; kết quả nằm ở `evaluation/results/REPORT.md`.
+
+> Bộ đánh giá cũ (RAGChecker, judge reliability, ablation 8 cấu hình) lưu ở tag Git `eval-archive`.
 
 ---
 
@@ -64,7 +64,7 @@ Hệ thống tách biệt rạch ròi giữa **quy trình chuẩn bị kho tri t
 | **Điều phối Agent** | LangGraph (8 node) | Vòng lặp truy xuất hữu hạn, thực thi chuyển trạng thái |
 | **Sinh ngôn ngữ** | Google Gemini / Ollama | Chọn bước xử lý (`action_decision`) và tổng hợp câu trả lời |
 | **Truy xuất kết hợp (3 kênh)** | Qdrant Dense + BM25 + Neo4j GraphRAG | Tìm kiếm đồng thời theo ngữ nghĩa, từ khóa và đồ thị thực thể/khía cạnh lâm sàng |
-| **Xếp hạng lại (Reranker)** | `BAAI/bge-reranker-v2-m3` | Chấm điểm cặp câu hỏi–đoạn văn & mở rộng bảng kế cận (`NEXT_CHUNK`) trên GPU/CPU |
+| **Xếp hạng lại (Reranker)** | `BAAI/bge-reranker-v2-m3` | Chấm điểm cặp câu hỏi–đoạn văn trên GPU/CPU |
 | **Lưu trữ hội thoại** | PostgreSQL | Lưu phiên chat và nội dung tin nhắn |
 | **Cache phản hồi** | Redis (v10) | Exact cache câu trả lời đủ điều kiện theo phiên bản pipeline |
 | **Đồ thị tri thức 2 tầng** | Neo4j, EntityCards | Đồ thị chuẩn hóa 32 thực thể thuốc + đồ thị từ vựng/lâm sàng 965 đoạn tri thức |
@@ -98,7 +98,7 @@ flowchart TD
     API --> P["prepare: chuẩn hóa câu hỏi, giới hạn lịch sử"]
     P --> G["guard: kiểm tra quy tắc an toàn, tra Redis exact cache"]
     G --> D["decide: chọn bước tiếp theo"]
-    D -->|"retrieve / retry"| R["retrieve: Dense + BM25 + Neo4j Graph → RRF → BGE + NEXT_CHUNK → đóng gói"]
+    D -->|"retrieve / retry"| R["retrieve: Dense + BM25 + Neo4j Graph → RRF → BGE → đóng gói"]
     R --> A["assess: kiểm tra văn bản & định danh nguồn"]
     A --> D
     D -->|"generate"| L["generate: tổng hợp câu trả lời từ bằng chứng"]
@@ -115,8 +115,8 @@ flowchart TD
 | --- | :---: | --- |
 | Số lần truy xuất tối đa | **2 lần** | 1 lần tìm chính + tối đa 1 lần tìm bổ sung (`retry`) |
 | Số ứng viên mỗi kênh | **16 đoạn** | Đầu vào từ mỗi kênh Dense, BM25 và Neo4j Graph trước khi hợp nhất |
-| Ngữ cảnh đưa vào LLM | **Tối đa 9 đoạn / 10.000 ký tự** | Giữ nguyên vẹn đoạn văn kèm metadata nguồn; hỗ trợ nối bảng liền kề (`NEXT_CHUNK`) |
-| Thuật toán hợp nhất | **Tri-Channel RRF (`k=60`, `1.0 : 1.0 : 0.85`)** | Kết hợp thứ hạng từ Dense, BM25 và Neo4j Graph độc lập với thang điểm |
+| Ngữ cảnh đưa vào LLM | **Tối đa 9 đoạn / 10.000 ký tự** | Giữ nguyên vẹn đoạn văn kèm metadata nguồn, theo thứ tự rerank |
+| Thuật toán hợp nhất | **Tri-Channel RRF (`k=60`, `1.0 : 1.0 : 1.0`)** | Kết hợp thứ hạng từ Dense, BM25 và Neo4j Graph độc lập với thang điểm |
 | Timeout mỗi kênh truy xuất | **20 giây (Qdrant) / 8 giây (Neo4j)** | Ba kênh chạy song song độc lập; lỗi 1 kênh tự động fail-open giữ kết quả còn lại |
 | Tổng ngân sách xử lý Agent | **210 giây** | Dùng chung `DeadlineBudget` xuyên suốt toàn bộ 8 node |
 
@@ -207,7 +207,7 @@ docker compose ps
 > [!IMPORTANT]
 > **Máy có GPU:** thêm dòng `COMPOSE_FILE=docker-compose.yml;docker/compose.gpu.yml` vào `.env` (Linux/macOS dùng dấu `:` thay `;`) để mọi lệnh `docker compose` tự gộp file GPU. Thiếu dòng này, `docker compose up -d` tạo backend không có GPU: reranker chạy CPU, vượt timeout và âm thầm quay về thứ tự RRF. Sau khi khởi động, mở `/health` → `checks.reranker` phải là `ok` với `device: cuda`; `degraded` nghĩa là reranker đang không chạy trên GPU.
 >
-> **Langfuse (tùy chọn):** trace gửi tới bộ Langfuse dùng chung trên máy (`C:\Langfuse`, <http://localhost:3000>, không thuộc repo); điền khóa của project "Acne Advisor AI" vào `.env`. Xem [docs/OBSERVABILITY.md](docs/OBSERVABILITY.md).
+> **Langfuse (tùy chọn):** trace gửi tới bộ Langfuse dùng chung trên máy (`C:\Langfuse`, <http://localhost:3000>, không thuộc repo); điền khóa của project "Acne Advisor AI" vào `.env`. Xem mục AI Observability trong [docs/OPERATIONS.md](docs/OPERATIONS.md).
 
 Khi toàn bộ 6 container chuyển sang trạng thái `Up (healthy)`, truy cập các địa chỉ sau:
 
@@ -295,11 +295,11 @@ File [`.env.example`](.env.example) chứa đầy đủ toàn bộ mẫu biến 
 | **Embedding** | `EMBEDDING_MODEL`, `EMBEDDING_DIMENSIONS` | Phải giữ `models/gemini-embedding-2` và `3072` để khớp với chỉ mục Qdrant |
 | **Đánh giá RAGAS (NVIDIA NIM)** | `NVIDIA_API_KEY`, `NVIDIA_BASE_URL`, `RAGAS_JUDGE_PROVIDER`, `RAGAS_JUDGE_MODEL`, `RAGAS_FALLBACK_JUDGE_MODELS` | Judge độc lập mặc định `nvidia/nemotron-3.5-super-vl-120b-a12b` (dự phòng `mistralai/mistral-large-4-1t-a52b`, `nvidia/nemotron-3-ultra-550b-a55b`) |
 | **LLM Cục bộ (Ollama)** | `OLLAMA_BASE_URL`, `OLLAMA_MODEL` | Mặc định `qwen3:8b`; tùy chọn thay thế hoặc fallback khi cài Ollama trên host |
-| **Reranker & GraphRAG** | `RERANKER_MODEL`, `RERANKER_DEVICE`, `GRAPH_RAG_ENABLED`, `GRAPH_RAG_WEIGHT`, `GRAPH_RAG_NEIGHBOR_EXPANSION_ENABLED` | Cross-Encoder `BAAI/bge-reranker-v2-m3` (`cuda`/`bfloat16`) kết hợp kênh đồ thị Neo4j (trọng số `0.85`, fail-open) |
+| **Reranker & GraphRAG** | `RERANKER_MODEL`, `RERANKER_DEVICE`, `GRAPH_RAG_ENABLED`, `NEO4J_DATABASE` | Cross-Encoder `BAAI/bge-reranker-v2-m3` (`cuda`/`bfloat16`) kết hợp kênh đồ thị Neo4j (trọng số RRF `1.0`, fail-open) |
 | **Datastore** | `DATABASE_URL`, `REDIS_URL`, `QDRANT_URL`, `NEO4J_URI` | Kết nối PostgreSQL, Redis, Qdrant và Neo4j (Compose tự override URL nội bộ Docker) |
 | **Docker Compose** | `COMPOSE_FILE` | Máy có GPU đặt `docker-compose.yml;docker/compose.gpu.yml` để backend luôn được cấp GPU |
 | **Frontend & CORS** | `VITE_API_URL`, `CORS_ALLOW_ORIGINS` | Không đưa thông tin mật vào biến `VITE_*` |
-| **Giám sát & Parse** | `OBSERVABILITY_ENABLED`, `LANGFUSE_ENABLED`, `LLAMA_CLOUD_API_KEY` | Trace nội bộ JSONL / Langfuse tùy chọn; LlamaParse dùng khi nhập tài liệu PDF mới |
+| **Giám sát & Parse** | `OBSERVABILITY_ENABLED`, `LANGFUSE_ENABLED`, `LLAMA_CLOUD_API_KEY` | Trace Langfuse tùy chọn (mỗi node một span); LlamaParse dùng khi nhập tài liệu PDF mới |
 
 ---
 
@@ -350,8 +350,8 @@ Phản hồi trả về gồm `answer`, `session_id`, `sources`, `source_metadat
 .\.venv\Scripts\python.exe -m pytest -q -m "" --cov=src --cov-fail-under=70  # đầy đủ như CI
 .\.venv\Scripts\python.exe -m pytest -q tests/retrieval  # chỉ một phân hệ
 .\.venv\Scripts\python.exe scripts\check_reproducible_environment.py
-.\.venv\Scripts\python.exe scripts\check_release_readiness.py --mode offline
-.\.venv\Scripts\python.exe scripts\inspect_runtime_readiness.py
+.\.venv\Scripts\python.exe -m pytest -q
+Invoke-RestMethod http://127.0.0.1:8000/health
 
 # Kiểm tra Frontend
 Push-Location src\frontend
@@ -363,7 +363,12 @@ Pop-Location
 
 ### Đánh giá định lượng
 
-Bộ đánh giá đang được dựng lại (xem [Mục 2](#2-kết-quả-đánh-giá-định-lượng-ragas)); hướng dẫn chạy sẽ được bổ sung khi hoàn tất.
+```powershell
+.\.venv\Scripts\python.exe -m evaluation.run_all
+.\.venv\Scripts\python.exe -m evaluation.execute_notebook
+```
+
+Chi tiết các bước, chỉ số và file kết quả: [evaluation/README.md](evaluation/README.md).
 
 ---
 
@@ -384,13 +389,12 @@ acne-agent-system/
 │   ├── quality/           # Kiểm tra cấu trúc câu trả lời, nguồn trích dẫn, fallback
 │   ├── resilience/        # DeadlineBudget, timeout, retry có kiểm soát
 │   └── observability/     # Trace cục bộ, fingerprint, Langfuse sink tùy chọn
-├── evaluation/            # Bộ đánh giá RAGAS (đang dựng lại; bản cũ ở tag eval-archive)
-├── research/              # Các nghiên cứu và thực nghiệm ngoại tuyến lưu trữ lịch sử
+├── evaluation/            # Bộ đánh giá RAGAS, an toàn, ablation (python -m evaluation.run_all)
 ├── scripts/               # CLI vận hành, khởi tạo DB, kiểm tra readiness/reproducibility
 ├── tests/                 # Pytest theo phân hệ: agent, answer, retrieval, knowledge, api, observability, eval
 ├── data/                  # Manifest nguồn, taxonomy, build manifest (dữ liệu DB bỏ qua Git)
 ├── docs/                  # Tài liệu kỹ thuật chi tiết
-├── docker/                # Dockerfile backend, compose.gpu.yml (bật GPU), compose.observability.yml (Langfuse riêng cho smoke test)
+├── docker/                # Dockerfile backend, compose.gpu.yml (bật GPU)
 ├── requirements.txt       # Khóa chính xác 196 gói đã qua CI
 ├── requirements-runtime.txt # Khóa tối giản cho image Docker backend
 ├── pyproject.toml         # Phụ thuộc trực tiếp, cấu hình Ruff/Pytest
@@ -426,10 +430,8 @@ acne-agent-system/
 | Tài liệu chi tiết | Nội dung |
 | --- | --- |
 | [RULES.md](RULES.md) | Quy tắc chất lượng code, quản lý Docker, Git và chống bịa đặt số liệu |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) & [docs/AGENT_WORKFLOW.md](docs/AGENT_WORKFLOW.md) | Kiến trúc thành phần và luồng thực thi 8 node LangGraph |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Kiến trúc thành phần, luồng 8 node LangGraph và quy trình build kho tri thức |
 | [docs/CODE_GUIDE_VI.md](docs/CODE_GUIDE_VI.md) | Hướng dẫn đọc chi tiết từng module bằng tiếng Việt |
-| [docs/DATA_PIPELINE.md](docs/DATA_PIPELINE.md) & [docs/OPERATIONS.md](docs/OPERATIONS.md) | Quy trình build kho tri thức, kiểm tra và vận hành Docker |
-| [docs/METHODS_AND_FORMULAS.md](docs/METHODS_AND_FORMULAS.md) & [docs/METHOD_TRACEABILITY.md](docs/METHOD_TRACEABILITY.md) | Công thức Dense, BM25, RRF, Reranking và căn cứ khoa học |
-| [docs/SAFETY.md](docs/SAFETY.md) & [docs/OBSERVABILITY.md](docs/OBSERVABILITY.md) | Quy tắc an toàn lâm sàng và giám sát trace / Langfuse |
-| [docs/REFERENCES.md](docs/REFERENCES.md) & [`data/method_sources.json`](data/method_sources.json) | Danh mục tài liệu tham khảo học thuật & kỹ thuật |
-| [research/README.md](research/README.md) | Lưu trữ nghiên cứu ngoại tuyến |
+| [docs/OPERATIONS.md](docs/OPERATIONS.md) | Kiểm tra, vận hành Docker và giám sát Langfuse |
+| [docs/METHODS_AND_FORMULAS.md](docs/METHODS_AND_FORMULAS.md) & [`data/method_sources.json`](data/method_sources.json) | Công thức Dense, BM25, RRF, Reranking, căn cứ khoa học và tài liệu tham khảo |
+| [docs/SAFETY.md](docs/SAFETY.md) | Quy tắc an toàn lâm sàng |
