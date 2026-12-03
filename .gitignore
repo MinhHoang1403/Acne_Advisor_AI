@@ -68,9 +68,8 @@ dmypy.json
 .ipynb_checkpoints/
 **/.ipynb_checkpoints/
 
-# Ignore notebooks by default, but keep the RAGAS evaluation notebook
+# Ignore notebooks by default
 *.ipynb
-!evaluation/ragas_evaluation.ipynb
 
 # Local notebook recovery backups
 local_notebook_backups/
@@ -204,5 +203,4 @@ temp/
 # ---------------------------------------------------------------------------
 # Evaluation runtime outputs
 # ---------------------------------------------------------------------------
-evaluation/results/*
-!evaluation/results/.gitkeep
+evaluation/results/

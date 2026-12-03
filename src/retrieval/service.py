@@ -13,7 +13,7 @@ nhận từ các channel còn lại; kênh Graph là fail-open. Mọi candidate 
 không generate answer và không xác minh clinical truth.
 
 Các hệ số của bước sau rerank chưa có nguồn kiểm chứng; chúng được phân loại là
-engineering policy và đo bằng ablation trong ``evaluation/ablation.py``
+engineering policy và đo bằng ablation trong bộ đánh giá ``evaluation/``
 (xem ``docs/METHODS_AND_FORMULAS.md``).
 
 Điểm thường cần chỉnh sửa:

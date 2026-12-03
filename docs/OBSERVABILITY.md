@@ -185,7 +185,7 @@ JSONL sink không bị phụ thuộc vào Langfuse.
 ## Evaluation scores
 
 `submit_evaluation_score(request_id, name, value)` chỉ nhận số hữu hạn và đúng một
-trong sáu metric đánh giá chính thức hiện hành của project (RAGAS, xem `evaluation/README.md`):
+trong sáu metric đánh giá chính thức hiện hành của project (RAGAS; bộ đánh giá đang được dựng lại trong `evaluation/`):
 
 - `Faithfulness`
 - `Answer Relevancy`

@@ -15,7 +15,7 @@ Hệ thống chính thức chỉ có **một** bản triển khai duy nhất tro
 | --- | --- | --- |
 | Local RAGChecker 4B (`0a598a8`) | `LOCAL_EVALUATOR_QUALITY_FAILED`; chưa đạt hiệu chuẩn | Không áp dụng |
 | Local RAGChecker 9B (`9e52989`) | Cải thiện kiểm tra nhưng cổng trích xuất chưa đạt | Không áp dụng |
-| RAGAS shadow (`1c4748c`) | `RAGAS_CALIBRATION_BLOCKER` ở thời điểm thử nghiệm cũ | Đã thay bằng bộ RAGAS 100 ca ở thư mục `evaluation/` |
+| RAGAS shadow (`1c4748c`) | `RAGAS_CALIBRATION_BLOCKER` ở thời điểm thử nghiệm cũ | Đã thay bằng bộ RAGAS 100 ca (nay lưu ở tag `eval-archive`) |
 | Focused evidence selector (`104c4fe`) | Thiếu tập kiểm định holdout độc lập; loại prototype facet/BGE | Không áp dụng |
 | GPU evidence selection (`ed0b469`) | Chưa đủ cơ sở kết luận; cần rà soát nhãn thêm | Không áp dụng |
 | Information-need decomposition (`7806b52`) | Chưa đạt ngưỡng ổn định (`3/13` ca phát triển đạt) | Giữ nguyên routing hiện tại |

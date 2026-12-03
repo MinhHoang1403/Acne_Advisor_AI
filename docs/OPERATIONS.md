@@ -408,7 +408,7 @@ On 25 October 2026 the existing environment could import `select` and Torch CUDA
 again; no security policy or system DLL was changed by this task. Keep checking
 this separately from the Linux API image and GitHub Windows CI. Docker operation
 does not repair or prove the underlying Windows security policy. Quantitative
-evaluation runs locally via `evaluation/ragas_evaluation.ipynb` and is not needed
+evaluation (being rebuilt under `evaluation/`) runs locally and is not needed
 to start the application.
 
 `.env`, provider secrets, caches, databases, snapshots and generated reports

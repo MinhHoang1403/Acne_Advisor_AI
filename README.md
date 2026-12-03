@@ -25,7 +25,7 @@ Hệ thống tiếp nhận câu hỏi tiếng Việt qua giao diện web, thực
   - [5.3. Cách 2 — Cài đặt môi trường phát triển cục bộ trên host](#53-cách-2--cài-đặt-môi-trường-phát-triển-cục-bộ-trên-host)
 - [6. Cấu hình biến môi trường (`.env`)](#6-cấu-hình-biến-môi-trường-env)
 - [7. Tham chiếu HTTP API](#7-tham-chiếu-http-api)
-- [8. Kiểm thử phần mềm & chạy đánh giá RAGAS](#8-kiểm-thử-phần-mềm--chạy-đánh-giá-ragas)
+- [8. Kiểm thử phần mềm & đánh giá](#8-kiểm-thử-phần-mềm--đánh-giá)
 - [9. Cấu trúc mã nguồn](#9-cấu-trúc-mã-nguồn)
 - [10. Xử lý sự cố thường gặp](#10-xử-lý-sự-cố-thường-gặp)
 - [11. Giới hạn & tài liệu chuyên sâu](#11-giới-hạn--tài-liệu-chuyên-sâu)
@@ -45,16 +45,9 @@ Hệ thống tiếp nhận câu hỏi tiếng Việt qua giao diện web, thực
 
 ## 2. Kết quả đánh giá định lượng (RAGAS)
 
-Hệ thống tích hợp bộ benchmark chuẩn **100 kịch bản tiếng Việt** tại [`evaluation/dataset.json`](evaluation/dataset.json) (80 ca trả lời dựng từ đoạn kho được bốc ngẫu nhiên có phân tầng theo 53 nguồn, mỗi ca gắn một đoạn chuẩn `reference_context_ids`; 20 ca không được trả lời: 8 an toàn có mức độ kỳ vọng, 6 thiếu bằng chứng, 6 ngoài phạm vi; gồm câu đơn lượt, văn nói người bệnh, tên biệt dược và hội thoại đa lượt) theo khung **RAGAS** (*Retrieval Augmented Generation Assessment*, Es et al., 2023, `arXiv:2309.15217`).
-
-Để tránh thiên vị tự chấm, quá trình đánh giá tách biệt hoàn toàn giữa **System LLM** (`gemini-3.5-flash-lite`) và **Judge LLM độc lập** qua NVIDIA NIM (judge chính `nvidia/nemotron-3.5-super-vl-120b-a12b`; dự phòng `mistralai/mistral-large-4-1t-a52b` → `nvidia/nemotron-3-ultra-550b-a55b`), embedding `models/gemini-embedding-2`, trên Knowledge Build **`7f5511b8dda3979a5552`**.
-
-> **Chưa có kết quả hiện hành.** Kết quả cũ (chạy ngày 2026-11-27) đã được gỡ vì hệ thống đã thay đổi sau đó (thứ tự luật an toàn, định danh pipeline) nên không còn đại diện cho code hiện tại. Bảng điểm sẽ được cập nhật sau **một lần chạy đánh giá đầy đủ duy nhất** khi việc chỉnh sửa hệ thống hoàn tất, gồm bộ 100 ca RAGAS và các cấu hình ablation trong `evaluation/ablation.py`.
-
-- **Quy ước chấm:** ca cần trả lời nhưng hệ thống từ chối/fallback bị tính `0.0` cho Faithfulness, Answer Relevancy và Answer Correctness (không loại khỏi mẫu số). Từ phiên bản runner hiện tại, file kết quả ghi rõ judge thực tế đã chấm từng metric (`metric_judge_models`, `judge_model_usage`).
-- **Chỉ số không dùng LLM:** ID Context Recall/Precision (RAGAS `IDBasedContextRecall`/`IDBasedContextPrecision`) đo hệ thống có lấy đúng đoạn chuẩn không; ca từ chối được chấm đúng loại và đúng mức độ luật an toàn. Mỗi trung bình kèm khoảng tin cậy 95% bằng bootstrap.
-- **Giới hạn cần lưu ý:** điểm LLM do judge chấm tự động, chưa được hiệu chuẩn với người chấm trên dữ liệu y khoa tiếng Việt; đáp án chuẩn do một người soạn từ đoạn hạt giống. Bộ 100 ca được dựng mới sau khi khóa hệ thống và không dùng để tinh chỉnh; không so sánh trực tiếp được với các bộ trước đây.
-- **Hướng dẫn chạy bộ đánh giá 100 ca mới nhất:** xem [tài liệu đánh giá RAGAS](evaluation/README.md) và [notebook đánh giá 100 ca](evaluation/ragas_evaluation.ipynb).
+> **Bộ đánh giá đang được dựng lại.** Thư mục [`evaluation/`](evaluation/) đã được dọn trống ngày 2026-12-03 để thiết kế lại bộ đánh giá gọn hơn theo khung **RAGAS** (*Retrieval Augmented Generation Assessment*, Es et al., 2023, `arXiv:2309.15217`) sau khi hoàn tất đợt chỉnh sửa hệ thống. Bảng điểm sẽ được cập nhật sau **một lần chạy đánh giá đầy đủ duy nhất**.
+>
+> Bộ đánh giá cũ (bộ 100 ca, runner RAGAS, ablation, bộ đo an toàn 57 ca) vẫn tra lại được qua tag Git `eval-archive`: `git show eval-archive:evaluation/dataset.json`.
 
 ---
 
@@ -345,7 +338,7 @@ Phản hồi trả về gồm `answer`, `session_id`, `sources`, `source_metadat
 
 ---
 
-## 8. Kiểm thử phần mềm & chạy đánh giá RAGAS
+## 8. Kiểm thử phần mềm & đánh giá
 
 ### Kiểm tra tự động (Backend, Contract & Frontend)
 
@@ -368,24 +361,9 @@ npm.cmd run build
 Pop-Location
 ```
 
-### Đo luật an toàn và Ablation tầng truy xuất
+### Đánh giá định lượng
 
-```powershell
-# Bộ đo độc lập (held-out 57 ca), chạy offline < 0.5 giây, 0 tốn quota
-.\.venv\Scripts\python.exe -m evaluation.safety_adversarial
-
-# Ablation tầng truy xuất tất định (Recall@K, MRR, NDCG@K trên 8 cấu hình, ~35 giây)
-.\.venv\Scripts\python.exe -m evaluation.ablation
-```
-
-### Chạy lại bộ đánh giá 100 ca RAGAS
-
-1. Đảm bảo 4 container datastore (`acne_qdrant`, `acne_postgres`, `acne_redis`, `acne_neo4j`) đang hoạt động và `.env` đã có đủ `GOOGLE_API_KEY` + `NVIDIA_API_KEY`.
-2. Mở [`evaluation/ragas_evaluation.ipynb`](evaluation/ragas_evaluation.ipynb), chọn kernel **`Python 3 (.venv)`**.
-3. Chạy tuần tự tất cả các cell (**Run All**). Báo cáo Markdown và JSON chi tiết sẽ tự động xuất vào `evaluation/results/`.
-
-> [!NOTE]
-> Gemini Free Tier giới hạn **15 request/phút** cho mỗi model; runner tự động điều tiết khoảng chờ theo đúng số lượt gọi LLM thực tế trên cửa sổ trượt 62 giây (ca an toàn 0 lượt gọi đi qua tức thì; ca retry 4 lượt không vượt trần 15 RPM) và điều tiết HTTP transport cho Judge NVIDIA NIM để triệt tiêu lỗi 429.
+Bộ đánh giá đang được dựng lại (xem [Mục 2](#2-kết-quả-đánh-giá-định-lượng-ragas)); hướng dẫn chạy sẽ được bổ sung khi hoàn tất.
 
 ---
 
@@ -406,7 +384,7 @@ acne-agent-system/
 │   ├── quality/           # Kiểm tra cấu trúc câu trả lời, nguồn trích dẫn, fallback
 │   ├── resilience/        # DeadlineBudget, timeout, retry có kiểm soát
 │   └── observability/     # Trace cục bộ, fingerprint, Langfuse sink tùy chọn
-├── evaluation/            # Bộ benchmark 100 câu hỏi RAGAS (dataset, runner, notebook)
+├── evaluation/            # Bộ đánh giá RAGAS (đang dựng lại; bản cũ ở tag eval-archive)
 ├── research/              # Các nghiên cứu và thực nghiệm ngoại tuyến lưu trữ lịch sử
 ├── scripts/               # CLI vận hành, khởi tạo DB, kiểm tra readiness/reproducibility
 ├── tests/                 # Pytest theo phân hệ: agent, answer, retrieval, knowledge, api, observability, eval
@@ -454,4 +432,4 @@ acne-agent-system/
 | [docs/METHODS_AND_FORMULAS.md](docs/METHODS_AND_FORMULAS.md) & [docs/METHOD_TRACEABILITY.md](docs/METHOD_TRACEABILITY.md) | Công thức Dense, BM25, RRF, Reranking và căn cứ khoa học |
 | [docs/SAFETY.md](docs/SAFETY.md) & [docs/OBSERVABILITY.md](docs/OBSERVABILITY.md) | Quy tắc an toàn lâm sàng và giám sát trace / Langfuse |
 | [docs/REFERENCES.md](docs/REFERENCES.md) & [`data/method_sources.json`](data/method_sources.json) | Danh mục tài liệu tham khảo học thuật & kỹ thuật |
-| [evaluation/README.md](evaluation/README.md) & [research/README.md](research/README.md) | Quy trình đánh giá RAGAS 100 ca và lưu trữ nghiên cứu ngoại tuyến |
+| [research/README.md](research/README.md) | Lưu trữ nghiên cứu ngoại tuyến |
