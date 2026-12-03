@@ -27,7 +27,19 @@ INFRA_FAILURE_REASONS = {"provider_unavailable", "retrieval_unavailable", "gener
 # Số ca liên tiếp lỗi hạ tầng (sau khi đã thử lại) thì dừng hẳn: thường là hết quota ngày
 # hoặc dịch vụ sập; chạy tiếp chỉ đốt thời gian và ghi ra bản ghi vô giá trị.
 MAX_CONSECUTIVE_INFRA_FAILURES = 3
-_TRANSIENT_MARKERS = ("429", "500", "502", "503", "504", "resource_exhausted", "unavailable", "timeout")
+# "retry exhausted": lớp resilience của provider đã tự thử lại hết lượt (thường do 429/503)
+# và ném RetryExhaustedError không kèm mã HTTP; vẫn là lỗi tạm thời, cần thử lại cả ca.
+_TRANSIENT_MARKERS = (
+    "429", "500", "502", "503", "504", "resource_exhausted", "unavailable", "timeout", "retry exhausted",
+)
+
+
+def is_transient_failure(result: dict[str, Any], error: str | None) -> bool:
+    """Lỗi hạ tầng tạm thời (quota, quá tải, hết lượt thử) đáng thử lại cả ca."""
+
+    if result.get("fallback_reason_code") in INFRA_FAILURE_REASONS:
+        return True
+    return error is not None and any(marker in error.lower() for marker in _TRANSIENT_MARKERS)
 
 
 def runtime_code_hash() -> str:
@@ -203,10 +215,7 @@ async def collect_records(
                 error = f"{type(exc).__name__}: {exc}"
             # Mọi lần thử (kể cả lần lỗi) đều đã gọi LLM nên phải tính vào cửa sổ RPM.
             calls.extend([time.perf_counter()] * (llm_call_count(result) if error is None else MAX_CALLS_PER_CASE))
-            transient = result.get("fallback_reason_code") in INFRA_FAILURE_REASONS or (
-                error is not None and any(m in error.lower() for m in _TRANSIENT_MARKERS)
-            )
-            if not transient or attempt == max_retries:
+            if not is_transient_failure(result, error) or attempt == max_retries:
                 break
             if verbose:
                 print(f"[collect] {case.case_id}: lỗi tạm thời, thử lại sau {retry_delay_seconds:.0f}s", flush=True)
