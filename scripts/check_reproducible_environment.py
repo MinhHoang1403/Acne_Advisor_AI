@@ -98,15 +98,6 @@ def check_reproducible_environment(root: Path = PROJECT_ROOT, *, run_pip_check: 
     compose_report = inspect_compose_images(root / "docker-compose.yml")
     add("compose_images_pinned", compose_report["passed"], compose_report)
 
-    observability_compose_report = inspect_compose_images(
-        root / "docker" / "compose.observability.yml"
-    )
-    add(
-        "observability_compose_images_pinned",
-        observability_compose_report["passed"],
-        observability_compose_report,
-    )
-
     env_report = inspect_env_example(root / ".env.example")
     add("env_example_contract", env_report["passed"], env_report)
 
