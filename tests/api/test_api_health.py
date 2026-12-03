@@ -280,7 +280,6 @@ async def test_chat_metadata_exposes_requested_and_actual_model(monkeypatch):
         return None
 
     monkeypatch.setattr("src.api.app.run_clinical_agent", fake_run_clinical_agent)
-    monkeypatch.setenv("RELEASE_READINESS_TEST_MODE", "")
     monkeypatch.setenv("API_DEBUG_METADATA", "true")
     monkeypatch.setattr("src.api.app._persist_chat_to_db", fake_persist_chat_to_db)
 
@@ -365,7 +364,6 @@ async def test_chat_metadata_preserves_non_generation_reason_without_fake_model(
 
     monkeypatch.setattr("src.api.app.run_clinical_agent", fake_run_clinical_agent)
     monkeypatch.setattr("src.api.app._persist_chat_to_db", fake_persist_chat_to_db)
-    monkeypatch.setenv("RELEASE_READINESS_TEST_MODE", "")
 
     async with AsyncClient(
         transport=ASGITransport(app=app), base_url="http://test"
@@ -452,7 +450,6 @@ async def test_chat_creates_and_propagates_canonical_request_id(monkeypatch, tmp
     monkeypatch.setattr(
         "src.observability.trace_exporter.export_event_to_langfuse", capture_export
     )
-    monkeypatch.setenv("RELEASE_READINESS_TEST_MODE", "")
     monkeypatch.setenv("OBSERVABILITY_ENABLED", "true")
 
     supplied_request_id = "79aa7410-b3bd-4431-9aed-609ff1ef9c20"
@@ -513,7 +510,6 @@ async def test_observability_sink_failure_does_not_fail_chat(monkeypatch, tmp_pa
         "src.observability.trace_exporter.export_event_to_langfuse",
         broken_export,
     )
-    monkeypatch.setenv("RELEASE_READINESS_TEST_MODE", "")
     monkeypatch.setenv("OBSERVABILITY_ENABLED", "true")
 
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
@@ -575,7 +571,6 @@ async def test_chat_prefers_client_history_and_uses_recent_db_fallback(monkeypat
     monkeypatch.setattr("src.api.app.run_clinical_agent", fake_run_clinical_agent)
     monkeypatch.setattr("src.api.app._load_recent_history_from_db", fake_load_recent_history)
     monkeypatch.setattr("src.api.app._persist_chat_to_db", fake_persist_chat_to_db)
-    monkeypatch.setenv("RELEASE_READINESS_TEST_MODE", "")
 
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         with_client = await client.post(

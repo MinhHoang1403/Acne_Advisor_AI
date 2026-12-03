@@ -28,7 +28,6 @@ REQUIRED_ENV_EXAMPLE_KEYS = {
     "CACHE_ANSWER_VERSION": "v10",
     "EVIDENCE_GROUNDING_VERSION": "evidence_grounded_runtime_v2",
     "REPRODUCIBLE_ENVIRONMENT_VERSION": "reproducible_environment_v1",
-    "END_TO_END_RELEASE_READINESS_VERSION": "end_to_end_release_readiness_v1",
     "LANGFUSE_ENABLED": "false",
     "LANGFUSE_BASE_URL": "http://localhost:3000",
 }

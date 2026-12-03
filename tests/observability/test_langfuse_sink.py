@@ -484,8 +484,22 @@ async def test_langfuse_export_failure_does_not_change_chat_response(
             self.roots.append(root)
             return root
 
+    async def fake_agent(**kwargs: Any) -> dict[str, Any]:
+        return {
+            "request_id": kwargs["request_id"],
+            "answer": "Câu trả lời kiểm thử.",
+            "session_id": kwargs["session_id"],
+            "sources": [],
+            "is_in_domain": True,
+            "answer_quality_report": {"passed": True, "issues": []},
+        }
+
+    async def skip_persist(**_kwargs: Any) -> None:
+        return None
+
     sink = LangfuseSink(settings, FailingClient())
-    monkeypatch.setenv("RELEASE_READINESS_TEST_MODE", "deterministic")
+    monkeypatch.setattr(app_module, "run_clinical_agent", fake_agent)
+    monkeypatch.setattr(app_module, "_persist_chat_to_db", skip_persist)
     monkeypatch.setenv("OBSERVABILITY_ENABLED", "true")
     monkeypatch.setenv("LANGFUSE_ENABLED", "true")
     monkeypatch.setenv("LANGFUSE_BASE_URL", settings.base_url)

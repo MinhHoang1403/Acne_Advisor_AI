@@ -55,11 +55,6 @@ jobs:
         run: |
           python scripts/check_reproducible_environment.py
 
-      - name: Release readiness checker
-        shell: pwsh
-        run: |
-          python scripts/check_release_readiness.py --mode offline
-
       - name: Disallowed Google SDK scan
         shell: pwsh
         run: |

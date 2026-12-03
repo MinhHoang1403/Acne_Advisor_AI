@@ -536,11 +536,7 @@ def _build_stage_telemetry(
             _stage(
                 "database/api",
                 "persistence",
-                (
-                    "skipped"
-                    if result.get("persistence_skipped")
-                    else "failed" if persistence_error else "success"
-                ),
+                "failed" if persistence_error else "success",
                 timings["persistence"],
                 error_family=family,
                 error_owner=owner,

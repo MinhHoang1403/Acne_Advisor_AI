@@ -13,7 +13,7 @@ from typing import Optional
 
 from src.agent.llm.ollama_client import generate_ollama_response, list_ollama_models
 from src.agent.text_encoding import repair_mojibake
-from src.integrations.google_genai import generate_text_async, generate_text_sync
+from src.integrations.google_genai import generate_text_async
 from src.quality.safe_fallback import sanitize_fallback_reason
 from src.resilience.budget import DeadlineBudget
 from src.resilience.contracts import RuntimeResilienceSettings, runtime_resilience_settings_from_env
@@ -142,30 +142,6 @@ async def _call_gemini(
         response_schema=response_schema,
     )
 
-async def _call_gemini_sync(
-    prompt: str,
-    system_prompt: Optional[str],
-    model_name: str,
-    temperature: float,
-    request_timeout: float | None = None,
-    response_schema: object | None = None,
-) -> str:
-    """Đưa lời gọi Google GenAI đồng bộ sang worker thread có timeout."""
-    def _generate_sync() -> str:
-        return generate_text_sync(
-            prompt=prompt,
-            system_prompt=system_prompt,
-            model_name=model_name,
-            temperature=temperature,
-            request_timeout=request_timeout,
-            response_schema=response_schema,
-        )
-
-    if request_timeout and request_timeout > 0:
-        async with asyncio.timeout(request_timeout):
-            return await asyncio.to_thread(_generate_sync)
-    return await asyncio.to_thread(_generate_sync)
-
 
 async def _call_provider_once(
     *,
@@ -174,23 +150,11 @@ async def _call_provider_once(
     prompt: str,
     system_prompt: Optional[str],
     temperature: float,
-    use_sync: bool,
     request_timeout: float,
     response_schema: object | None,
 ) -> str:
     if provider == "gemini":
         logger.info("Calling Gemini (%s)...", model)
-        if use_sync:
-            return repair_mojibake(
-                await _call_gemini_sync(
-                    prompt,
-                    system_prompt,
-                    model,
-                    temperature,
-                    request_timeout,
-                    response_schema,
-                )
-            )
         return repair_mojibake(
             await _call_gemini(
                 prompt,
@@ -227,7 +191,6 @@ async def _call_provider_resilient(
     prompt: str,
     system_prompt: Optional[str],
     temperature: float,
-    use_sync: bool,
     budget: DeadlineBudget,
     settings: RuntimeResilienceSettings,
     response_schema: object | None,
@@ -245,7 +208,6 @@ async def _call_provider_resilient(
             prompt=prompt,
             system_prompt=system_prompt,
             temperature=temperature,
-            use_sync=use_sync,
             request_timeout=effective_timeout,
             response_schema=response_schema,
         )
@@ -265,7 +227,6 @@ async def generate_llm_response(
     model: Optional[str] = None,
     temperature: float = 0.2,
     allow_fallback: bool = True,
-    use_sync: bool = False,
     budget: DeadlineBudget | None = None,
     resilience_settings: RuntimeResilienceSettings | None = None,
     response_schema: object | None = None,
@@ -320,7 +281,6 @@ async def generate_llm_response(
             prompt=prompt,
             system_prompt=system_prompt,
             temperature=temperature,
-            use_sync=use_sync,
             budget=budget,
             settings=settings,
             response_schema=response_schema,
@@ -409,7 +369,6 @@ async def generate_llm_response(
                 prompt=prompt,
                 system_prompt=system_prompt,
                 temperature=temperature,
-                use_sync=use_sync,
                 budget=budget,
                 settings=settings,
                 response_schema=response_schema,

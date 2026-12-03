@@ -176,9 +176,6 @@ def build_pipeline_version_manifest(
         "reproducible_environment_version": value(
             "REPRODUCIBLE_ENVIRONMENT_VERSION", "reproducible_environment_v1"
         ),
-        "end_to_end_release_readiness_version": value(
-            "END_TO_END_RELEASE_READINESS_VERSION", "end_to_end_release_readiness_v1"
-        ),
     }
     return _strip_secret_keys(manifest)
 
@@ -224,7 +221,6 @@ def pipeline_manifest_summary(manifest: dict[str, Any] | None = None) -> dict[st
         "safety_policy_version",
         "safe_fallback_flow_version",
         "runtime_resilience_version",
-        "end_to_end_release_readiness_version",
         "answer_cache_version",
         "embedding_model",
         "embedding_dimensions",

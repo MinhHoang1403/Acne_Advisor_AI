@@ -263,39 +263,6 @@ async def generate_text_async(
         raise normalize_google_genai_exception(exc) from exc
 
 
-def generate_text_sync(
-    *,
-    prompt: str,
-    system_prompt: str | None,
-    model_name: str,
-    temperature: float,
-    request_timeout: float | None = None,
-    response_schema: Any | None = None,
-    client: Any | None = None,
-) -> str | None:
-    """Sinh text qua synchronous Google GenAI client và chuẩn hóa lỗi provider."""
-
-    try:
-        active_client = client or shared_google_genai_client()
-        response = active_client.models.generate_content(
-            model=model_name,
-            contents=prompt,
-            config=_generation_config(
-                model_name=model_name,
-                temperature=temperature,
-                system_prompt=system_prompt,
-                response_schema=response_schema,
-                request_timeout=request_timeout,
-            ),
-        )
-        _log_token_usage(response, model_name)
-        return extract_response_text(response)
-    except asyncio.CancelledError:
-        raise
-    except Exception as exc:
-        raise normalize_google_genai_exception(exc) from exc
-
-
 def extract_response_text(response: Any) -> str | None:
     """Đọc text an toàn từ Google GenAI response hoặc test double tương đương."""
 
@@ -501,7 +468,6 @@ __all__ = [
     "extract_embedding_vectors",
     "extract_response_text",
     "generate_text_async",
-    "generate_text_sync",
     "normalize_google_genai_exception",
     "shared_async_google_genai_client",
     "shared_google_genai_client",
