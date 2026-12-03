@@ -564,3 +564,45 @@ def test_rerank_query_augmentation_includes_brand_drug_class() -> None:
     )
     assert augmented == "Yasmin trị mụn thế nào? (combined oral contraceptive)"
 
+
+
+@pytest.mark.asyncio
+async def test_graph_warm_up_runs_one_anchored_search(monkeypatch: pytest.MonkeyPatch) -> None:
+    from src.retrieval import service as retrieval_service
+
+    queries: list[str] = []
+
+    async def fake_search(self, query: str, *, top_k: int = 16, kb_version: str | None = None):
+        queries.append(query)
+
+    monkeypatch.setenv("GRAPH_RAG_ENABLED", "true")
+    monkeypatch.setattr(retrieval_service.Neo4jGraphStore, "search_graph", fake_search)
+
+    await retrieval_service.warm_graph_channel()
+
+    assert queries == [retrieval_service._GRAPH_WARMUP_QUERY]
+
+
+@pytest.mark.asyncio
+async def test_graph_warm_up_failure_does_not_break_startup(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    from src.retrieval import service as retrieval_service
+
+    async def unavailable(self, query: str, *, top_k: int = 16, kb_version: str | None = None):
+        raise TimeoutError()
+
+    monkeypatch.setenv("GRAPH_RAG_ENABLED", "true")
+    monkeypatch.setattr(retrieval_service.Neo4jGraphStore, "search_graph", unavailable)
+
+    await retrieval_service.warm_graph_channel()
+
+    assert "Graph channel warm-up failed: TimeoutError" in caplog.text
+
+
+def test_api_startup_registers_graph_warm_up() -> None:
+    from src.api.app import app
+    from src.retrieval.service import warm_graph_channel
+
+    assert warm_graph_channel in app.router.on_startup

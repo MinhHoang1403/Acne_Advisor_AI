@@ -147,9 +147,10 @@ async def collect_records(
 
     from src.agent.graph import run_clinical_agent
     from src.observability.versioning import current_pipeline_fingerprint
-    from src.retrieval.service import warm_process_reranker
+    from src.retrieval.service import warm_graph_channel, warm_process_reranker
 
     await warm_process_reranker()
+    await warm_graph_channel()
     fingerprint = current_pipeline_fingerprint()
     code_hash = runtime_code_hash()
     cached: dict[str, dict[str, Any]] = {}

@@ -235,7 +235,8 @@ class EvidenceRetriever:
         if isinstance(graph_raw_result, BaseException):
             warnings.append(f"graph channel unavailable: {sanitize_fallback_reason(graph_raw_result)}")
             logger.warning(
-                "graph retrieval channel unavailable: %s",
+                "graph retrieval channel unavailable: %s: %s",
+                type(graph_raw_result).__name__,
                 sanitize_fallback_reason(graph_raw_result),
             )
             graph_status = "degraded"
@@ -554,6 +555,29 @@ async def warm_process_reranker() -> None:
             "Local reranker startup preload failed; request-time fallback remains active: %s",
             exc.__class__.__name__,
         )
+
+
+# Câu hỏi cố định có điểm neo thật để Neo4j biên dịch sẵn truy vấn UNION và nạp page cache.
+_GRAPH_WARMUP_QUERY = "isotretinoin adapalene benzoyl peroxide"
+
+
+async def warm_graph_channel() -> None:
+    """Chạy một truy vấn Graph lúc khởi động để request đầu không trả chi phí khởi tạo.
+
+    Lần chạy đầu sau khởi động phải mở kết nối driver, biên dịch truy vấn và nạp dữ liệu
+    vào page cache; đo được tới vài giây, vượt timeout kênh Graph và làm mất bằng chứng
+    Graph của request đầu tiên. Lỗi chỉ được log, kênh vẫn fail-open khi chạy thật.
+    """
+
+    if not _bool_env("GRAPH_RAG_ENABLED", GRAPH_RAG_ENABLED_DEFAULT):
+        return
+    started = time.perf_counter()
+    try:
+        await Neo4jGraphStore().search_graph(_GRAPH_WARMUP_QUERY, top_k=1)
+    except Exception as exc:  # warm-up không được làm hỏng startup
+        logger.warning("Graph channel warm-up failed: %s", type(exc).__name__)
+        return
+    logger.info("Graph channel warmed in %.0f ms", (time.perf_counter() - started) * 1000)
 
 
 def _to_candidate(item: dict[str, Any], rank: int) -> RetrievedCandidate:

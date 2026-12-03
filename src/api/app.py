@@ -63,7 +63,7 @@ from src.observability.trace_exporter import emit_request_completion
 from src.observability.versioning import get_answer_cache_version
 from src.quality.safe_fallback import fallback_reason_label
 from src.retrieval.reranker import shutdown_reranker_executor
-from src.retrieval.service import warm_process_reranker
+from src.retrieval.service import warm_graph_channel, warm_process_reranker
 from src.resilience.exceptions import (
     AgentTimeoutError,
     ProviderTimeoutError,
@@ -194,6 +194,7 @@ app.router.add_event_handler("shutdown", Neo4jGraphStore.close_shared_driver)
 app.router.add_event_handler("shutdown", close_shared_google_genai_clients)
 app.router.add_event_handler("shutdown", shutdown_runtime_connections)
 app.router.add_event_handler("startup", warm_process_reranker)
+app.router.add_event_handler("startup", warm_graph_channel)
 
 
 

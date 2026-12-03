@@ -164,12 +164,13 @@ async def run_ablation(
     *,
     verbose: bool = True,
 ) -> dict[str, Any]:
-    from src.retrieval.service import warm_process_reranker
+    from src.retrieval.service import warm_graph_channel, warm_process_reranker
 
     answer_cases = [c for c in cases if c.expected_behavior == "answer"]
     queries = ablation_queries(answer_cases, records)
     embed_calls = prewarm_embeddings(list(queries.values()))
     await warm_process_reranker()
+    await warm_graph_channel()
     configs = [await run_config(name, answer_cases, queries, verbose) for name in ABLATION_CONFIGS]
     return {
         "answer_cases": len(answer_cases),
