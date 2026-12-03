@@ -214,9 +214,8 @@ quality, but it cannot change runtime state, source labels, or benchmark truth.
 Deterministic checks remain authoritative for safety outcomes, evidence-gap
 classification, citation IDs, provenance, pipeline identity, retry accounting,
 provider/fallback identity, latency, and runtime errors. Quantitative RAG
-evaluation uses RAGAS (suite being rebuilt under `evaluation/`; the previous suite is kept at Git tag `eval-archive`)
-with an independent NVIDIA NIM judge (primary `nvidia/nemotron-3.5-super-vl-120b-a12b`,
-fallbacks `mistralai/mistral-large-4-1t-a52b` and `nvidia/nemotron-3-ultra-550b-a55b`);
+evaluation uses RAGAS (`evaluation/`, one command `python -m evaluation.run_all`) with one
+fixed, independent NVIDIA NIM judge (`nvidia/nemotron-3.5-super-vl-120b-a12b`);
 historical research studies are kept at Git tag `research-archive`.
 
 PostgreSQL stores chat history, Redis stores versioned eligible answers,

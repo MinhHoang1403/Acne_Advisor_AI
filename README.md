@@ -45,9 +45,9 @@ Hệ thống tiếp nhận câu hỏi tiếng Việt qua giao diện web, thực
 
 ## 2. Kết quả đánh giá định lượng (RAGAS)
 
-> **Bộ đánh giá đang được dựng lại.** Thư mục [`evaluation/`](evaluation/) đã được dọn trống ngày 2026-12-03 để thiết kế lại bộ đánh giá gọn hơn theo khung **RAGAS** (*Retrieval Augmented Generation Assessment*, Es et al., 2023, `arXiv:2309.15217`) sau khi hoàn tất đợt chỉnh sửa hệ thống. Bảng điểm sẽ được cập nhật sau **một lần chạy đánh giá đầy đủ duy nhất**.
->
-> Bộ đánh giá cũ (bộ 100 ca, runner RAGAS, ablation, bộ đo an toàn 57 ca) vẫn tra lại được qua tag Git `eval-archive`: `git show eval-archive:evaluation/dataset.json`.
+Bộ đánh giá trong [`evaluation/`](evaluation/README.md) đo hệ thống theo khung **RAGAS** (Es et al., 2024) trên 100 ca tiếng Việt, kèm chỉ số truy hồi theo ID đoạn chuẩn, độ đúng khi từ chối, bộ đo luật an toàn offline (77 ca) và ablation 3 cấu hình truy xuất. Bảng điểm được cập nhật sau **một lần chạy đầy đủ duy nhất** khi hệ thống đã ổn định; kết quả nằm ở `evaluation/results/REPORT.md`.
+
+> Bộ đánh giá cũ (RAGChecker, judge reliability, ablation 8 cấu hình) lưu ở tag Git `eval-archive`.
 
 ---
 
@@ -363,7 +363,12 @@ Pop-Location
 
 ### Đánh giá định lượng
 
-Bộ đánh giá đang được dựng lại (xem [Mục 2](#2-kết-quả-đánh-giá-định-lượng-ragas)); hướng dẫn chạy sẽ được bổ sung khi hoàn tất.
+```powershell
+.\.venv\Scripts\python.exe -m evaluation.run_all
+.\.venv\Scripts\python.exe -m evaluation.execute_notebook
+```
+
+Chi tiết các bước, chỉ số và file kết quả: [evaluation/README.md](evaluation/README.md).
 
 ---
 
@@ -384,7 +389,7 @@ acne-agent-system/
 │   ├── quality/           # Kiểm tra cấu trúc câu trả lời, nguồn trích dẫn, fallback
 │   ├── resilience/        # DeadlineBudget, timeout, retry có kiểm soát
 │   └── observability/     # Trace cục bộ, fingerprint, Langfuse sink tùy chọn
-├── evaluation/            # Bộ đánh giá RAGAS (đang dựng lại; bản cũ ở tag eval-archive)
+├── evaluation/            # Bộ đánh giá RAGAS, an toàn, ablation (python -m evaluation.run_all)
 ├── scripts/               # CLI vận hành, khởi tạo DB, kiểm tra readiness/reproducibility
 ├── tests/                 # Pytest theo phân hệ: agent, answer, retrieval, knowledge, api, observability, eval
 ├── data/                  # Manifest nguồn, taxonomy, build manifest (dữ liệu DB bỏ qua Git)

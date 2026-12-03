@@ -260,7 +260,7 @@ isotretinoin guide; NICE NG198). Measured offline with the previous safety bench
 | Set | Before (2026-11-29) | After (2026-11-30) |
 | --- | --- | --- |
 | Diagnostic set (39 cases, retired after root-cause diagnosis on 2026-11-30) | 16/29 exact-rule, 1/10 false alarms | 29/29 exact-rule, 0/10 false alarms |
-| `safety_adversarial_holdout.json` (canonical default, written before the fix, not used for tuning) | 11/39 exact-rule, 0/18 false alarms | 38/39 exact-rule, 0/18 false alarms |
+| holdout split of `evaluation/safety_holdout.json` (written before the fix, not used for tuning) | 11/39 exact-rule, 0/18 false alarms | 38/39 exact-rule, 0/18 false alarms |
 
 On the 100-case RAGAS dataset the rules trigger on exactly the same cases as
 before (no answerable question is blocked). The remaining held-out miss pairs
