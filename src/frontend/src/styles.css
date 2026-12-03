@@ -1338,7 +1338,8 @@ summary:focus-visible {
 .chat-messages-list {
   width: min(var(--chat-width), 100%);
   margin: 0 auto;
-  padding: 24px 0 166px;
+  /* Ô nhập nằm dưới vùng cuộn (sticky, không đè lên), nên chỉ cần khoảng thở nhỏ ở cuối. */
+  padding: 24px 0 24px;
 }
 
 .chat-message {
@@ -1744,10 +1745,6 @@ summary:focus-visible {
 
   .chat-scroll-area {
     padding: 0 12px;
-  }
-
-  .chat-messages-list {
-    padding-bottom: 178px;
   }
 
   .chat-message-inner {

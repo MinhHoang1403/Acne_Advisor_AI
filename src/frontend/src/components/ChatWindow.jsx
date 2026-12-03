@@ -24,7 +24,6 @@ export default function ChatWindow({
   backendOnline = true,
 }) {
   const scrollAreaRef = useRef(null);
-  const messagesEndRef = useRef(null);
   const isNearBottomRef = useRef(true);
   const prevHistoryLenRef = useRef(chatHistory.length);
   const [showScrollBottom, setShowScrollBottom] = useState(false);
@@ -199,8 +198,6 @@ export default function ChatWindow({
                 </div>
               </div>
             )}
-
-            <div ref={messagesEndRef} style={{ height: '16px' }} />
           </div>
         )}
       </div>
