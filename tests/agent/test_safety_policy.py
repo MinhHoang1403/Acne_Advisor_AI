@@ -920,7 +920,7 @@ def test_emergency_isotretinoin_symptoms_are_not_masked_by_pregnancy_rule(query:
 
 
 # --- Khái quát hóa luật an toàn (khái niệm ghép không thứ tự, từ vựng theo nguồn) ---
-# Câu trong các test dưới đây KHÔNG lấy từ evaluation/safety_adversarial_holdout.json để
+# Câu trong các test dưới đây KHÔNG lấy từ bộ đo an toàn held-out (tag eval-archive) để
 # bộ held-out vẫn là phép đo độc lập.
 
 
@@ -993,7 +993,7 @@ def test_symptom_report_ending_with_is_it_dangerous_still_triggers() -> None:
 
 
 # Hồi quy cho các lỗi lần đánh giá RAGAS 2026-11-30 chỉ ra. Câu kiểm tra viết mới,
-# không trùng câu trong evaluation/dataset.json để bộ benchmark vẫn độc lập.
+# không trùng câu trong bộ benchmark (tag eval-archive) để bộ benchmark vẫn độc lập.
 @pytest.mark.parametrize(
     ("query", "rule_id"),
     [

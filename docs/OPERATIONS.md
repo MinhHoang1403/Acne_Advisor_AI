@@ -99,9 +99,9 @@ make Compose restart a container, and provider faults must not trigger restart l
 
 Gemini credentials are injected from ignored `.env` at container creation. Parser
 and evaluator keys are blanked in the API environment. Langfuse export follows
-`LANGFUSE_ENABLED` from `.env` and targets the project's own optional stack
-(`docker/compose.observability.yml`, `DOCKER_LANGFUSE_BASE_URL`, default
-`http://host.docker.internal:3001`); see `docs/OBSERVABILITY.md`. Bounded JSONL
+`LANGFUSE_ENABLED` from `.env` and targets the machine-wide shared Langfuse stack
+(`C:\Langfuse`, outside this repository; `DOCKER_LANGFUSE_BASE_URL`, default
+`http://host.docker.internal:3000`); see `docs/OBSERVABILITY.md`. Bounded JSONL
 diagnostics deliberately use the ephemeral read-only-root tmpfs `/tmp/acne-traces`
 and do not survive a container restart; Langfuse is the persistent trace store. `docker compose logs` captures application stdout/stderr with rotation.
 API access logs are disabled to avoid recording session paths. Docker access itself
@@ -408,7 +408,7 @@ On 25 October 2026 the existing environment could import `select` and Torch CUDA
 again; no security policy or system DLL was changed by this task. Keep checking
 this separately from the Linux API image and GitHub Windows CI. Docker operation
 does not repair or prove the underlying Windows security policy. Quantitative
-evaluation runs locally via `evaluation/ragas_evaluation.ipynb` and is not needed
+evaluation (being rebuilt under `evaluation/`) runs locally and is not needed
 to start the application.
 
 `.env`, provider secrets, caches, databases, snapshots and generated reports

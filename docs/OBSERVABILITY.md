@@ -63,7 +63,7 @@ giới hạn tối đa 20 phần tử cho mỗi observation.
 ```dotenv
 OBSERVABILITY_ENABLED=true
 LANGFUSE_ENABLED=true
-LANGFUSE_BASE_URL=http://localhost:3001
+LANGFUSE_BASE_URL=http://localhost:3000
 LANGFUSE_PUBLIC_KEY=pk-lf-...
 LANGFUSE_SECRET_KEY=sk-lf-...
 LANGFUSE_TRACING_ENVIRONMENT=local
@@ -77,11 +77,33 @@ SDK chỉ khởi tạo lazy khi có request cần trace. Request path không g�
 `flush` hay network probe đồng bộ. SDK dùng batch bất đồng bộ; `flush` chỉ dùng ở smoke
 test hoặc bước operator, còn `shutdown` chạy ở lifecycle shutdown của ứng dụng.
 
-## Khởi động Langfuse self-host cục bộ
+## Langfuse dùng chung trên máy
 
-Stack tùy chọn nằm ở `docker/compose.observability.yml`, tách volume khỏi PostgreSQL,
-Redis và Qdrant của ứng dụng. Mọi image đều pin cả version và digest; không dùng
-`latest`.
+Trace gửi tới bộ Langfuse self-host **dùng chung cho mọi dự án** trên máy, đặt ngoài repo
+ở `C:\Langfuse` (Compose project `langfuse`, hướng dẫn trong `C:\Langfuse\README.md`).
+Acne Advisor AI có project riêng "Acne Advisor AI" trong bộ này.
+
+- UI: `http://localhost:3000`. Readiness có kiểm tra database:
+  `http://localhost:3000/api/public/health?failIfDatabaseUnavailable=true`.
+- Chạy trên máy: `LANGFUSE_BASE_URL=http://localhost:3000`. Backend Docker dùng
+  `DOCKER_LANGFUSE_BASE_URL` (mặc định `http://host.docker.internal:3000`).
+- `LANGFUSE_PUBLIC_KEY`/`LANGFUSE_SECRET_KEY` trong `.env` là cặp khóa tạo trong UI:
+  project → Settings → API Keys.
+- Đổi `.env` xong phải tạo lại container (`docker compose up -d --no-build backend`);
+  `docker compose restart` giữ biến môi trường cũ.
+
+Langfuse v4 chạy chế độ `events_only`: tra cứu observation qua
+`GET /api/public/v2/observations?traceId=...`; endpoint `/api/public/traces/{id}` không
+còn khả dụng. `/health` không probe mạng, nên `accepting_events` chỉ xác nhận event đã
+vào batch; lỗi gửi thật nằm trong log `opentelemetry.exporter` của backend.
+
+## Bộ Langfuse riêng (smoke test hoặc máy không có bộ dùng chung)
+
+`docker/compose.observability.yml` dựng một bộ Langfuse riêng, tách volume khỏi
+PostgreSQL, Redis và Qdrant của ứng dụng, cổng mặc định 3001 để không tranh với bộ dùng
+chung. Smoke test tự dùng tệp này; chỉ tự bật thủ công khi máy không có bộ dùng chung
+(khi đó trỏ `LANGFUSE_BASE_URL`/`DOCKER_LANGFUSE_BASE_URL` sang cổng 3001). Mọi image đều
+pin cả version và digest; không dùng `latest`.
 
 Tạo file `.env.langfuse.local` đã được ignore. Sinh từng secret riêng với PowerShell:
 
@@ -126,17 +148,7 @@ docker compose --env-file .env.langfuse.local `
   -f docker/compose.observability.yml ps
 ```
 
-UI: `http://localhost:3001`. Readiness có kiểm tra database:
-`http://localhost:3001/api/public/health?failIfDatabaseUnavailable=true`.
-
-Ứng dụng phải trỏ vào đúng stack này: `LANGFUSE_BASE_URL=http://localhost:3001` khi chạy
-trên máy, còn backend Docker dùng `DOCKER_LANGFUSE_BASE_URL` (mặc định
-`http://host.docker.internal:3001`). `LANGFUSE_PUBLIC_KEY`/`LANGFUSE_SECRET_KEY` trong
-`.env` là cặp khóa của project đã khởi tạo. Langfuse v4 chạy chế độ `events_only`: tra
-cứu observation qua `GET /api/public/v2/observations?traceId=...`; endpoint
-`/api/public/traces/{id}` không còn khả dụng. `/health` không probe mạng, nên
-`accepting_events` chỉ xác nhận event đã vào batch; lỗi gửi thật nằm trong log
-`opentelemetry.exporter` của backend.
+UI của bộ riêng: `http://localhost:3001`.
 
 Để dừng mà vẫn giữ dữ liệu:
 
@@ -173,7 +185,7 @@ JSONL sink không bị phụ thuộc vào Langfuse.
 ## Evaluation scores
 
 `submit_evaluation_score(request_id, name, value)` chỉ nhận số hữu hạn và đúng một
-trong sáu metric đánh giá chính thức hiện hành của project (RAGAS, xem `evaluation/README.md`):
+trong sáu metric đánh giá chính thức hiện hành của project (RAGAS; bộ đánh giá đang được dựng lại trong `evaluation/`):
 
 - `Faithfulness`
 - `Answer Relevancy`

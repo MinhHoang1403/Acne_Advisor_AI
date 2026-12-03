@@ -1,4 +1,7 @@
-# Optional local Langfuse stack. It is isolated from the application databases.
+# Bộ Langfuse riêng, tách khỏi cơ sở dữ liệu của ứng dụng. Ứng dụng mặc định gửi trace tới
+# bộ Langfuse dùng chung trên máy (C:\Langfuse, cổng 3000); tệp này phục vụ
+# scripts/smoke_langfuse_observability.py (project tạm, tự xóa) hoặc máy không có bộ dùng chung.
+# Cổng mặc định 3001 để không tranh cổng với bộ dùng chung.
 # Create an ignored .env.langfuse.local with strong values before starting it.
 name: acne-advisor-observability
 

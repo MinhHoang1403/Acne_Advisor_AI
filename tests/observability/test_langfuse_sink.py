@@ -224,7 +224,7 @@ def test_settings_require_master_and_langfuse_toggles(monkeypatch):
 def test_settings_require_all_credentials(monkeypatch):
     monkeypatch.setenv("OBSERVABILITY_ENABLED", "true")
     monkeypatch.setenv("LANGFUSE_ENABLED", "true")
-    monkeypatch.setenv("LANGFUSE_BASE_URL", "http://localhost:3001")
+    monkeypatch.setenv("LANGFUSE_BASE_URL", "http://localhost:3000")
     monkeypatch.delenv("LANGFUSE_SECRET_KEY", raising=False)
 
     assert LangfuseSettings.from_environment().configured is False

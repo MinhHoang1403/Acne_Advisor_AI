@@ -60,7 +60,8 @@ services:
       # A missing optional local model must not veto the primary Gemini service.
       LLM_PROVIDER_FALLBACK_ENABLED: "${DOCKER_LLM_PROVIDER_FALLBACK_ENABLED:-false}"
       LANGFUSE_ENABLED: "${LANGFUSE_ENABLED:-false}"
-      LANGFUSE_BASE_URL: "${DOCKER_LANGFUSE_BASE_URL:-http://host.docker.internal:3001}"
+      # Mặc định gửi trace tới bộ Langfuse dùng chung trên máy (C:\Langfuse, cổng 3000).
+      LANGFUSE_BASE_URL: "${DOCKER_LANGFUSE_BASE_URL:-http://host.docker.internal:3000}"
       LLAMA_CLOUD_API_KEY: ""
       OPENAI_API_KEY: ""
       RELEASE_READINESS_TEST_MODE: ""

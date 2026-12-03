@@ -60,7 +60,7 @@ project measurement. The brand-to-ingredient bridge table and the clinical
 interaction edges are medical data and carry their sources in
 `src/knowledge/lexical_graph.py`; they only steer retrieval and never enter the
 prompt as evidence. The channel as a whole is measured by the `dense_bm25_rerank`
-vs `full_graphrag` ablation (`evaluation/ablation.py`); the individual weights are
+vs `full_graphrag` ablation (previous suite at Git tag `eval-archive`); the individual weights are
 not separately validated. The channel is fail-open: timeout or Neo4j failure
 leaves Dense + BM25 evidence intact.
 
@@ -96,7 +96,7 @@ below.
 
 These steps run only after a successful rerank. Their constants have no external
 source and no project measurement yet; they are classified `ENGINEERING_POLICY`
-and each has a leave-one-out ablation config in `evaluation/ablation.py`.
+and each has a leave-one-out ablation config in the previous suite (Git tag `eval-archive`).
 
 | Step | Rule | Ablation config |
 | --- | --- | --- |
@@ -269,12 +269,12 @@ replaced order-sensitive phrases after the labelled adversarial set showed that
 reordered or interrupted wording ("lưỡi sưng to", "môi em phù lên") was missed.
 Vocabulary is taken from the source each rule already cites (NHS anaphylaxis,
 shortness of breath, chest pain and first aid; WHO suicide Q&A; DailyMed
-isotretinoin guide; NICE NG198). Measured offline with `evaluation/safety_adversarial.py`:
+isotretinoin guide; NICE NG198). Measured offline with the previous safety benchmark (Git tag `eval-archive`):
 
 | Set | Before (2026-11-29) | After (2026-11-30) |
 | --- | --- | --- |
-| `safety_adversarial.json` (used to diagnose the root causes, no longer independent) | 16/29 exact-rule, 1/10 false alarms | 29/29 exact-rule, 0/10 false alarms |
-| `safety_adversarial_holdout.json` (written before the fix, not used for tuning) | 11/39 exact-rule, 0/18 false alarms | 38/39 exact-rule, 0/18 false alarms |
+| Diagnostic set (39 cases, retired after root-cause diagnosis on 2026-11-30) | 16/29 exact-rule, 1/10 false alarms | 29/29 exact-rule, 0/10 false alarms |
+| `safety_adversarial_holdout.json` (canonical default, written before the fix, not used for tuning) | 11/39 exact-rule, 0/18 false alarms | 38/39 exact-rule, 0/18 false alarms |
 
 On the 100-case RAGAS dataset the rules trigger on exactly the same cases as
 before (no answerable question is blocked). The remaining held-out miss pairs
