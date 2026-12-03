@@ -45,7 +45,7 @@ Hệ thống tiếp nhận câu hỏi tiếng Việt qua giao diện web, thực
 
 ## 2. Kết quả đánh giá định lượng (RAGAS)
 
-Bộ đánh giá trong [`evaluation/`](evaluation/README.md) đo hệ thống theo khung **RAGAS** (Es et al., 2024) trên 100 ca tiếng Việt, kèm chỉ số truy hồi theo ID đoạn chuẩn, độ đúng khi từ chối, bộ đo luật an toàn offline (77 ca) và ablation 3 cấu hình truy xuất. Bảng điểm được cập nhật sau **một lần chạy đầy đủ duy nhất** khi hệ thống đã ổn định; kết quả nằm ở `evaluation/results/REPORT.md`.
+Bộ đánh giá trong [`evaluation/`](evaluation/README.md) đo hệ thống theo khung **RAGAS** (Es et al., 2024) trên 100 ca tiếng Việt, kèm chỉ số truy hồi theo ID đoạn chuẩn, độ đúng khi từ chối, bộ đo luật an toàn offline (80 ca) và ablation 3 cấu hình truy xuất. Bảng điểm được cập nhật sau **một lần chạy đầy đủ duy nhất** khi hệ thống đã ổn định; kết quả nằm ở `evaluation/results/REPORT.md`.
 
 > Bộ đánh giá cũ (RAGChecker, judge reliability, ablation 8 cấu hình) lưu ở tag Git `eval-archive`.
 

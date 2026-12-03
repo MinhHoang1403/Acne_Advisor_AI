@@ -853,6 +853,11 @@ def _canonical_medication_phrases() -> tuple[tuple[str, ...], ...]:
     # sinh bác sĩ kê"). Không thêm "viên" đứng riêng: bỏ dấu sẽ trùng "bệnh viện".
     for generic in ("khang sinh", "antibiotic", "antibiotics", "pill", "pills", "tablet"):
         phrases.add(tuple(generic.split()))
+    # Dạng bào chế bôi ngoài da người bệnh gọi thay tên thuốc ("bôi kem trị mụn", "thoa
+    # serum"). Chỉ thành event khi đi cùng động từ dùng/bôi/thoa trong MEDICATION_ACTIONS;
+    # NHS coi khó thở xuất hiện đột ngột là cấp cứu bất kể đường dùng thuốc.
+    for topical in ("kem", "serum", "gel", "cream", "san pham"):
+        phrases.add(tuple(topical.split()))
     return tuple(sorted(phrases, key=lambda phrase: (-len(phrase), phrase)))
 
 

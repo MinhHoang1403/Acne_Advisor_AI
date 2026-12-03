@@ -2,7 +2,7 @@
 
 Bộ ``safety_holdout.json`` có hai phần, báo cáo tách riêng:
 - ``holdout``: 57 ca viết trước khi sửa luật, không dùng để tinh chỉnh — phép đo độc lập.
-- ``regression``: 20 ca viết sau đợt sửa lỗi (ngôi thứ ba, cách hỏi "tại sao") để khóa hành vi.
+- ``regression``: 23 ca viết sau đợt sửa lỗi (ngôi thứ ba, cách hỏi "tại sao", sản phẩm bôi) để khóa hành vi.
 """
 
 from __future__ import annotations
