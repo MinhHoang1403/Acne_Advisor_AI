@@ -1,8 +1,7 @@
 """Điều phối Dense/BM25/Neo4j Graph, RRF, local reranking và whole-chunk packing.
 
 Data flow của một lần retrieval:
-``query -> Dense, BM25 và Graph song song -> RRF -> reranker -> các bước sau rerank
-(mở rộng bảng NEXT_CHUNK, sắp xếp theo độ phủ điểm neo, lọc đuôi) -> packer -> evidence``.
+``query -> Dense, BM25 và Graph song song -> RRF -> reranker -> packer -> evidence``.
 Project gửi query tới Gemini để nhận Dense vector; Qdrant thực thi cosine search
 và BM25 search; Neo4j trả các ``KnowledgeChunk`` khớp điểm neo của câu hỏi; Python
 hợp nhất rank và áp resource budget cho context.

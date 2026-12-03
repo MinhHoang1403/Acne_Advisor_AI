@@ -26,8 +26,8 @@ def test_nice_source_provenance_is_disclosed_in_registry_and_docs() -> None:
     )
     records = {record["source_id"]: record for record in registry["sources"]}
     nice = records["nice_ng198_2026_08"]
-    data_pipeline = Path("docs/DATA_PIPELINE.md").read_text(encoding="utf-8")
-    references = Path("docs/REFERENCES.md").read_text(encoding="utf-8")
+    data_pipeline = Path("docs/ARCHITECTURE.md").read_text(encoding="utf-8")
+    references = Path("docs/METHODS_AND_FORMULAS.md").read_text(encoding="utf-8")
     source_manifest = yaml.safe_load(
         Path("data/sources/manifest.yaml").read_text(encoding="utf-8")
     )
@@ -70,7 +70,7 @@ def test_method_traceability_covers_methods_and_technical_standards() -> None:
         Path("data/method_sources.json").read_text(encoding="utf-8")
     )
     records = {record["source_id"]: record for record in registry["sources"]}
-    traceability = Path("docs/METHOD_TRACEABILITY.md").read_text(encoding="utf-8")
+    traceability = Path("docs/METHODS_AND_FORMULAS.md").read_text(encoding="utf-8")
     required = {
         "qdrant_cosine_search_2026",
         "cormack_clarke_buettcher_rrf_2009",
