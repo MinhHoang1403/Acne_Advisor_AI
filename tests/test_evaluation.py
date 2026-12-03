@@ -5,7 +5,13 @@ from __future__ import annotations
 import pytest
 
 from evaluation.ablation import ablation_queries, ir_metrics
-from evaluation.collect import build_record, context_ids, first_attempt_query, llm_call_count
+from evaluation.collect import (
+    build_record,
+    context_ids,
+    first_attempt_query,
+    is_transient_failure,
+    llm_call_count,
+)
 from evaluation.common import DATASET_PATH, bootstrap_ci, describe, load_dataset
 from evaluation.report import build_summary, render_markdown
 from evaluation.safety import evaluate_safety_cases, load_safety_cases
@@ -217,3 +223,11 @@ async def test_scoring_checkpoint_keeps_cached_cases_not_yet_reached(tmp_path, m
     monkeypatch.setattr(pathlib.Path, "write_text", spy)
     await score_records([record("A"), record("B")], checkpoint=checkpoint, use_judge=False, verbose=False)
     assert seen[0] == ["A", "B"]
+
+
+def test_provider_retry_exhaustion_is_transient() -> None:
+    error = "RetryExhaustedError: Retry exhausted for provider gemini:gemini-3.5-flash-lite."
+    assert is_transient_failure({}, error)
+    assert is_transient_failure({}, "ClientError: 429 RESOURCE_EXHAUSTED")
+    assert not is_transient_failure({}, "ValueError: bad input")
+    assert not is_transient_failure({"fallback_reason_code": None}, None)
