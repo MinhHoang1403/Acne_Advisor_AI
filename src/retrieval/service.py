@@ -40,8 +40,6 @@ from src.database.vector_store import QdrantVectorStore, embed_query
 from src.quality.safe_fallback import sanitize_fallback_reason
 from src.retrieval.context_packer import pack_context, packed_context_to_response_contexts
 from src.retrieval.contracts import (
-    RERANK_PRUNE_MIN_SCORE_DEFAULT,
-    RERANK_PRUNE_RELATIVE_RATIO_DEFAULT,
     RETRIEVAL_CONTEXT_MAX_CHARS_DEFAULT,
     NormalizedQuery,
     RetrievedCandidate,
@@ -49,7 +47,6 @@ from src.retrieval.contracts import (
 )
 from src.retrieval.graph_retriever import (
     GRAPH_RAG_ENABLED_DEFAULT,
-    GRAPH_RAG_WEIGHT_DEFAULT,
     GraphSearchResult,
     Neo4jGraphStore,
 )
@@ -66,8 +63,9 @@ logger = logging.getLogger(__name__)
 RRF_K = 60
 RRF_DENSE_WEIGHT = 1.0
 RRF_BM25_WEIGHT = 1.0
-RRF_GRAPH_WEIGHT = GRAPH_RAG_WEIGHT_DEFAULT
-# Đây là engineering parameters cho rank fusion đa kênh, không phải confidence threshold.
+RRF_GRAPH_WEIGHT = 1.0
+# RRF gốc (Cormack et al., SIGIR 2009) cộng 1/(k + rank) với k = 60 và mọi kênh ngang nhau;
+# ablation 80 ca cho thấy trọng số graph 0.85 không đổi Recall@Pack nên dùng 1:1:1.
 
 _process_reranker: CandidateScorer | None = None
 _process_reranker_settings: RerankerSettings | None = None
@@ -167,9 +165,7 @@ class EvidenceRetriever:
             "RETRIEVAL_CONTEXT_MAX_CHARS", RETRIEVAL_CONTEXT_MAX_CHARS_DEFAULT, 512, 20000
         )
         effective_graph_weight = (
-            float(graph_weight)
-            if graph_weight is not None
-            else _bounded_float_env("GRAPH_RAG_WEIGHT", RRF_GRAPH_WEIGHT, 0.0, 3.0)
+            float(graph_weight) if graph_weight is not None else RRF_GRAPH_WEIGHT
         )
         retained_candidates = _load_retained_candidates(
             retained_retrieval_candidates,
@@ -181,16 +177,21 @@ class EvidenceRetriever:
         # Dense, BM25 và Neo4j Graph hoàn toàn độc lập nên chạy đồng thời. Mỗi coroutine
         # được bọc bằng timeout riêng; ``return_exceptions=True`` đảm bảo lỗi một kênh
         # không hủy bỏ chứng cứ hợp lệ từ các kênh còn lại.
+        channel_timings: dict[str, float] = {}
         dense_task = asyncio.create_task(
             _run_channel_with_timeout(
                 self._dense_search(clean_query, candidate_limit),
                 timeout_seconds,
+                timings=channel_timings,
+                name="dense",
             )
         )
         bm25_task = asyncio.create_task(
             _run_channel_with_timeout(
                 self._vector_store.search_sparse(clean_query, top_k=candidate_limit),
                 timeout_seconds,
+                timings=channel_timings,
+                name="bm25",
             )
         )
         if self._graph_enabled and self._graph_store is not None:
@@ -205,6 +206,8 @@ class EvidenceRetriever:
                         kb_version=active_kb_id,
                     ),
                     graph_timeout_seconds,
+                    timings=channel_timings,
+                    name="graph",
                 )
             )
             dense_result, bm25_result, graph_raw_result = await asyncio.gather(
@@ -305,63 +308,17 @@ class EvidenceRetriever:
                 rerank_outcome.fallback_reason,
             )
 
-        # Mở rộng có kiểm soát qua cạnh NEXT_CHUNK cho các đoạn bảng biểu đạt điểm cao
-        # để tránh làm đứt gãy phần tiếp nối của bảng phác đồ / liều dùng lâm sàng.
+        # Đóng gói thẳng theo thứ tự cross-encoder. Ablation 80 ca: bỏ lọc đuôi theo điểm
+        # rerank tăng Recall@Pack 0.750 -> 0.775; NEXT_CHUNK và sắp theo độ phủ điểm neo
+        # không đổi kết quả nên đã gỡ.
         reranked_candidates = list(rerank_outcome.candidates)
-        expanded_neighbor_ids: list[str] = []
-        if (
-            self._graph_enabled
-            and self._graph_store is not None
-            and not isinstance(graph_raw_result, BaseException)
-            and self._reranker_settings.enabled
-            and not rerank_outcome.fallback_used
-            and reranked_candidates
-            and _bool_env("GRAPH_RAG_NEIGHBOR_EXPANSION_ENABLED", True)
-        ):
-            reranked_candidates, expanded_neighbor_ids = await self._expand_adjacent_table_candidates(
-                query=effective_rerank_query,
-                reranked_candidates=reranked_candidates,
-                scorer=scorer,
-                retrieval_attempt=retrieval_attempt,
-            )
-
-        reordered_candidates = reranked_candidates
-        if (
-            self._graph_enabled
-            and graph_results
-            and rerank_outcome.status in {"succeeded", "ok"}
-            and not rerank_outcome.fallback_used
-            # Công tắc riêng để ablation đo đóng góp của bước sắp xếp theo độ phủ điểm neo.
-            and _bool_env("GRAPH_RAG_ANCHOR_COVERAGE_ENABLED", True)
-        ):
-            reordered_candidates = _reorder_for_graph_anchor_coverage(
-                reranked_candidates,
-                top_k=context_items,
-            )
-
-        packed_input_candidates = _prune_low_relevance_reranked_candidates(
-            reordered_candidates,
-            rerank_status=rerank_outcome.status,
-            min_score=_bounded_float_env(
-                "RETRIEVAL_RERANK_MIN_SCORE", RERANK_PRUNE_MIN_SCORE_DEFAULT, 0.0, 1.0
-            ),
-            relative_ratio=_bounded_float_env(
-                "RETRIEVAL_RERANK_RELATIVE_RATIO", RERANK_PRUNE_RELATIVE_RATIO_DEFAULT, 0.0, 1.0
-            ),
-        )
-        kept_after_prune_ids = {item.candidate_id for item in packed_input_candidates}
-        pruned_low_score_ids = {
-            item.candidate_id
-            for item in reordered_candidates
-            if item.candidate_id not in kept_after_prune_ids
-        }
         normalized = NormalizedQuery(
             original_query=rerank_query or query,
             normalized_text=effective_rerank_query,
         )
         packed = pack_context(
             normalized,
-            packed_input_candidates,
+            reranked_candidates,
             max_items=context_items,
             max_chars=context_chars,
         )
@@ -390,8 +347,16 @@ class EvidenceRetriever:
             retrieval_status = "no_evidence"
 
         channels_trace: dict[str, Any] = {
-            "dense": {"count": len(dense_results), "error": _error_name(dense_result)},
-            "bm25": {"count": len(bm25_results), "error": _error_name(bm25_result)},
+            "dense": {
+                "count": len(dense_results),
+                "error": _error_name(dense_result),
+                "elapsed_ms": channel_timings.get("dense_ms"),
+            },
+            "bm25": {
+                "count": len(bm25_results),
+                "error": _error_name(bm25_result),
+                "elapsed_ms": channel_timings.get("bm25_ms"),
+            },
         }
         candidate_trace: dict[str, Any] = {
             "dense": _channel_candidate_trace(dense_results),
@@ -411,16 +376,11 @@ class EvidenceRetriever:
                 "error": _error_name(graph_raw_result),
                 "anchors": graph_anchors,
                 "paths": graph_paths,
-                "expanded_neighbors": expanded_neighbor_ids,
             }
             candidate_trace["graph"] = _channel_candidate_trace(graph_results)
             rrf_trace["graph_weight"] = effective_graph_weight
 
-        candidate_trace["fused"] = _fused_candidate_trace(
-            reranked_candidates,
-            packed,
-            pruned_ids=pruned_low_score_ids,
-        )
+        candidate_trace["fused"] = _fused_candidate_trace(reranked_candidates, packed)
 
         architecture_name = retrieval_architecture_name(
             graph_enabled=self._graph_enabled,
@@ -439,7 +399,7 @@ class EvidenceRetriever:
             "channels": channels_trace,
             "rrf": rrf_trace,
             "fused_candidate_count": len(fused),
-            "eligible_candidate_count": len(candidates) + len(expanded_neighbor_ids),
+            "eligible_candidate_count": len(candidates),
             "reranker": {
                 "enabled": rerank_outcome.enabled,
                 "status": rerank_outcome.status,
@@ -509,109 +469,10 @@ class EvidenceRetriever:
                 "timings": {
                     "retrieval_total_ms": elapsed_ms,
                     "reranker_ms": rerank_outcome.elapsed_ms,
-                    **({"graph_ms": graph_elapsed_ms} if graph_elapsed_ms is not None else {}),
+                    **channel_timings,
                 },
             },
         )
-
-    async def _expand_adjacent_table_candidates(
-        self,
-        *,
-        query: str,
-        reranked_candidates: list[RetrievedCandidate],
-        scorer: CandidateScorer | None,
-        retrieval_attempt: int,
-    ) -> tuple[list[RetrievedCandidate], list[str]]:
-        """Mở rộng và chấm điểm chéo các đoạn bảng biểu kế cận qua cạnh NEXT_CHUNK."""
-
-        if self._graph_store is None or not reranked_candidates:
-            return reranked_candidates, []
-
-        raw_top = reranked_candidates[0].rerank_score
-        if not isinstance(raw_top, (int, float)) or not (0.0 <= float(raw_top) <= 1.0):
-            return reranked_candidates, []
-        top_score = float(raw_top)
-        if top_score < 0.35:
-            return reranked_candidates, []
-
-        table_seeds = [
-            item.candidate_id
-            for item in reranked_candidates[:3]
-            if isinstance(item.rerank_score, (int, float))
-            and 0.35 <= float(item.rerank_score) <= 1.0
-            and str(item.payload.get("content_kind") or "") == "table"
-        ]
-        if not table_seeds:
-            return reranked_candidates, []
-
-        existing_ids = {item.candidate_id for item in reranked_candidates}
-        try:
-            from src.knowledge.versioning import resolve_active_knowledge_build_id
-
-            neighbor_dicts = await _run_channel_with_timeout(
-                self._graph_store.fetch_adjacent_table_chunks(
-                    table_seeds,
-                    exclude_ids=existing_ids,
-                    kb_version=resolve_active_knowledge_build_id(),
-                    limit=3,
-                ),
-                2.5,
-            )
-        except Exception as exc:
-            logger.debug("Graph neighbor table expansion skipped safely: %s", exc.__class__.__name__)
-            return reranked_candidates, []
-
-        if not neighbor_dicts:
-            return reranked_candidates, []
-
-        base_rank = len(reranked_candidates)
-        raw_neighbors = [
-            _candidate_with_attempt_metadata(
-                _to_candidate(item, base_rank + idx).model_copy(
-                    update={"debug": {"graph_neighbor_expanded": True}}
-                ),
-                retrieval_attempt,
-            )
-            for idx, item in enumerate(neighbor_dicts, 1)
-        ]
-        neighbor_rerank = await rerank_candidates(
-            query,
-            raw_neighbors,
-            scorer=scorer,
-            enabled=self._reranker_settings.enabled,
-            configured_model=self._reranker_settings.model_name,
-        )
-        if neighbor_rerank.fallback_used:
-            return reranked_candidates, []
-
-        keep_threshold = max(0.28, top_score * 0.40)
-        accepted_neighbors: list[RetrievedCandidate] = []
-        for cand in neighbor_rerank.candidates:
-            cid = cand.candidate_id.strip()
-            if (
-                cid
-                and cid not in existing_ids
-                and isinstance(cand.rerank_score, (int, float))
-                and float(cand.rerank_score) >= keep_threshold
-            ):
-                existing_ids.add(cid)
-                accepted_neighbors.append(cand)
-        if not accepted_neighbors:
-            return reranked_candidates, []
-
-        combined = sorted(
-            [*reranked_candidates, *accepted_neighbors],
-            key=lambda item: (
-                -float(item.rerank_score if item.rerank_score is not None else -1.0),
-                item.rank or 1_000_000,
-                item.candidate_id,
-            ),
-        )
-        reindexed = [
-            item.model_copy(update={"rerank_rank": idx})
-            for idx, item in enumerate(combined, 1)
-        ]
-        return reindexed, [item.candidate_id for item in accepted_neighbors]
 
     async def _dense_search(self, query: str, limit: int) -> list[dict[str, Any]]:
         """Nhận vector từ Gemini rồi yêu cầu Qdrant thực thi cosine search."""
@@ -876,8 +737,6 @@ def _channel_candidate_trace(items: list[dict[str, Any]]) -> list[dict[str, Any]
 def _fused_candidate_trace(
     candidates: list[RetrievedCandidate],
     packed: Any,
-    *,
-    pruned_ids: set[str] | None = None,
 ) -> list[dict[str, Any]]:
     """Expose RRF and packer outcomes for diagnostics without changing selection."""
 
@@ -887,8 +746,6 @@ def _fused_candidate_trace(
         for entry in packed.debug.get("dropped") or []
         if isinstance(entry, dict)
     }
-    for cid in pruned_ids or set():
-        dropped_by_id.setdefault(cid, "low_rerank_score")
     not_examined_by_id = {
         str(entry.get("candidate_id") or ""): str(entry.get("reason") or "")
         for entry in packed.debug.get("not_examined") or []
@@ -915,7 +772,6 @@ def _fused_candidate_trace(
                 "dense_rank": candidate.debug.get("dense_rank"),
                 "bm25_rank": candidate.debug.get("bm25_rank"),
                 "graph_rank": candidate.debug.get("graph_rank"),
-                "graph_neighbor_expanded": bool(candidate.debug.get("graph_neighbor_expanded")),
                 "seen_in_attempts": list(candidate.debug.get("seen_in_attempts") or []),
                 "rank_by_attempt": dict(candidate.debug.get("rank_by_attempt") or {}),
                 "source_id": _source_id(payload),
@@ -947,10 +803,21 @@ def _channel_or_warning(name: str, value: Any, warnings: list[str]) -> list[dict
     return list(value or [])
 
 
-async def _run_channel_with_timeout(channel: Any, timeout_seconds: float) -> Any:
-    """Give one retrieval channel an independent finite outcome."""
+async def _run_channel_with_timeout(
+    channel: Any,
+    timeout_seconds: float,
+    *,
+    timings: dict[str, float] | None = None,
+    name: str = "",
+) -> Any:
+    """Chạy một kênh với timeout riêng và ghi thời gian thực của kênh đó (kể cả khi lỗi)."""
 
-    return await asyncio.wait_for(channel, timeout=timeout_seconds)
+    started = time.perf_counter()
+    try:
+        return await asyncio.wait_for(channel, timeout=timeout_seconds)
+    finally:
+        if timings is not None and name:
+            timings[f"{name}_ms"] = round((time.perf_counter() - started) * 1000, 3)
 
 
 def _error_name(value: Any) -> str | None:
@@ -965,39 +832,6 @@ def _source_id(payload: dict[str, Any]) -> str:
         or payload.get("document_id")
         or ""
     ).strip()
-
-
-def _prune_low_relevance_reranked_candidates(
-    candidates: list[RetrievedCandidate],
-    *,
-    rerank_status: str,
-    min_score: float = RERANK_PRUNE_MIN_SCORE_DEFAULT,
-    relative_ratio: float = RERANK_PRUNE_RELATIVE_RATIO_DEFAULT,
-    min_keep: int = 2,
-) -> list[RetrievedCandidate]:
-    """Loại bỏ các đoạn nhiễu ở đuôi danh sách sau khi cross-encoder chấm điểm thấp.
-
-    ``rerank_candidates`` trả về ``status="succeeded"`` khi chấm thành công. Chỉ lọc
-    khi toàn bộ điểm nằm trong thang xác suất sigmoid ``[0.0, 1.0]`` với ứng viên đầu
-    bảng đủ tin cậy (``top_score >= min_score``), luôn giữ tối thiểu ``min_keep`` đoạn.
-    """
-
-    if rerank_status not in {"succeeded", "ok"} or len(candidates) <= min_keep or min_score <= 0.0:
-        return candidates
-    scores = [item.rerank_score for item in candidates]
-    if not all(isinstance(score, (int, float)) and 0.0 <= float(score) <= 1.0 for score in scores):
-        return candidates
-    top_score = float(scores[0])  # type: ignore[arg-type]
-    if top_score < min_score:
-        return candidates
-
-    threshold = max(min_score, top_score * relative_ratio)
-    kept: list[RetrievedCandidate] = []
-    for idx, item in enumerate(candidates):
-        score = float(item.rerank_score)  # type: ignore[arg-type]
-        if idx < min_keep or score >= threshold:
-            kept.append(item)
-    return kept
 
 
 def _augment_rerank_query_with_brand_ingredients(
@@ -1030,80 +864,6 @@ def _augment_rerank_query_with_brand_ingredients(
     if not brand_ingredients:
         return query
     return f"{query} ({', '.join(brand_ingredients)})"
-
-
-def _candidate_graph_tokens(candidate: RetrievedCandidate) -> set[str]:
-    evidence = candidate.payload.get("graph_evidence")
-    if not isinstance(evidence, dict):
-        return set()
-    tokens: set[str] = set()
-    for key in ("matched_entities", "matched_facets", "expanded_paths"):
-        for item in evidence.get(key) or ():
-            if item:
-                tokens.add(str(item))
-    return tokens
-
-
-def _reorder_for_graph_anchor_coverage(
-    candidates: list[RetrievedCandidate],
-    *,
-    top_k: int,
-) -> list[RetrievedCandidate]:
-    """Tối ưu độ phủ đa điểm neo (Submodular Anchor Coverage) cho tập ứng viên đã qua BGE Reranker.
-
-    Giữ nguyên ứng viên hạng #1 của Cross-Encoder để bảo toàn độ chính xác đỉnh, sau đó
-    ưu tiên vừa phải các ứng viên đạt chuẩn liên quan của BGE nhưng bao phủ thêm thực thể,
-    tương tác hoặc chống chỉ định từ đồ thị Neo4j chưa xuất hiện ở các đoạn phía trên.
-    """
-
-    if len(candidates) <= 2 or top_k <= 1:
-        return candidates
-    scores = [item.rerank_score for item in candidates]
-    if not all(isinstance(s, (int, float)) and 0.0 <= float(s) <= 1.0 for s in scores):
-        return candidates
-
-    top_score = float(scores[0])  # type: ignore[arg-type]
-    if top_score < 0.25:
-        return candidates
-
-    eligibility_floor = max(0.18, top_score * 0.22)
-    all_universe_tokens: set[str] = set()
-    tokens_by_id: dict[str, set[str]] = {}
-    for cand in candidates:
-        toks = _candidate_graph_tokens(cand)
-        tokens_by_id[cand.candidate_id] = toks
-        all_universe_tokens.update(toks)
-
-    if len(all_universe_tokens) <= 1:
-        return candidates
-
-    selected: list[RetrievedCandidate] = [candidates[0]]
-    covered_tokens: set[str] = set(tokens_by_id.get(candidates[0].candidate_id, set()))
-    remaining: list[RetrievedCandidate] = list(candidates[1:])
-
-    selection_window = min(len(candidates), max(top_k + 2, 6))
-    while remaining and len(selected) < selection_window:
-        best_idx = 0
-        best_utility = -1e9
-        for idx, cand in enumerate(remaining):
-            base_rerank = float(cand.rerank_score or 0.0)
-            if base_rerank < eligibility_floor:
-                utility = base_rerank
-            else:
-                cand_tokens = tokens_by_id.get(cand.candidate_id, set())
-                uncovered = cand_tokens - covered_tokens
-                coverage_gain = len(uncovered) / max(1, len(all_universe_tokens))
-                graph_raw = float(cand.debug.get("graph_score") or 0.0)
-                graph_bonus = 0.05 * min(1.0, graph_raw / 3.0) if graph_raw > 0 else 0.0
-                utility = base_rerank + (0.22 * coverage_gain) + graph_bonus
-            if utility > best_utility:
-                best_utility = utility
-                best_idx = idx
-        chosen = remaining.pop(best_idx)
-        selected.append(chosen)
-        covered_tokens.update(tokens_by_id.get(chosen.candidate_id, set()))
-
-    return [*selected, *remaining]
 
 
 def _bool_env(name: str, default: bool) -> bool:

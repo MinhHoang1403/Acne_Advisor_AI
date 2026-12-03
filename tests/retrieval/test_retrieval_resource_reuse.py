@@ -121,8 +121,10 @@ async def test_both_channels_succeed_and_are_fused() -> None:
     trace = result.metadata["retrieval_trace"]
 
     assert result.metadata["retrieval_status"] == "ok"
-    assert trace["channels"]["dense"] == {"count": 1, "error": None}
-    assert trace["channels"]["bm25"] == {"count": 1, "error": None}
+    assert {k: v for k, v in trace["channels"]["dense"].items() if k != "elapsed_ms"} == {"count": 1, "error": None}
+    assert trace["channels"]["dense"]["elapsed_ms"] >= 0
+    assert {k: v for k, v in trace["channels"]["bm25"].items() if k != "elapsed_ms"} == {"count": 1, "error": None}
+    assert trace["channels"]["bm25"]["elapsed_ms"] >= 0
     assert {item["id"] for item in result.vector_contexts} == {"dense-1", "bm25-1"}
 
 
@@ -151,7 +153,8 @@ async def test_dense_timeout_preserves_bm25_and_cancels_dense(
     assert result.metadata["retrieval_status"] == "degraded_dense"
     assert [item["id"] for item in result.vector_contexts] == ["bm25-1"]
     assert result.sources == ["bm25-source"]
-    assert trace["channels"]["dense"] == {"count": 0, "error": "TimeoutError"}
+    assert {k: v for k, v in trace["channels"]["dense"].items() if k != "elapsed_ms"} == {"count": 0, "error": "TimeoutError"}
+    assert trace["channels"]["dense"]["elapsed_ms"] >= 0
     assert trace["channels"]["bm25"]["count"] == 1
     assert dense_cancelled.is_set()
     assert elapsed < 0.5
@@ -180,7 +183,8 @@ async def test_bm25_timeout_preserves_dense_and_cancels_bm25(
     assert result.metadata["retrieval_status"] == "degraded_bm25"
     assert [item["id"] for item in result.vector_contexts] == ["dense-1"]
     assert result.sources == ["dense-source"]
-    assert trace["channels"]["bm25"] == {"count": 0, "error": "TimeoutError"}
+    assert {k: v for k, v in trace["channels"]["bm25"].items() if k != "elapsed_ms"} == {"count": 0, "error": "TimeoutError"}
+    assert trace["channels"]["bm25"]["elapsed_ms"] >= 0
     assert bm25_cancelled.is_set()
 
 
@@ -252,7 +256,8 @@ async def test_empty_channel_is_not_marked_degraded() -> None:
     trace = result.metadata["retrieval_trace"]
 
     assert result.metadata["retrieval_status"] == "ok"
-    assert trace["channels"]["dense"] == {"count": 0, "error": None}
+    assert {k: v for k, v in trace["channels"]["dense"].items() if k != "elapsed_ms"} == {"count": 0, "error": None}
+    assert trace["channels"]["dense"]["elapsed_ms"] >= 0
     assert [item["id"] for item in result.vector_contexts] == ["bm25-1"]
 
 

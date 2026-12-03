@@ -409,24 +409,15 @@ def test_graph_rag_fingerprint_default_matches_retriever_default(
 ) -> None:
     """Khi thiếu biến môi trường, fingerprint phải ghi GraphRAG đúng như retriever thực sự chạy."""
 
-    from src.retrieval.graph_retriever import (
-        GRAPH_RAG_ENABLED_DEFAULT,
-        GRAPH_RAG_WEIGHT_DEFAULT,
-    )
+    from src.retrieval.graph_retriever import GRAPH_RAG_ENABLED_DEFAULT
 
     monkeypatch.delenv("GRAPH_RAG_ENABLED", raising=False)
-    monkeypatch.delenv("GRAPH_RAG_WEIGHT", raising=False)
     graph = build_pipeline_version_manifest()["graph_rag"]
     assert graph["enabled"] is GRAPH_RAG_ENABLED_DEFAULT
-    assert graph["weight"] == GRAPH_RAG_WEIGHT_DEFAULT
+    assert graph["weight"] == 1.0
 
     disabled = build_pipeline_version_manifest({"GRAPH_RAG_ENABLED": "false"})["graph_rag"]
-    assert disabled == {
-        "enabled": False,
-        "weight": None,
-        "neighbor_expansion": False,
-        "anchor_coverage": False,
-    }
+    assert disabled == {"enabled": False, "weight": None, "ranking": None}
 
 
 def test_retrieval_architecture_label_matches_enabled_channels() -> None:
@@ -441,15 +432,3 @@ def test_retrieval_architecture_label_matches_enabled_channels() -> None:
     assert graph_on["retrieval_architecture"] == "tri_channel_hybrid_graphrag_local_reranker"
 
 
-def test_rerank_pruning_thresholds_partition_pipeline_fingerprint() -> None:
-    default = build_pipeline_version_manifest({"RERANKER_ENABLED": "true"})
-    stricter = build_pipeline_version_manifest(
-        {"RERANKER_ENABLED": "true", "RETRIEVAL_RERANK_MIN_SCORE": "0.5"}
-    )
-    out_of_range = build_pipeline_version_manifest(
-        {"RERANKER_ENABLED": "true", "RETRIEVAL_RERANK_RELATIVE_RATIO": "7"}
-    )
-
-    assert default["rerank_pruning"] == {"min_score": 0.18, "relative_ratio": 0.22}
-    assert out_of_range["rerank_pruning"]["relative_ratio"] == 1.0
-    assert compute_pipeline_fingerprint(default) != compute_pipeline_fingerprint(stricter)
