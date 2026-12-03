@@ -63,9 +63,21 @@ def ir_metrics(ranked_ids: list[str], gold_ids: list[str]) -> dict[str, Any]:
     }
 
 
-def ablation_queries(cases: list[EvaluationCase], records: list[dict[str, Any]] | None) -> dict[str, str]:
-    by_case = {r["case_id"]: r.get("acquisition_query") for r in records or []}
-    return {case.case_id: by_case.get(case.case_id) or case.judge_question for case in cases}
+def ablation_queries(
+    cases: list[EvaluationCase], records: list[dict[str, Any]] | None
+) -> dict[str, tuple[str, str]]:
+    """(truy vấn thu thập, truy vấn rerank) của từng ca, đúng như agent đã dùng.
+
+    Ca agent không truy hồi quay về câu hỏi độc lập cho cả hai truy vấn.
+    """
+
+    by_case = {r["case_id"]: r for r in records or [] if r.get("acquisition_query")}
+    queries = {}
+    for case in cases:
+        record = by_case.get(case.case_id) or {}
+        acquisition = record.get("acquisition_query") or case.judge_question
+        queries[case.case_id] = (acquisition, record.get("rerank_query") or acquisition)
+    return queries
 
 
 def prewarm_embeddings(queries: list[str], batch_size: int = 40) -> int:
@@ -100,7 +112,9 @@ def prewarm_embeddings(queries: list[str], batch_size: int = 40) -> int:
     return calls
 
 
-async def run_config(name: str, cases: list[EvaluationCase], queries: dict[str, str], verbose: bool) -> dict[str, Any]:
+async def run_config(
+    name: str, cases: list[EvaluationCase], queries: dict[str, tuple[str, str]], verbose: bool
+) -> dict[str, Any]:
     from src.retrieval.service import EvidenceRetriever
 
     config = ABLATION_CONFIGS[name]
@@ -111,7 +125,10 @@ async def run_config(name: str, cases: list[EvaluationCase], queries: dict[str, 
     try:
         for case in cases:
             started = time.perf_counter()
-            result = await retriever.retrieve(query=queries[case.case_id], top_k=CONTEXT_MAX_ITEMS)
+            acquisition, rerank = queries[case.case_id]
+            result = await retriever.retrieve(
+                query=acquisition, top_k=CONTEXT_MAX_ITEMS, rerank_query=rerank
+            )
             latency_ms = round((time.perf_counter() - started) * 1000.0, 1)
             ranked = []
             for item in (result.metadata.get("packed_context") or {}).get("items") or []:
@@ -122,7 +139,7 @@ async def run_config(name: str, cases: list[EvaluationCase], queries: dict[str, 
                 {
                     "case_id": case.case_id,
                     "dialogue_type": case.dialogue_type,
-                    "query": queries[case.case_id],
+                    "query": acquisition,
                     "retrieved_ids": ranked,
                     "latency_ms": latency_ms,
                     **ir_metrics(ranked, list(case.reference_context_ids)),
@@ -169,7 +186,7 @@ async def run_ablation(
     answer_cases = [c for c in cases if c.expected_behavior == "answer"]
     queries = ablation_queries(answer_cases, records)
     agent_queries = {r["case_id"] for r in records or [] if r.get("acquisition_query")}
-    embed_calls = prewarm_embeddings(list(queries.values()))
+    embed_calls = prewarm_embeddings([acquisition for acquisition, _ in queries.values()])
     await warm_process_reranker()
     await warm_graph_channel()
     configs = [await run_config(name, answer_cases, queries, verbose) for name in ABLATION_CONFIGS]

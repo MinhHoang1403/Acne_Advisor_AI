@@ -94,11 +94,11 @@ def context_texts(result: dict[str, Any]) -> list[str]:
     return texts
 
 
-def first_acquisition_query(result: dict[str, Any]) -> str | None:
-    """Câu truy vấn song ngữ mà agent thực sự dùng ở lượt truy hồi đầu tiên."""
+def first_attempt_query(result: dict[str, Any], field: str) -> str | None:
+    """Truy vấn agent thực sự dùng ở lượt truy hồi đầu tiên (thu thập hoặc rerank)."""
 
     for trace in result.get("retrieval_attempt_traces") or []:
-        query = str((trace or {}).get("acquisition_query") or "").strip()
+        query = str((trace or {}).get(field) or "").strip()
         if query:
             return query
     return None
@@ -123,7 +123,8 @@ def build_record(case: EvaluationCase, result: dict[str, Any], **extra: Any) -> 
         "retrieved_contexts": context_texts(result),
         "retrieval_context_ids": retrieval_ids,
         "generation_context_ids": generation_ids,
-        "acquisition_query": first_acquisition_query(result),
+        "acquisition_query": first_attempt_query(result, "acquisition_query"),
+        "rerank_query": first_attempt_query(result, "overall_rerank_query"),
         "retrieval_attempts": int(result.get("retrieval_attempt") or 0),
         "action": str(decision.get("action") or ""),
         "reason_code": str(decision.get("reason_code") or ""),
