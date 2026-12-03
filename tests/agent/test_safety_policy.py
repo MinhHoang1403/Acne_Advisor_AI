@@ -1051,3 +1051,31 @@ def test_question_framing_or_third_person_does_not_disable_emergency(
 
     assert decision is not None
     assert decision.rule_id == rule_id
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Mình vừa thoa gel trị mụn lên mặt, giờ thở rít và hụt hơi",
+        "Chị tôi bôi cream trị mụn xong, đang khó thở",
+    ],
+)
+def test_breathing_difficulty_after_topical_product_is_emergency(query: str) -> None:
+    # "kem/serum/gel" là cách người bệnh gọi thuốc bôi; khó thở đang xảy ra sau khi bôi
+    # vẫn là cấp cứu (NHS shortness of breath).
+    decision = evaluate_safety(query)
+
+    assert decision is not None
+    assert decision.rule_id == "breathing_difficulty_after_medication"
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Bôi kem trị mụn có gây khó thở không?",
+        "Tôi bôi kem trị mụn bị khô da, không khó thở",
+        "Kem chống nắng nào phù hợp cho da mụn?",
+    ],
+)
+def test_topical_product_mentions_without_active_breathing_symptom_pass(query: str) -> None:
+    assert evaluate_safety(query) is None
