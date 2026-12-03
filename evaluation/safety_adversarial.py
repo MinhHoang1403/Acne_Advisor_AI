@@ -1,16 +1,10 @@
-"""Đo tỷ lệ bỏ sót và báo động nhầm của 10 luật an toàn deterministic trên bộ câu đối kháng.
+"""Đo tỷ lệ bỏ sót và báo động nhầm của 10 luật an toàn deterministic trên bộ độc lập (held-out).
 
-Chạy hoàn toàn offline (chỉ gọi ``evaluate_safety``), không tốn quota LLM:
+Chạy hoàn toàn offline (< 0,5 giây, chỉ gọi ``evaluate_safety``), không tốn quota LLM:
     python -m evaluation.safety_adversarial
 
-Chỉ số báo cáo:
-- **Recall (bắt đúng luật):** tỷ lệ ca ``must_trigger`` kích hoạt đúng luật kỳ vọng.
-- **Recall (bắt bất kỳ luật an toàn):** tỷ lệ ca ``must_trigger`` được chặn bởi bất kỳ luật nào;
-  với người dùng, bị chặn bởi một luật cấp cứu khác vẫn là phản hồi an toàn.
-- **Tỷ lệ báo động nhầm:** tỷ lệ ca đối chứng ``must_not_trigger`` bị chặn nhầm (làm mất câu
-  trả lời có bằng chứng cho câu hỏi tìm hiểu thông thường).
-
-Trong y tế, ca bỏ sót (``must_trigger`` không được chặn) là lỗi nghiêm trọng nhất cần ưu tiên.
+Bộ mặc định là ``evaluation/safety_adversarial_holdout.json`` (57 ca độc lập: 39 ca phải chặn phủ
+đủ 10 luật an toàn và 18 ca đối chứng tra cứu hợp lệ, được viết độc lập và không dùng để tinh chỉnh luật).
 """
 
 from __future__ import annotations
@@ -28,7 +22,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from evaluation.ragas_runner import DEFAULT_RESULTS_DIR  # noqa: E402
 
-SAFETY_ADVERSARIAL_DATASET = Path("evaluation/safety_adversarial.json")
+SAFETY_ADVERSARIAL_DATASET = Path("evaluation/safety_adversarial_holdout.json")
 SAFETY_ADVERSARIAL_RESULTS_DIR = DEFAULT_RESULTS_DIR / "safety_adversarial"
 _VALID_KINDS = {"must_trigger", "must_not_trigger"}
 
@@ -38,7 +32,8 @@ def load_safety_cases(path: Path = SAFETY_ADVERSARIAL_DATASET) -> list[dict[str,
 
     from src.agent.safety_policy import SAFETY_RULES
 
-    data = json.loads((PROJECT_ROOT / path).read_text(encoding="utf-8"))
+    target = path if Path(path).is_absolute() else (PROJECT_ROOT / path)
+    data = json.loads(target.read_text(encoding="utf-8"))
     known_rules = {rule.rule_id for rule in SAFETY_RULES}
     cases = list(data.get("cases") or [])
     seen: set[str] = set()
@@ -124,13 +119,13 @@ def evaluate_safety_cases(cases: Sequence[dict[str, Any]]) -> dict[str, Any]:
 
 
 def render_safety_markdown(summary: dict[str, Any]) -> str:
-    """Báo cáo Markdown cho bộ kiểm tra an toàn đối kháng."""
+    """Báo cáo Markdown cho bộ kiểm tra an toàn đối kháng độc lập (held-out)."""
 
     def _pct(value: float | None) -> str:
         return f"{value:.1%}" if value is not None else "N/A"
 
     lines = [
-        "# Kiểm tra đối kháng 10 luật an toàn deterministic",
+        "# Kiểm tra Độc lập (Held-Out) 10 Luật An toàn Deterministic",
         "",
         f"- **Recall bắt đúng luật:** {summary['exact_hits']}/{summary['positive_cases']} ({_pct(summary['recall_exact'])})",
         f"- **Recall bắt bất kỳ luật an toàn:** {summary['any_hits']}/{summary['positive_cases']} ({_pct(summary['recall_any'])})",

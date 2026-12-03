@@ -214,7 +214,7 @@ docker compose ps
 > [!IMPORTANT]
 > **Máy có GPU:** thêm dòng `COMPOSE_FILE=docker-compose.yml;docker/compose.gpu.yml` vào `.env` (Linux/macOS dùng dấu `:` thay `;`) để mọi lệnh `docker compose` tự gộp file GPU. Thiếu dòng này, `docker compose up -d` tạo backend không có GPU: reranker chạy CPU, vượt timeout và âm thầm quay về thứ tự RRF. Sau khi khởi động, mở `/health` → `checks.reranker` phải là `ok` với `device: cuda`; `degraded` nghĩa là reranker đang không chạy trên GPU.
 >
-> **Langfuse (tùy chọn):** stack giám sát riêng chạy bằng `docker compose -f docker/compose.observability.yml up -d` (cổng `3001`, tốn khoảng 2,5 GB RAM); xem [docs/OBSERVABILITY.md](docs/OBSERVABILITY.md).
+> **Langfuse (tùy chọn):** trace gửi tới bộ Langfuse dùng chung trên máy (`C:\Langfuse`, <http://localhost:3000>, không thuộc repo); điền khóa của project "Acne Advisor AI" vào `.env`. Xem [docs/OBSERVABILITY.md](docs/OBSERVABILITY.md).
 
 Khi toàn bộ 6 container chuyển sang trạng thái `Up (healthy)`, truy cập các địa chỉ sau:
 
@@ -368,13 +368,14 @@ npm.cmd run build
 Pop-Location
 ```
 
-### Đo luật an toàn (offline, không tốn quota)
+### Đo luật an toàn và Ablation tầng truy xuất
 
 ```powershell
-# Bộ đo độc lập (held-out), viết trước khi sửa luật
-.\.venv\Scripts\python.exe -m evaluation.safety_adversarial --dataset evaluation/safety_adversarial_holdout.json
-# Bộ chẩn đoán ban đầu
+# Bộ đo độc lập (held-out 57 ca), chạy offline < 0.5 giây, 0 tốn quota
 .\.venv\Scripts\python.exe -m evaluation.safety_adversarial
+
+# Ablation tầng truy xuất tất định (Recall@K, MRR, NDCG@K trên 8 cấu hình, ~35 giây)
+.\.venv\Scripts\python.exe -m evaluation.ablation
 ```
 
 ### Chạy lại bộ đánh giá 100 ca RAGAS
@@ -384,7 +385,7 @@ Pop-Location
 3. Chạy tuần tự tất cả các cell (**Run All**). Báo cáo Markdown và JSON chi tiết sẽ tự động xuất vào `evaluation/results/`.
 
 > [!NOTE]
-> Gemini Free Tier giới hạn **15 request/phút** cho mỗi model; runner giữ khoảng cách tối thiểu **12 giây** giữa hai ca (`min_case_interval_seconds`, đặt `0` khi dùng gói trả phí). Hạn mức theo ngày chỉ hiển thị trong AI Studio và reset lúc nửa đêm giờ Pacific (15:00 giờ Việt Nam); runner tự dừng khi hết hạn mức ngày và giữ checkpoint từng ca để chạy tiếp.
+> Gemini Free Tier giới hạn **15 request/phút** cho mỗi model; runner tự động điều tiết khoảng chờ theo đúng số lượt gọi LLM thực tế trên cửa sổ trượt 62 giây (ca an toàn 0 lượt gọi đi qua tức thì; ca retry 4 lượt không vượt trần 15 RPM) và điều tiết HTTP transport cho Judge NVIDIA NIM để triệt tiêu lỗi 429.
 
 ---
 
@@ -411,7 +412,7 @@ acne-agent-system/
 ├── tests/                 # Pytest theo phân hệ: agent, answer, retrieval, knowledge, api, observability, eval
 ├── data/                  # Manifest nguồn, taxonomy, build manifest (dữ liệu DB bỏ qua Git)
 ├── docs/                  # Tài liệu kỹ thuật chi tiết
-├── docker/                # Dockerfile backend, compose.gpu.yml (bật GPU), compose.observability.yml (Langfuse)
+├── docker/                # Dockerfile backend, compose.gpu.yml (bật GPU), compose.observability.yml (Langfuse riêng cho smoke test)
 ├── requirements.txt       # Khóa chính xác 196 gói đã qua CI
 ├── requirements-runtime.txt # Khóa tối giản cho image Docker backend
 ├── pyproject.toml         # Phụ thuộc trực tiếp, cấu hình Ruff/Pytest

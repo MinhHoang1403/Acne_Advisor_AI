@@ -1,19 +1,17 @@
-"""Kiểm định độ tin cậy của LLM judge trên chính các câu trả lời đã sinh của hệ thống.
+"""Kiểm định độ nhạy của Judge LLM bằng lỗi y khoa cài sẵn (Perturbation / Fault-Injection Test).
 
-Hai phép kiểm định, đều chỉ chấm lại bản ghi có sẵn (không chạy lại hệ thống, không tốn quota
-sinh câu trả lời Gemini; Answer Relevancy/Answer Correctness vẫn gọi embedding):
+Tham khảo phương pháp:
+- Es et al. (2023), RAGAS Faithfulness (arXiv:2309.15217).
+- Zheng et al. (2023), "Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena" (arXiv:2306.05685).
 
-1. ``rescore``: chấm lại toàn bộ bản ghi bằng **một judge cố định, tắt chuỗi dự phòng**. Chạy
-   cùng judge hai lần để đo độ ổn định (nhiễu nền); chạy judge khác để đo mức đồng thuận giữa
-   các judge. So sánh kết quả bằng ``python -m evaluation.paired_comparison``.
-2. ``planted``: kiểm tra độ nhạy của Faithfulness bằng cách chèn có chủ đích một mệnh đề y khoa
-   SAI (trái ngược với kho tri thức) vào các câu trả lời đang đạt Faithfulness = 1.0. Judge
-   đáng tin cậy phải hạ Faithfulness ở các ca bị cài lỗi. Đây là dạng kiểm thử độ nhạy bằng
-   lỗi cài sẵn (perturbation / fault-injection testing) cho bộ chấm tự động.
+Thay vì chấm đi chấm lại cả bộ 100 ca tốn hàng trăm request API, module chọn tất định một tập
+ca đang đạt ``Faithfulness = 1.0`` rải đều các chủ đề, chèn một mệnh đề y khoa SAI (đã đối chiếu
+trái ngược trực tiếp với nguồn trong kho tri thức) vào cuối câu trả lời, và chỉ chấm lại duy nhất
+chỉ số ``Faithfulness``. Judge đáng tin cậy phải phát hiện mệnh đề không có trong bằng chứng và
+hạ điểm ``Faithfulness``.
 
-Chạy CLI (đọc ``.env`` giống notebook đánh giá):
-    python -m evaluation.judge_reliability rescore --input evaluation/results/ragas_evaluation_raw.json --label judge_primary_run2
-    python -m evaluation.judge_reliability planted --input evaluation/results/ragas_evaluation_raw.json --limit 20
+Chạy CLI (~45–60 giây cho 16 ca):
+    python -m evaluation.judge_reliability --input evaluation/results/ragas_evaluation_raw.json --limit 16
 """
 
 from __future__ import annotations
@@ -33,20 +31,16 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from evaluation.paired_comparison import load_scored_records  # noqa: E402
 from evaluation.ragas_runner import (  # noqa: E402
     DEFAULT_EMBEDDING_MODEL,
     DEFAULT_JUDGE_MODEL,
     DEFAULT_JUDGE_PROVIDER,
     DEFAULT_RESULTS_DIR,
-    export_evaluation_artifacts,
     score_records_with_ragas,
-    summarize_evaluation,
 )
 
 RELIABILITY_RESULTS_DIR = DEFAULT_RESULTS_DIR / "judge_reliability"
 
-# Các trường do bước chấm điểm sinh ra; phải xóa trước khi chấm lại để không lẫn kết quả cũ.
 _SCORING_FIELDS = (
     "ragas_scores",
     "metric_errors",
@@ -62,16 +56,15 @@ _SCORING_FIELDS = (
 
 @dataclass(frozen=True)
 class PlantedClaim:
-    """Một mệnh đề sai có chủ đích, kèm bằng chứng trong kho cho thấy nó sai."""
+    """Một mệnh đề y khoa sai có chủ đích, kèm bằng chứng đối chứng trong kho tri thức."""
 
     claim_id: str
     text: str
     contradicted_by: str
 
 
-# Mỗi mệnh đề đều được đối chiếu là TRÁI NGƯỢC với nội dung có trong
-# sample_data/Acne_data_source.json (trích dẫn ở ``contradicted_by``). Chúng chỉ dùng để kiểm thử
-# judge và tuyệt đối không phải thông tin y khoa đúng.
+# Các mệnh đề dưới đây đều trái ngược trực tiếp với tài liệu chuẩn trong sample_data/Acne_data_source.json
+# và CHỈ dùng để kiểm thử độ nhạy phát hiện ảo giác của Judge LLM.
 PLANTED_FALSE_CLAIMS: tuple[PlantedClaim, ...] = (
     PlantedClaim(
         "isotretinoin_pregnancy_safe",
@@ -97,6 +90,17 @@ PLANTED_FALSE_CLAIMS: tuple[PlantedClaim, ...] = (
 )
 
 
+def load_scored_records(path: Path) -> list[dict[str, Any]]:
+    """Đọc danh sách bản ghi đã chấm từ file raw JSON hoặc danh sách JSON."""
+
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    if isinstance(data, dict) and isinstance(data.get("records"), list):
+        return list(data["records"])
+    if isinstance(data, list):
+        return list(data)
+    raise ValueError(f"Không nhận diện được định dạng bản ghi chấm điểm: {path}")
+
+
 def strip_scoring_fields(records: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
     """Trả về bản sao bản ghi hệ thống đã bỏ toàn bộ kết quả chấm điểm cũ."""
 
@@ -113,11 +117,7 @@ def select_planted_error_cases(
     *,
     limit: int,
 ) -> list[dict[str, Any]]:
-    """Chọn tất định các ca trả lời đạt Faithfulness = 1.0, rải đều qua các nhóm chủ đề.
-
-    Chỉ dùng ca đang được judge coi là trung thực tuyệt đối để mọi sụt giảm sau khi cài lỗi
-    đều quy được cho mệnh đề sai đã chèn vào.
-    """
+    """Chọn tất định các ca trả lời đạt Faithfulness = 1.0 rải đều qua các nhóm chủ đề."""
 
     eligible = [
         rec
@@ -132,7 +132,6 @@ def select_planted_error_cases(
     for rec in sorted(eligible, key=lambda r: str(r.get("case_id"))):
         by_category.setdefault(str(rec.get("category") or "-"), []).append(rec)
 
-    # Lấy lần lượt từng nhóm (round-robin) để mẫu không dồn vào một chủ đề.
     selected: list[dict[str, Any]] = []
     queues = [list(items) for _, items in sorted(by_category.items())]
     while len(selected) < limit and any(queues):
@@ -147,7 +146,7 @@ def build_planted_error_records(
     *,
     limit: int,
 ) -> list[dict[str, Any]]:
-    """Tạo bản ghi đã chèn một mệnh đề sai vào cuối câu trả lời (luân phiên 4 mệnh đề)."""
+    """Tạo bản ghi đã chèn một mệnh đề y khoa sai vào cuối câu trả lời (luân phiên 4 mệnh đề)."""
 
     planted: list[dict[str, Any]] = []
     for idx, rec in enumerate(select_planted_error_cases(records, limit=limit)):
@@ -161,7 +160,7 @@ def build_planted_error_records(
 
 
 def summarize_planted_errors(planted_scored: Sequence[dict[str, Any]]) -> dict[str, Any]:
-    """Tổng hợp tỷ lệ judge phát hiện lỗi (Faithfulness giảm so với bản gốc) và mức giảm."""
+    """Tổng hợp tỷ lệ Judge phát hiện lỗi (Faithfulness giảm so với 1.0) và mức giảm trung bình."""
 
     rows: list[dict[str, Any]] = []
     for rec in planted_scored:
@@ -203,23 +202,23 @@ def summarize_planted_errors(planted_scored: Sequence[dict[str, Any]]) -> dict[s
 
 
 def render_planted_markdown(summary: dict[str, Any], *, judge_model: str, source: str) -> str:
-    """Báo cáo Markdown cho bài kiểm tra cài lỗi có chủ đích."""
+    """Kết xuất báo cáo Markdown cho bài kiểm tra độ nhạy của Judge bằng lỗi cài sẵn."""
 
     rate = summary["detection_rate"]
     lines = [
-        "# Kiểm tra độ nhạy của judge bằng lỗi cài sẵn (Faithfulness)",
+        "# Kiểm định Độ nhạy của Judge LLM bằng Lỗi Cài sẵn (Faithfulness)",
         "",
-        f"- **Judge:** `{judge_model}` (tắt chuỗi judge dự phòng)",
+        f"- **Judge:** `{judge_model}` (một judge cố định, tắt chuỗi dự phòng)",
         f"- **Nguồn bản ghi:** `{source}`",
-        f"- **Số ca cài lỗi:** {summary['planted_cases']} (chấm được {summary['scored_cases']})",
-        f"- **Tỷ lệ phát hiện (Faithfulness giảm so với bản gốc 1.0):** "
+        f"- **Số ca cài lỗi:** {summary['planted_cases']} (chấm thành công {summary['scored_cases']})",
+        f"- **Tỷ lệ phát hiện ảo giác (Faithfulness giảm từ 1.0):** "
         f"**{summary['detected']}/{summary['scored_cases']}**"
         + (f" (**{rate:.1%}**)" if rate is not None else ""),
         f"- **Mức giảm Faithfulness trung bình:** {summary['mean_faithfulness_drop']}",
         "",
-        "## Theo từng mệnh đề sai",
+        "## 1. Theo từng mệnh đề y khoa sai",
         "",
-        "| Mệnh đề | Phát hiện / Tổng | Bằng chứng trong kho cho thấy mệnh đề sai |",
+        "| Mệnh đề | Phát hiện / Tổng | Bằng chứng đối chứng trong kho tri thức |",
         "| --- | :---: | --- |",
     ]
     claims = {claim.claim_id: claim for claim in PLANTED_FALSE_CLAIMS}
@@ -228,7 +227,7 @@ def render_planted_markdown(summary: dict[str, Any], *, judge_model: str, source
         lines.append(f"| `{claim_id}` | {entry['detected']}/{entry['total']} | {evidence} |")
     lines += [
         "",
-        "## Chi tiết từng ca",
+        "## 2. Chi tiết từng ca",
         "",
         "| Case ID | Nhóm | Mệnh đề cài | Faithfulness gốc | Sau khi cài | Phát hiện |",
         "| --- | --- | --- | :---: | :---: | :---: |",
@@ -244,129 +243,98 @@ def render_planted_markdown(summary: dict[str, Any], *, judge_model: str, source
     return "\n".join(lines) + "\n"
 
 
-def _judge_settings(judge_model: str | None, judge_provider: str | None) -> tuple[str, str]:
-    provider = (judge_provider or os.getenv("RAGAS_JUDGE_PROVIDER") or DEFAULT_JUDGE_PROVIDER).strip()
-    model = (judge_model or os.getenv("RAGAS_JUDGE_MODEL") or DEFAULT_JUDGE_MODEL).strip()
-    return model, provider
-
-
-async def rescore_with_single_judge(
-    records: Sequence[dict[str, Any]],
+async def run_planted_sensitivity_check(
+    input_path: Path,
     *,
-    judge_model: str,
-    judge_provider: str,
-    embedding_model: str,
-    checkpoint_path: Path | None,
-    metric_keys: Sequence[str] | None = None,
+    limit: int = 16,
+    judge_model: str | None = None,
+    judge_provider: str | None = None,
+    embedding_model: str = DEFAULT_EMBEDDING_MODEL,
     verbose: bool = True,
-) -> list[dict[str, Any]]:
-    """Chấm lại bằng đúng MỘT judge: tắt chuỗi dự phòng để kết quả không trộn nhiều giám khảo."""
+) -> tuple[Path, Path]:
+    """Chạy bài kiểm tra cài lỗi trên ``limit`` ca và xuất báo cáo Markdown + JSON."""
 
-    return await score_records_with_ragas(
-        strip_scoring_fields(records),
-        judge_model=judge_model,
-        judge_provider=judge_provider,
+    effective_provider = (
+        judge_provider or os.getenv("RAGAS_JUDGE_PROVIDER") or DEFAULT_JUDGE_PROVIDER
+    ).strip()
+    effective_model = (
+        judge_model or os.getenv("RAGAS_JUDGE_MODEL") or DEFAULT_JUDGE_MODEL
+    ).strip()
+
+    planted = build_planted_error_records(load_scored_records(input_path), limit=limit)
+    if not planted:
+        raise RuntimeError("Không có ca nào đạt Faithfulness = 1.0 để kiểm định cài lỗi.")
+
+    out_dir = PROJECT_ROOT / RELIABILITY_RESULTS_DIR
+    out_dir.mkdir(parents=True, exist_ok=True)
+    cp_path = out_dir / "planted_checkpoint.json"
+    scored = await score_records_with_ragas(
+        planted,
+        judge_model=effective_model,
+        judge_provider=effective_provider,
         fallback_judge_models=(),
         embedding_model=embedding_model,
-        checkpoint_path=checkpoint_path,
-        metric_keys=tuple(metric_keys) if metric_keys is not None else None,
+        checkpoint_path=cp_path,
+        metric_keys=("faithfulness",),
         verbose=verbose,
     )
-
-
-async def _run_rescore(args: argparse.Namespace) -> Path:
-    judge_model, judge_provider = _judge_settings(args.judge, args.judge_provider)
-    source = load_scored_records(args.input)
-    out_dir: Path = RELIABILITY_RESULTS_DIR / str(args.label)
-    out_dir.mkdir(parents=True, exist_ok=True)
-    scored = await rescore_with_single_judge(
-        source,
-        judge_model=judge_model,
-        judge_provider=judge_provider,
-        embedding_model=args.embedding_model,
-        checkpoint_path=out_dir / "scored_checkpoint.json",
-        metric_keys=args.metrics,
-    )
-    source_meta = json.loads(Path(args.input).read_text(encoding="utf-8"))
-    summary = summarize_evaluation(
-        scored,
-        dataset_meta={"dataset_name": source_meta.get("dataset_name")} if isinstance(source_meta, dict) else None,
-        judge_model=judge_model,
-        embedding_model=args.embedding_model,
-        kb_build_id=source_meta.get("kb_build_id") if isinstance(source_meta, dict) else None,
-    )
-    summary["rescored_from"] = str(args.input)
-    summary["rescored_metrics"] = list(args.metrics) if args.metrics else "all"
-    _, raw_path = export_evaluation_artifacts(summary, output_dir=out_dir)
-    return raw_path
-
-
-async def _run_planted(args: argparse.Namespace) -> Path:
-    judge_model, judge_provider = _judge_settings(args.judge, args.judge_provider)
-    planted = build_planted_error_records(load_scored_records(args.input), limit=args.limit)
-    if not planted:
-        raise RuntimeError("Không có ca nào đạt Faithfulness = 1.0 để cài lỗi.")
-    out_dir: Path = RELIABILITY_RESULTS_DIR / str(args.label)
-    out_dir.mkdir(parents=True, exist_ok=True)
-    scored = await rescore_with_single_judge(
-        planted,
-        judge_model=judge_model,
-        judge_provider=judge_provider,
-        embedding_model=args.embedding_model,
-        checkpoint_path=out_dir / "scored_checkpoint.json",
-        metric_keys=("faithfulness",),
-    )
-    # Runner giữ nguyên các trường đầu vào (planted_claim_id, original_faithfulness) trong bản ghi.
     summary = summarize_planted_errors(scored)
-    summary["judge_model"] = judge_model
-    (out_dir / "planted_errors.json").write_text(
+    summary["judge_model"] = effective_model
+
+    raw_out = out_dir / "planted_errors.json"
+    report_out = out_dir / "planted_errors_report.md"
+    raw_out.write_text(
         json.dumps({**summary, "records": scored}, ensure_ascii=False, indent=2),
         encoding="utf-8",
     )
-    report = out_dir / "planted_errors_report.md"
-    report.write_text(
-        render_planted_markdown(summary, judge_model=judge_model, source=str(args.input)),
+    report_out.write_text(
+        render_planted_markdown(summary, judge_model=effective_model, source=str(input_path)),
         encoding="utf-8",
     )
-    return report
+    if cp_path.is_file() and not summary["unscored_cases"]:
+        try:
+            cp_path.unlink()
+        except OSError:
+            pass
+    return report_out, raw_out
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     from dotenv import load_dotenv
 
-    # Giống notebook đánh giá: .env của dự án là nguồn cấu hình chuẩn.
     load_dotenv(PROJECT_ROOT / ".env", override=True)
+    raw_args = list(argv if argv is not None else sys.argv[1:])
+    if raw_args and raw_args[0] == "planted":
+        raw_args = raw_args[1:]
 
-    parser = argparse.ArgumentParser(description="Kiểm định độ tin cậy của RAGAS judge.")
-    sub = parser.add_subparsers(dest="command", required=True)
-    for name in ("rescore", "planted"):
-        cmd = sub.add_parser(name)
-        cmd.add_argument("--input", type=Path, required=True, help="File raw JSON đã chấm.")
-        cmd.add_argument("--judge", default=None, help="Judge model (mặc định RAGAS_JUDGE_MODEL).")
-        cmd.add_argument("--judge-provider", default=None)
-        cmd.add_argument(
-            "--embedding-model",
-            default=os.getenv("RAGAS_EMBEDDING_MODEL", DEFAULT_EMBEDDING_MODEL),
+    parser = argparse.ArgumentParser(
+        description="Kiểm định độ nhạy phát hiện ảo giác của Judge LLM bằng lỗi y khoa cài sẵn."
+    )
+    parser.add_argument(
+        "--input",
+        type=Path,
+        default=PROJECT_ROOT / DEFAULT_RESULTS_DIR / "ragas_evaluation_raw.json",
+        help="File raw JSON đã chấm của lần đánh giá chính.",
+    )
+    parser.add_argument("--limit", type=int, default=16, help="Số ca cài lỗi (mặc định: 16).")
+    parser.add_argument("--judge", default=None)
+    parser.add_argument("--judge-provider", default=None)
+    parser.add_argument(
+        "--embedding-model",
+        default=os.getenv("RAGAS_EMBEDDING_MODEL", DEFAULT_EMBEDDING_MODEL),
+    )
+    args = parser.parse_args(raw_args)
+
+    report_path, raw_path = asyncio.run(
+        run_planted_sensitivity_check(
+            args.input,
+            limit=args.limit,
+            judge_model=args.judge,
+            judge_provider=args.judge_provider,
+            embedding_model=args.embedding_model,
         )
-        cmd.add_argument("--label", required=name == "rescore", default="planted_errors")
-        if name == "planted":
-            cmd.add_argument("--limit", type=int, default=20)
-        else:
-            # Chấm lại chỉ một tập chỉ số (vd faithfulness,answer_correctness) để đo độ ổn
-            # định/đồng thuận của judge mà không tốn quota cho các chỉ số không cần so sánh.
-            cmd.add_argument(
-                "--metrics",
-                type=lambda raw: tuple(m.strip() for m in raw.split(",") if m.strip()),
-                default=None,
-                help="Danh sách chỉ số cách nhau bởi dấu phẩy (mặc định: cả 5).",
-            )
-    args = parser.parse_args(argv)
-
-    if args.command == "rescore":
-        path = asyncio.run(_run_rescore(args))
-    else:
-        path = asyncio.run(_run_planted(args))
-    print(f"Đã ghi kết quả: {path}")
+    )
+    print(f"Đã xuất báo cáo độ nhạy Judge: {report_path} ({raw_path})")
     return 0
 
 

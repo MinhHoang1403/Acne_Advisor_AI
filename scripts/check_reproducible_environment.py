@@ -30,7 +30,7 @@ REQUIRED_ENV_EXAMPLE_KEYS = {
     "REPRODUCIBLE_ENVIRONMENT_VERSION": "reproducible_environment_v1",
     "END_TO_END_RELEASE_READINESS_VERSION": "end_to_end_release_readiness_v1",
     "LANGFUSE_ENABLED": "false",
-    "LANGFUSE_BASE_URL": "http://localhost:3001",
+    "LANGFUSE_BASE_URL": "http://localhost:3000",
 }
 
 IMPORTANT_LOCK_PACKAGES = {

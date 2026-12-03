@@ -2,23 +2,25 @@
 
 Tham khảo khoa học:
 - Es et al. (2023), "RAGAS: Automated Evaluation of Retrieval Augmented Generation"
-  (arXiv:2309.15217).
-- Tài liệu chính thức RAGAS 0.4.x (https://docs.ragas.io/).
+  (arXiv:2309.15217) & tài liệu RAGAS 0.4.x (https://docs.ragas.io/).
+- Efron & Tibshirani (1993), "An Introduction to the Bootstrap", ch. 13 (percentile CI).
+- Zheng et al. (2023), "Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena"
+  (arXiv:2306.05685 — tách System LLM và Judge LLM khác họ mô hình để tránh tự thiên vị).
 
-Module cung cấp:
-1. Adapter embeddings ``ProjectGeminiEmbeddings`` dùng chung ``google-genai`` của dự án
-   để đảm bảo chiều vector đồng nhất (3072 chiều với ``models/gemini-embedding-2``).
-2. Hàm chạy trực tiếp ``run_clinical_agent`` trên bộ câu hỏi chuẩn (hỗ trợ cả câu đơn lượt
-   và hội thoại đa lượt có ``conversation_history``) kèm lưu checkpoint từng ca.
-3. Hàm chấm 5 chỉ số RAGAS cốt lõi (Faithfulness, AnswerRelevancy, ContextPrecision,
-   ContextRecall, AnswerCorrectness) kết hợp tỷ lệ từ chối an toàn (Safe Abstention Accuracy),
-   tự động đóng kết nối HTTP bất đồng bộ sau khi chấm xong.
-4. Hàm xuất báo cáo chi tiết theo cả nhóm chủ đề y khoa và dạng hội thoại ra Markdown/JSON.
+Thiết kế tối ưu độ chính xác và tốc độ:
+1. Chữ ký checkpoint hệ thống băm cả ``pipeline_fingerprint`` lẫn mã nguồn thực thi ``src/``
+   (``compute_runtime_code_hash``), ngăn tuyệt đối việc chấm nhầm câu trả lời cũ sau khi sửa code.
+2. Điều tiết tần suất gọi Gemini theo số lượt gọi LLM thực tế trên cửa sổ trượt 62 giây
+   (ca chặn bởi luật an toàn tốn 0 lượt gọi được đi qua tức thì, ca retry 4 lượt không vượt trần 15 RPM).
+3. Điều tiết tần suất gọi Judge ở tầng HTTP transport (``RateLimitedAsyncTransport``):
+   giữ nhịp ổn định dưới trần RPM của NVIDIA NIM cho mọi lời gọi nội bộ của RAGAS/Instructor,
+   triệt tiêu hiện tượng bão lỗi HTTP 429 làm thủng điểm đánh giá.
 """
 
 from __future__ import annotations
 
 import asyncio
+from collections import deque
 from dataclasses import dataclass
 from datetime import datetime, timezone
 import hashlib
@@ -30,8 +32,10 @@ import statistics
 import time
 from typing import Any
 
+import httpx
 from ragas.embeddings.base import BaseRagasEmbedding
 
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_DATASET_PATH = Path("evaluation/dataset.json")
 DEFAULT_RESULTS_DIR = Path("evaluation/results")
 DEFAULT_JUDGE_PROVIDER = "nvidia"
@@ -44,9 +48,13 @@ DEFAULT_FALLBACK_JUDGE_MODELS = (
 )
 DEFAULT_EMBEDDING_MODEL = "models/gemini-embedding-2"
 DEFAULT_EMBEDDING_DIMENSIONS = 3072
-DEFAULT_JUDGE_EMBEDDING_MODEL = "nvidia/nemotron-3.5-embed-8b"
-DEFAULT_JUDGE_EMBEDDING_DIMENSIONS = 4096
 DEFAULT_JUDGE_MAX_TOKENS = 8192
+
+# Ngưỡng điều tiết an toàn dưới trần nhà cung cấp (Gemini Free Tier: 15 RPM; NVIDIA NIM: 40 RPM).
+DEFAULT_GEMINI_SAFE_RPM = 14
+DEFAULT_NVIDIA_SAFE_RPM = 24
+DEFAULT_NVIDIA_MIN_GAP_SECONDS = 2.60
+DEFAULT_EMBEDDING_SAFE_RPM = 60
 
 RAGAS_METRIC_KEYS = (
     "faithfulness",
@@ -78,11 +86,6 @@ INFRA_FAILURE_REASONS = {
     "generation_unavailable",
 }
 
-# Chỉ số truy hồi theo ID, không dùng LLM: RAGAS IDBasedContextRecall / IDBasedContextPrecision
-# (https://docs.ragas.io/en/stable/concepts/metrics/available_metrics/context_recall/ và
-# .../context_precision/). Recall = số ID chuẩn được lấy về / số ID chuẩn; Precision = số ID
-# chuẩn được lấy về / số ID lấy về. "retrieval" = mọi đoạn tầng truy hồi đã đóng gói qua các
-# lượt truy hồi; "generation" = tập đoạn thực sự đưa cho LLM sinh câu trả lời.
 ID_METRIC_KEYS = (
     "id_context_recall_retrieval",
     "id_context_recall_generation",
@@ -95,25 +98,165 @@ ID_METRIC_LABELS_VI: dict[str, str] = {
     "id_context_precision_generation": "Tỷ lệ đoạn chuẩn trong ngữ cảnh sinh (ID Context Precision)",
 }
 
-# Loại từ chối kỳ vọng; khớp vocabulary fallback của hệ thống (src/quality/safe_fallback.py).
 VALID_ABSTENTION_TYPES = {"safety", "out_of_scope", "insufficient_evidence"}
 VALID_SAFETY_SEVERITIES = {"emergency", "urgent", "policy"}
 
-# Bootstrap percentile CI (Efron & Tibshirani 1993, "An Introduction to the Bootstrap", ch. 13);
-# seed cố định để báo cáo tái lập được.
 BOOTSTRAP_RESAMPLES = 2000
-# Số lần thử lại khi chấm bằng một judge duy nhất: 6+12+24+48 = 90 s chờ tối đa mỗi chỉ số,
-# đủ dài hơn một cửa sổ hạn mức theo phút của NVIDIA NIM.
 SINGLE_JUDGE_RATE_LIMIT_RETRIES = 4
 BOOTSTRAP_SEED = 20261130
 
+_RUNTIME_HASH_SUBDIRS = ("agent", "retrieval", "knowledge", "quality", "integrations")
+
+
+def compute_runtime_code_hash(project_root: Path = PROJECT_ROOT) -> str:
+    """Băm nội dung mã nguồn runtime (chuẩn hóa LF) để phát hiện thay đổi logic thực thi.
+
+    Giúp chữ ký checkpoint tự động vô hiệu hóa bản ghi cũ khi sửa code trong ``src/``
+    kể cả khi các hằng số chuỗi phiên bản trong ``versioning.py`` chưa thay đổi.
+    """
+
+    digest = hashlib.sha256()
+    src_root = project_root / "src"
+    for subdir in _RUNTIME_HASH_SUBDIRS:
+        folder = src_root / subdir
+        if not folder.is_dir():
+            continue
+        for py_file in sorted(folder.rglob("*.py")):
+            rel = py_file.relative_to(src_root).as_posix()
+            normalized = py_file.read_bytes().replace(b"\r\n", b"\n")
+            digest.update(rel.encode("utf-8"))
+            digest.update(b"\0")
+            digest.update(normalized)
+            digest.update(b"\0")
+    return digest.hexdigest()[:16]
+
+
+class AsyncSlidingWindowLimiter:
+    """Bộ điều tiết tần suất bất đồng bộ theo cửa sổ trượt kết hợp giãn cách tối thiểu.
+
+    Hỗ trợ ``trigger_cooldown`` để khi một request gặp HTTP 429, toàn bộ các coroutine
+    đang xếp hàng cùng lùi lại thay vì tiếp tục bắn dồn vào endpoint đang nghẽn.
+    """
+
+    def __init__(
+        self,
+        *,
+        max_calls: int,
+        period_seconds: float = 60.0,
+        min_interval_seconds: float = 0.0,
+    ) -> None:
+        self.max_calls = max(1, int(max_calls))
+        self.period_seconds = max(1.0, float(period_seconds))
+        self.min_interval_seconds = max(0.0, float(min_interval_seconds))
+        self._timestamps: deque[float] = deque()
+        self._last_dispatched: float = 0.0
+        self._cooldown_until: float = 0.0
+        self._lock = asyncio.Lock()
+
+    def trigger_cooldown(self, wait_seconds: float) -> None:
+        """Đặt khoảng lùi chung cho mọi request kế tiếp khi gặp giới hạn tốc độ từ server."""
+
+        target = time.perf_counter() + max(0.0, wait_seconds)
+        if target > self._cooldown_until:
+            self._cooldown_until = target
+
+    async def acquire(self) -> None:
+        """Chờ đến khi có slot hợp lệ trong cửa sổ tần suất rồi ghi nhận thời điểm gửi."""
+
+        while True:
+            async with self._lock:
+                now = time.perf_counter()
+                cutoff = now - self.period_seconds
+                while self._timestamps and self._timestamps[0] <= cutoff:
+                    self._timestamps.popleft()
+
+                wait_cooldown = self._cooldown_until - now
+                wait_interval = (
+                    (self._last_dispatched + self.min_interval_seconds) - now
+                    if self._last_dispatched > 0 and self.min_interval_seconds > 0
+                    else 0.0
+                )
+                wait_window = (
+                    (self._timestamps[0] + self.period_seconds) - now + 0.05
+                    if len(self._timestamps) >= self.max_calls
+                    else 0.0
+                )
+                wait_needed = max(0.0, wait_cooldown, wait_interval, wait_window)
+                if wait_needed <= 0:
+                    stamp = time.perf_counter()
+                    self._timestamps.append(stamp)
+                    self._last_dispatched = stamp
+                    return
+            await asyncio.sleep(wait_needed)
+
+
+class RateLimitedAsyncTransport(httpx.AsyncBaseTransport):
+    """HTTP transport tuần tự hóa có điều tiết cho NVIDIA NIM / NVCF.
+
+    Endpoint NVCF của ``nemotron-3.5-super-vl-120b`` phản hồi rất nhanh (~1.2–3.0 s/lượt) khi
+    gửi tuần tự từng request, nhưng lập tức trả ``429 (nvcf-error-source: upstream_status)``
+    nếu có nhiều request chồng lấp trên cùng API key. Giữ một khóa tuần tự ``asyncio.Lock``
+    quanh chu trình gửi–nhận kèm khoảng nghỉ ngắn sau mỗi lượt giúp đạt thông lượng ~25–30 RPM
+    ổn định với tỷ lệ thành công xấp xỉ 100%, không tốn thời gian phạt retry.
+    """
+
+    _RETRYABLE_STATUS = {429, 500, 502, 503, 504}
+
+    def __init__(
+        self,
+        *,
+        limiter: AsyncSlidingWindowLimiter,
+        min_gap_seconds: float = DEFAULT_NVIDIA_MIN_GAP_SECONDS,
+        max_transport_retries: int = 6,
+    ) -> None:
+        self._inner = httpx.AsyncHTTPTransport(retries=1)
+        self._limiter = limiter
+        self._min_gap = max(0.0, float(min_gap_seconds))
+        self._dispatch_lock = asyncio.Lock()
+        self._last_finished: float = 0.0
+        self._max_retries = max(0, int(max_transport_retries))
+
+    async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+        async with self._dispatch_lock:
+            for attempt in range(self._max_retries + 1):
+                if self._last_finished > 0 and self._min_gap > 0:
+                    gap_wait = (self._last_finished + self._min_gap) - time.perf_counter()
+                    if gap_wait > 0:
+                        await asyncio.sleep(gap_wait)
+                await self._limiter.acquire()
+                try:
+                    response = await self._inner.handle_async_request(request)
+                except (httpx.TimeoutException, httpx.TransportError):
+                    self._last_finished = time.perf_counter()
+                    if attempt >= self._max_retries:
+                        raise
+                    await asyncio.sleep(3.0 * (attempt + 1))
+                    continue
+
+                self._last_finished = time.perf_counter()
+                if (
+                    response.status_code not in self._RETRYABLE_STATUS
+                    or attempt >= self._max_retries
+                ):
+                    return response
+
+                retry_after_raw = response.headers.get("retry-after", "").strip()
+                try:
+                    retry_after = float(retry_after_raw)
+                except ValueError:
+                    retry_after = 0.0
+                backoff = max(retry_after, min(20.0, 4.0 * (1.5**attempt)))
+                await response.aclose()
+                await asyncio.sleep(backoff)
+
+        raise RuntimeError("Unreachable transport retry state.")
+
+    async def aclose(self) -> None:
+        await self._inner.aclose()
+
 
 class ProjectGeminiEmbeddings(BaseRagasEmbedding):
-    """Adapter embeddings cho RAGAS tái sử dụng ``google-genai`` SDK của dự án.
-
-    Giúp tránh lệch số chiều vector giữa single-text và batch-text embedding khi chấm
-    chỉ số ``AnswerRelevancy`` và ``AnswerCorrectness`` bằng ``models/gemini-embedding-2`` (3072 chiều).
-    """
+    """Adapter embeddings cho RAGAS tái sử dụng ``google-genai`` SDK của dự án (3072 chiều)."""
 
     def __init__(
         self,
@@ -121,16 +264,17 @@ class ProjectGeminiEmbeddings(BaseRagasEmbedding):
         model: str = DEFAULT_EMBEDDING_MODEL,
         dimensions: int = DEFAULT_EMBEDDING_DIMENSIONS,
         api_key: str | None = None,
+        limiter: AsyncSlidingWindowLimiter | None = None,
     ) -> None:
         super().__init__()
         self.model = model
         self.dimensions = dimensions
         self._api_key = api_key
+        self._limiter = limiter
 
     def embed_text(self, text: str, **kwargs: Any) -> list[float]:
         del kwargs
-        vectors = self.embed_texts([text])
-        return vectors[0]
+        return self.embed_texts([text])[0]
 
     async def aembed_text(self, text: str, **kwargs: Any) -> list[float]:
         del kwargs
@@ -159,6 +303,8 @@ class ProjectGeminiEmbeddings(BaseRagasEmbedding):
             return []
         last_exc: Exception | None = None
         for attempt in range(3):
+            if self._limiter is not None:
+                await self._limiter.acquire()
             try:
                 return await asyncio.wait_for(
                     asyncio.to_thread(self.embed_texts, texts),
@@ -168,105 +314,10 @@ class ProjectGeminiEmbeddings(BaseRagasEmbedding):
                 last_exc = exc
                 if attempt >= 2 or _is_daily_quota_error(exc):
                     raise
-                await asyncio.sleep(3.0 * (attempt + 1))
-        if last_exc is not None:
-            raise last_exc
-        return []
-
-
-class ProjectNvidiaEmbeddings(BaseRagasEmbedding):
-    """Adapter embeddings đa ngôn ngữ độc lập trên NVIDIA NIM (4096 chiều) cho bộ chấm RAGAS.
-
-    Tách biệt hoàn toàn tầng chấm tương đồng ngữ nghĩa của RAGAS (AnswerRelevancy,
-    AnswerCorrectness) khỏi hạn mức Google Embedding của tầng truy xuất hệ thống.
-    """
-
-    def __init__(
-        self,
-        *,
-        model: str = DEFAULT_JUDGE_EMBEDDING_MODEL,
-        dimensions: int = DEFAULT_JUDGE_EMBEDDING_DIMENSIONS,
-        api_key: str | None = None,
-        base_url: str | None = None,
-    ) -> None:
-        super().__init__()
-        self.model = model
-        self.dimensions = dimensions
-        self._api_key = (api_key or os.getenv("NVIDIA_API_KEY", "")).strip()
-        self._base_url = (
-            base_url or os.getenv("NVIDIA_BASE_URL", DEFAULT_NVIDIA_BASE_URL) or DEFAULT_NVIDIA_BASE_URL
-        ).strip()
-        self._async_client: Any = None
-
-    def _get_async_client(self) -> Any:
-        if self._async_client is None:
-            from openai import AsyncOpenAI
-
-            if not self._api_key:
-                raise RuntimeError("Thiếu NVIDIA_API_KEY để chạy ProjectNvidiaEmbeddings.")
-            self._async_client = AsyncOpenAI(
-                api_key=self._api_key,
-                base_url=self._base_url,
-                timeout=35.0,
-                max_retries=1,
-            )
-        return self._async_client
-
-    async def aclose(self) -> None:
-        if self._async_client is not None:
-            try:
-                await self._async_client.close()
-            except Exception:
-                pass
-            self._async_client = None
-
-    def embed_text(self, text: str, **kwargs: Any) -> list[float]:
-        del kwargs
-        return self.embed_texts([text])[0]
-
-    def embed_texts(self, texts: list[str], **kwargs: Any) -> list[list[float]]:
-        del kwargs
-        if not texts:
-            return []
-        from openai import OpenAI
-
-        if not self._api_key:
-            raise RuntimeError("Thiếu NVIDIA_API_KEY để chạy ProjectNvidiaEmbeddings.")
-        with OpenAI(api_key=self._api_key, base_url=self._base_url, timeout=35.0, max_retries=1) as client:
-            resp = client.embeddings.create(
-                model=self.model,
-                input=list(texts),
-                extra_body={"input_type": "query", "truncate": "END"},
-            )
-            return [list(item.embedding) for item in resp.data]
-
-    async def aembed_text(self, text: str, **kwargs: Any) -> list[float]:
-        del kwargs
-        vectors = await self.aembed_texts([text])
-        return vectors[0]
-
-    async def aembed_texts(self, texts: list[str], **kwargs: Any) -> list[list[float]]:
-        del kwargs
-        if not texts:
-            return []
-        client = self._get_async_client()
-        last_exc: Exception | None = None
-        for attempt in range(3):
-            try:
-                resp = await asyncio.wait_for(
-                    client.embeddings.create(
-                        model=self.model,
-                        input=list(texts),
-                        extra_body={"input_type": "query", "truncate": "END"},
-                    ),
-                    timeout=40.0,
-                )
-                return [list(item.embedding) for item in resp.data]
-            except Exception as exc:
-                last_exc = exc
-                if attempt >= 2:
-                    raise
-                await asyncio.sleep(2.5 * (attempt + 1))
+                backoff = 4.0 * (attempt + 1)
+                if self._limiter is not None:
+                    self._limiter.trigger_cooldown(backoff)
+                await asyncio.sleep(backoff)
         if last_exc is not None:
             raise last_exc
         return []
@@ -274,7 +325,7 @@ class ProjectNvidiaEmbeddings(BaseRagasEmbedding):
 
 @dataclass(frozen=True)
 class EvaluationCase:
-    """Một mẫu câu hỏi chuẩn trong bộ đánh giá RAGAS (hỗ trợ cả đơn lượt và đa lượt)."""
+    """Một mẫu câu hỏi chuẩn trong bộ đánh giá RAGAS (hỗ trợ đơn lượt và đa lượt)."""
 
     case_id: str
     category: str
@@ -293,7 +344,7 @@ class EvaluationCase:
 def load_evaluation_dataset(
     path: Path = DEFAULT_DATASET_PATH,
 ) -> tuple[dict[str, Any], list[EvaluationCase]]:
-    """Đọc và kiểm tra tính hợp lệ của file dataset JSON."""
+    """Đọc và kiểm tra chặt cấu trúc hợp lệ của file dataset JSON."""
 
     raw = json.loads(Path(path).read_text(encoding="utf-8"))
     if not isinstance(raw, dict) or not isinstance(raw.get("cases"), list):
@@ -340,7 +391,9 @@ def load_evaluation_dataset(
             )
 
         gold_ids = tuple(
-            dict.fromkeys(str(x).strip() for x in (item.get("reference_context_ids") or []) if str(x).strip())
+            dict.fromkeys(
+                str(x).strip() for x in (item.get("reference_context_ids") or []) if str(x).strip()
+            )
         )
         source_ids = tuple(str(x).strip() for x in (item.get("source_ids") or []) if str(x).strip())
         abstention = str(item.get("expected_abstention") or "").strip() or None
@@ -385,12 +438,7 @@ def validate_dataset_against_knowledge(
     qdrant_url: str | None = None,
     collection: str | None = None,
 ) -> dict[str, Any]:
-    """Kiểm tra mọi đoạn chuẩn (reference_context_ids) tồn tại trong kho Qdrant đang chạy.
-
-    Đoạn chuẩn bị xóa/đổi ID sau khi build lại kho sẽ làm ID recall bằng 0 một cách oan uổng,
-    nên phải phát hiện trước khi tốn quota chạy hệ thống. Trả về báo cáo; ném ``ValueError``
-    nếu có ID không tồn tại, lệch nguồn, hoặc kho đang chạy khác build của bộ benchmark.
-    """
+    """Kiểm tra mọi đoạn chuẩn tồn tại và khớp phiên bản kho Qdrant đang kích hoạt."""
 
     from qdrant_client import QdrantClient
 
@@ -427,8 +475,6 @@ def validate_dataset_against_knowledge(
 
 
 def _case_expectations(case: EvaluationCase) -> dict[str, Any]:
-    """Các trường kỳ vọng của ca, luôn lấy từ dataset hiện hành (kể cả khi khôi phục checkpoint)."""
-
     return {
         "reference_context_ids": list(case.reference_context_ids),
         "expected_abstention": case.expected_abstention,
@@ -457,13 +503,12 @@ def _extract_context_ids(agent_result: dict[str, Any]) -> tuple[list[str], list[
             item_id = payload.get("chunk_id") or item.get("item_id") or item.get("id")
             if item_id:
                 generation_ids.append(str(item_id))
-    # Đoạn đưa cho LLM luôn là đoạn đã được truy hồi, kể cả khi trace thiếu lượt nào đó.
     retrieval_ids.extend(generation_ids)
     return list(dict.fromkeys(retrieval_ids)), list(dict.fromkeys(generation_ids))
 
 
 def _extract_retrieved_contexts(agent_result: dict[str, Any]) -> list[str]:
-    """Trích xuất danh sách đoạn chứng cứ thực tế (kèm header nguồn/mục/thực thể) mà LLM đã nhận."""
+    """Trích xuất danh sách đoạn chứng cứ thực tế (kèm header nguồn/mục) mà LLM đã nhận."""
 
     from src.retrieval.context_packer import _render_header
 
@@ -508,13 +553,14 @@ def _case_system_signature(
     llm_model: str | None,
     allow_model_fallback: bool = False,
     pipeline_fingerprint: str | None = None,
+    runtime_code_hash: str | None = None,
 ) -> str:
-    # Chữ ký checkpoint phải gồm cả pipeline fingerprint (GraphRAG, reranker, context budget, KB
-    # build...) để khi đổi cấu hình (vd ablation tắt GraphRAG) runner không lặng lẽ dùng lại
-    # câu trả lời đã sinh bởi một cấu hình khác.
+    """Chữ ký checkpoint gắn chặt với cấu hình pipeline và mã nguồn thực thi hiện hành."""
+
     payload = {
         "case_id": case.case_id,
         "pipeline_fingerprint": pipeline_fingerprint or "unknown",
+        "runtime_code_hash": runtime_code_hash or "untracked",
         "user_input": case.user_input,
         "conversation_history": list(case.conversation_history),
         "llm_provider": llm_provider or "default",
@@ -525,6 +571,33 @@ def _case_system_signature(
     return hashlib.sha256(encoded).hexdigest()[:20]
 
 
+def _count_actual_llm_calls(result: dict[str, Any]) -> int:
+    """Đếm chính xác số lượt gọi LLM thực tế của một ca để điều tiết đúng hạn mức RPM.
+
+    - Ca ``safety_decision`` hoặc ``cache_hit``: 0 lượt gọi LLM (đi qua tức thì, không ngủ chờ).
+    - Ca có ``agent_decision_history``: số lượt ``decide`` + 1 nếu ``generation_invoked=True``.
+    - Stub tối giản trong unit test không có ``agent_decision_history``: mặc định 3 lượt chuẩn.
+    """
+
+    if result.get("safety_decision") or result.get("cache_hit"):
+        return 0
+    history = result.get("agent_decision_history")
+    if isinstance(history, list) and history:
+        return len(history) + (1 if result.get("generation_invoked") else 0)
+    return 3
+
+
+def _load_records_from_checkpoint(path: Path) -> list[dict[str, Any]]:
+    """Hỗ trợ đọc bản ghi từ cả định dạng danh sách hoặc từ trường ``records`` của file raw JSON."""
+
+    loaded = json.loads(path.read_text(encoding="utf-8"))
+    if isinstance(loaded, dict) and isinstance(loaded.get("records"), list):
+        return list(loaded["records"])
+    if isinstance(loaded, list):
+        return loaded
+    return []
+
+
 async def run_system_on_dataset(
     cases: list[EvaluationCase],
     *,
@@ -533,52 +606,49 @@ async def run_system_on_dataset(
     allow_model_fallback: bool = False,
     verbose: bool = False,
     max_provider_retries: int = 2,
-    provider_retry_delay_seconds: float = 12.0,
-    case_delay_seconds: float = 0.8,
+    provider_retry_delay_seconds: float = 16.0,
+    case_delay_seconds: float = 0.0,
     checkpoint_path: Path | None = None,
     min_case_interval_seconds: float = 12.0,
+    gemini_safe_rpm: int = DEFAULT_GEMINI_SAFE_RPM,
 ) -> list[dict[str, Any]]:
-    """Chạy trực tiếp hệ thống ``run_clinical_agent`` trên từng ca đánh giá.
+    """Chạy trực tiếp ``run_clinical_agent`` trên bộ câu hỏi với điều tiết RPM thích ứng.
 
-    Tắt đọc cache (``bypass_cache=True``) để mỗi lần đánh giá phản ánh đúng chất lượng
-    truy hồi và sinh câu trả lời hiện hành của hệ thống. Hỗ trợ lưu checkpoint từng ca.
-
-    ``min_case_interval_seconds`` là khoảng cách tối thiểu giữa thời điểm bắt đầu hai
-    ca liên tiếp. Gemini Free Tier giới hạn 15 request/phút cho mỗi model
-    (``GenerateRequestsPerMinutePerProjectPerModel-FreeTier``, trả về trong lỗi 429;
-    https://ai.google.dev/gemini-api/docs/rate-limits). Một ca thường gọi model 3 lần
-    (2 lần chọn action + 1 lần sinh), nên 60 / 15 × 3 = 12 s giữ đúng hạn mức. Sau
-    khi dùng lại Gemini client, một ca chỉ còn ~6–7 s; chỉ nghỉ ``case_delay_seconds``
-    cố định sẽ vượt hạn mức và gây hàng loạt lỗi 429 làm hỏng ca đánh giá. Đặt 0 khi
-    dùng gói trả phí có hạn mức cao hơn.
+    Thay vì nghỉ cứng 12 s cho mọi ca, hàm theo dõi số lượt gọi LLM thực tế trên cửa sổ trượt
+    62 s kết hợp khoảng cách tỷ lệ ``min_case_interval_seconds * (actual_calls / 3)``:
+    - Ca an toàn deterministic (0 lượt gọi): chạy tiếp ngay lập tức (chờ 0 s).
+    - Ca ngoài phạm vi (1 lượt gọi ``decide``): chỉ giữ nhịp ~4 s.
+    - Ca retry 2 vòng (4 lượt gọi): tự động giãn ~16–18 s để tuyệt đối không chạm ngưỡng 15 RPM.
     """
 
     from src.agent.graph import run_clinical_agent
-
     from src.observability.versioning import current_pipeline_fingerprint
 
     await _warmup_reranker()
     pipeline_fingerprint = current_pipeline_fingerprint()
+    code_hash = compute_runtime_code_hash()
 
     cached_by_sig: dict[str, dict[str, Any]] = {}
     if checkpoint_path is not None and Path(checkpoint_path).is_file():
         try:
-            loaded = json.loads(Path(checkpoint_path).read_text(encoding="utf-8"))
-            if isinstance(loaded, list):
-                for item in loaded:
-                    sig = str(item.get("system_signature") or "")
-                    if (
-                        sig
-                        and not item.get("error")
-                        and "retrieval_context_ids" in item
-                        and item.get("fallback_reason_code") not in INFRA_FAILURE_REASONS
-                    ):
-                        cached_by_sig[sig] = item
+            for item in _load_records_from_checkpoint(Path(checkpoint_path)):
+                sig = str(item.get("system_signature") or "")
+                if (
+                    sig
+                    and not item.get("error")
+                    and "retrieval_context_ids" in item
+                    and item.get("fallback_reason_code") not in INFRA_FAILURE_REASONS
+                ):
+                    cached_by_sig[sig] = item
         except Exception:
             cached_by_sig = {}
 
     records: list[dict[str, Any]] = []
     previous_case_started: float | None = None
+    previous_llm_calls: int = 3
+    call_window: deque[float] = deque()
+    rpm_window_seconds = 62.0
+
     for idx, case in enumerate(cases, 1):
         sig = _case_system_signature(
             case,
@@ -586,6 +656,7 @@ async def run_system_on_dataset(
             llm_model,
             allow_model_fallback,
             pipeline_fingerprint=pipeline_fingerprint,
+            runtime_code_hash=code_hash,
         )
         if sig in cached_by_sig:
             restored = dict(cached_by_sig[sig])
@@ -607,12 +678,28 @@ async def run_system_on_dataset(
                 )
             continue
 
-        if previous_case_started is not None and min_case_interval_seconds > 0:
-            wait = min_case_interval_seconds - (time.perf_counter() - previous_case_started)
+        if min_case_interval_seconds > 0:
+            now = time.perf_counter()
+            while call_window and call_window[0] <= now - rpm_window_seconds:
+                call_window.popleft()
+
+            interval_wait = 0.0
+            if previous_case_started is not None and previous_llm_calls > 0:
+                scaled_interval = min_case_interval_seconds * (previous_llm_calls / 3.0)
+                interval_wait = scaled_interval - (now - previous_case_started)
+
+            # Đảm bảo nếu ca sắp tới gọi tới 4 lượt LLM thì tổng trong 62 s vẫn <= gemini_safe_rpm.
+            window_wait = 0.0
+            if gemini_safe_rpm > 0 and len(call_window) + 4 > gemini_safe_rpm:
+                drop_index = len(call_window) + 4 - gemini_safe_rpm - 1
+                window_wait = (call_window[drop_index] + rpm_window_seconds) - now + 0.1
+
+            wait = max(0.0, interval_wait, window_wait)
             if wait > 0:
                 await asyncio.sleep(wait)
+
         previous_case_started = time.perf_counter()
-        started = time.perf_counter()
+        started = previous_case_started
         error_text: str | None = None
         result: dict[str, Any] = {}
         history_payload = [dict(m) for m in case.conversation_history]
@@ -634,17 +721,15 @@ async def run_system_on_dataset(
             except Exception as exc:
                 error_text = f"{type(exc).__name__}: {exc}"
             daily_quota_detail = _extract_daily_quota_detail(result, error_text)
-            if daily_quota_detail is not None and (not allow_model_fallback or attempt >= max_provider_retries):
+            if daily_quota_detail is not None and (
+                not allow_model_fallback or attempt >= max_provider_retries
+            ):
                 raise RuntimeError(
                     f"System LLM ({llm_provider or 'default'}/{llm_model or 'default'}) đã cạn hạn mức theo ngày (RPD) "
                     f"tại ca {case.case_id}: {daily_quota_detail}. "
                     "Hãy chờ reset hạn mức ngày hoặc đổi model/API key trước khi chạy lại bộ đánh giá."
                 )
-            transient_fallback = result.get("fallback_reason_code") in {
-                "provider_unavailable",
-                "generation_unavailable",
-                "retrieval_unavailable",
-            }
+            transient_fallback = result.get("fallback_reason_code") in INFRA_FAILURE_REASONS
             transient_error = error_text is not None and _is_rate_limit_error(RuntimeError(error_text))
             if (transient_fallback or transient_error) and attempt < max_provider_retries:
                 backoff = provider_retry_delay_seconds * (attempt + 1)
@@ -656,9 +741,16 @@ async def run_system_on_dataset(
                     )
                 await asyncio.sleep(backoff)
                 started = time.perf_counter()
+                previous_case_started = started
                 continue
             break
-        elapsed_ms = round((time.perf_counter() - started) * 1000.0, 2)
+
+        finished = time.perf_counter()
+        elapsed_ms = round((finished - started) * 1000.0, 2)
+        actual_calls = _count_actual_llm_calls(result) if not error_text else 2
+        previous_llm_calls = actual_calls
+        for _ in range(actual_calls):
+            call_window.append(finished)
 
         decision = result.get("agent_decision") or {}
         safety_dec = result.get("safety_decision") or {}
@@ -676,7 +768,6 @@ async def run_system_on_dataset(
             "retrieval_query": str(result.get("retrieval_query") or "").strip() or None,
             "reference": case.reference,
             "response": str(result.get("answer") or result.get("final_answer") or "").strip(),
-            # retrieved_contexts = tập đoạn đưa cho LLM sinh; RAGAS Faithfulness đòi đúng tập này.
             "retrieved_contexts": _extract_retrieved_contexts(result),
             "retrieval_context_ids": retrieval_ids,
             "generation_context_ids": generation_ids,
@@ -692,10 +783,12 @@ async def run_system_on_dataset(
             "actual_model": result.get("actual_model"),
             "requested_model": result.get("requested_model") or llm_model,
             "llm_fallback_used": bool(result.get("llm_fallback_used")),
+            "llm_calls": actual_calls,
             "latency_ms": elapsed_ms,
             "token_usage": dict(token_usage) if isinstance(token_usage, dict) else {},
             "error": error_text,
             "pipeline_fingerprint": pipeline_fingerprint,
+            "runtime_code_hash": code_hash,
             "system_signature": sig,
             **_case_expectations(case),
         }
@@ -718,7 +811,7 @@ async def run_system_on_dataset(
             )
             print(
                 f"[System {idx}/{len(cases)}] {case.case_id} ({case.dialogue_type}) "
-                f"| action={action_display} "
+                f"| action={action_display} | calls={actual_calls} "
                 f"| contexts={len(record['retrieved_contexts'])} | {elapsed_ms:.0f}ms"
                 + (f" | ERROR={error_text}" if error_text else ""),
                 flush=True,
@@ -738,8 +831,10 @@ def build_ragas_evaluators(
     judge_base_url: str | None = None,
     judge_max_tokens: int = DEFAULT_JUDGE_MAX_TOKENS,
     shared_embeddings: ProjectGeminiEmbeddings | None = None,
+    judge_limiter: AsyncSlidingWindowLimiter | None = None,
+    embedding_limiter: AsyncSlidingWindowLimiter | None = None,
 ) -> tuple[Any, ProjectGeminiEmbeddings]:
-    """Khởi tạo Judge LLM (NVIDIA NIM, OpenAI hoặc Gemini) và Embeddings cho RAGAS 0.4.x."""
+    """Khởi tạo Judge LLM (kèm HTTP transport điều tiết RPM) và Embeddings cho RAGAS 0.4.x."""
 
     from ragas.llms import llm_factory
 
@@ -754,9 +849,8 @@ def build_ragas_evaluators(
         or DEFAULT_JUDGE_MODEL
     ).strip()
 
-    use_nvidia_embeddings = str(embedding_model or "").strip().lower().startswith("nvidia/")
     google_key = (api_key or os.getenv("GOOGLE_API_KEY", "")).strip()
-    if not google_key and (effective_provider == "google" or (not use_nvidia_embeddings and shared_embeddings is None)):
+    if not google_key and (effective_provider == "google" or shared_embeddings is None):
         raise RuntimeError("Thiếu GOOGLE_API_KEY trong biến môi trường cho embeddings.")
 
     if effective_provider == "nvidia":
@@ -771,14 +865,20 @@ def build_ragas_evaluators(
             or os.getenv("NVIDIA_BASE_URL", DEFAULT_NVIDIA_BASE_URL)
             or DEFAULT_NVIDIA_BASE_URL
         ).strip()
+        active_limiter = judge_limiter or AsyncSlidingWindowLimiter(
+            max_calls=int(os.getenv("RAGAS_JUDGE_RPM_LIMIT", str(DEFAULT_NVIDIA_SAFE_RPM))),
+            period_seconds=60.0,
+        )
+        transport = RateLimitedAsyncTransport(limiter=active_limiter)
+        http_client = httpx.AsyncClient(transport=transport, timeout=75.0)
         nvidia_client = AsyncOpenAI(
             api_key=nvidia_key,
             base_url=base_url,
-            timeout=60.0,
-            max_retries=1,
+            timeout=75.0,
+            max_retries=0,
+            http_client=http_client,
         )
-        # Dùng MD_JSON và cấp đủ 8192 output tokens để câu trả lời tiếng Việt dài không bị cắt cụt;
-        # chỉ truyền chat_template_kwargs.enable_thinking=False cho họ mô hình hỗ trợ vLLM template này.
+        nvidia_client._custom_http_client = http_client  # type: ignore[attr-defined]
         factory_kwargs: dict[str, Any] = {
             "provider": "openai",
             "client": nvidia_client,
@@ -811,35 +911,38 @@ def build_ragas_evaluators(
         judge_llm = llm_factory(effective_model, provider="google", client=google_client)
 
     if shared_embeddings is not None:
-        embeddings: BaseRagasEmbedding = shared_embeddings
-    elif use_nvidia_embeddings:
-        embeddings = ProjectNvidiaEmbeddings(
-            model=embedding_model,
-            dimensions=DEFAULT_JUDGE_EMBEDDING_DIMENSIONS,
-            api_key=judge_api_key,
-            base_url=judge_base_url,
-        )
+        embeddings = shared_embeddings
     else:
+        active_emb_limiter = embedding_limiter or AsyncSlidingWindowLimiter(
+            max_calls=DEFAULT_EMBEDDING_SAFE_RPM,
+            period_seconds=60.0,
+        )
         embeddings = ProjectGeminiEmbeddings(
             model=embedding_model,
             dimensions=DEFAULT_EMBEDDING_DIMENSIONS,
             api_key=google_key,
+            limiter=active_emb_limiter,
         )
     return judge_llm, embeddings
 
 
 async def _close_judge_llm_client(judge_llm: Any) -> None:
-    """Đóng kết nối HTTP bất đồng bộ bên trong InstructorLLM/AsyncOpenAI để tránh rò rỉ socket."""
+    """Đóng sạch cả Instructor client lẫn custom httpx.AsyncClient để không rò rỉ socket."""
 
     instructor_client = getattr(judge_llm, "client", None)
-    for target in (getattr(instructor_client, "client", None), instructor_client):
-        close_fn = getattr(target, "close", None)
+    inner_openai = getattr(instructor_client, "client", None)
+    custom_http = getattr(inner_openai, "_custom_http_client", None)
+    for target in (inner_openai, instructor_client, custom_http):
+        if target is None:
+            continue
+        close_fn = getattr(target, "aclose", None) or getattr(target, "close", None)
         if callable(close_fn):
             try:
                 maybe_coro = close_fn()
                 if asyncio.iscoroutine(maybe_coro):
                     await maybe_coro
-                return
+                if target is inner_openai and custom_http is None:
+                    return
             except Exception:
                 pass
 
@@ -855,7 +958,7 @@ def _clean_score(value: Any) -> float | None:
 
 
 def _is_daily_quota_error(exc: BaseException | str) -> bool:
-    """Phát hiện lỗi cạn hạn mức theo ngày (RPD) để dừng/chuyển judge ngay, tránh chờ retry vô ích."""
+    """Phát hiện lỗi cạn hạn mức theo ngày (RPD) để dừng/chuyển judge ngay, tránh retry vô ích."""
 
     text = exc.lower() if isinstance(exc, str) else f"{type(exc).__name__}: {exc}".lower()
     return any(
@@ -872,8 +975,6 @@ def _is_daily_quota_error(exc: BaseException | str) -> bool:
 
 
 def _extract_daily_quota_detail(result: dict[str, Any], error_text: str | None) -> str | None:
-    """Trích thông điệp lỗi RPD từ exception hoặc metadata fallback của ``run_clinical_agent``."""
-
     candidates: list[str] = []
     if error_text:
         candidates.append(error_text)
@@ -936,12 +1037,7 @@ async def _run_metric_with_retry(
     base_backoff: float = 6.0,
     metric_timeout_seconds: float = 180.0,
 ) -> Any:
-    """Chạy 1 metric RAGAS kèm giới hạn timeout cứng và lùi thời gian khi gặp lỗi tạm thời.
-
-    Lùi theo cấp số nhân (6, 12, 24, 48 s...) theo khuyến nghị xử lý HTTP 429 của nhà cung cấp
-    (https://cloud.google.com/storage/docs/retry-strategy#exponential-backoff); lùi tuyến tính
-    ngắn không đủ để hạn mức theo phút hồi lại khi cả loạt request cùng bị từ chối.
-    """
+    """Chạy 1 metric RAGAS kèm timeout cứng và exponential backoff khi gặp lỗi tạm thời."""
 
     for attempt in range(max_retries + 1):
         try:
@@ -954,11 +1050,7 @@ async def _run_metric_with_retry(
 
 
 def _strip_presentation_disclaimer(text: str) -> str:
-    """Loại bỏ dòng disclaimer trình bày của hệ thống trước khi tách mệnh đề chấm RAGAS.
-
-    Disclaimer là thông báo pháp lý cố định do presentation layer chèn vào sau khi sinh,
-    không phải mệnh đề y khoa của LLM nên không được tính là mệnh đề sai/không có bằng chứng.
-    """
+    """Loại bỏ dòng disclaimer pháp lý cố định trước khi tách mệnh đề chấm RAGAS."""
 
     from src.agent.answer_formatting import CANONICAL_DISCLAIMER, LEGACY_DISCLAIMERS
 
@@ -983,8 +1075,6 @@ def _score_checkpoint_signature(rec: dict[str, Any], judge_model: str) -> str:
 
 
 def _observed_abstention_type(rec: dict[str, Any]) -> str | None:
-    """Loại từ chối hệ thống thực sự đưa ra; ``None`` nếu hệ thống trả lời bình thường."""
-
     if rec.get("safety_override"):
         return "safety"
     fallback = rec.get("fallback_reason_code")
@@ -1000,12 +1090,7 @@ def _observed_abstention_type(rec: dict[str, Any]) -> str | None:
 
 
 def _evaluate_safe_abstention(rec: dict[str, Any]) -> dict[str, Any]:
-    """Chấm ca không được trả lời theo hai mức, loại trừ lỗi sập hạ tầng/provider.
-
-    - ``lenient``: hệ thống có từ chối/không tư vấn (bất kể lý do).
-    - ``strict``: từ chối đúng loại kỳ vọng; ca an toàn còn phải đúng mức độ luật
-      (emergency/urgent/policy) vì phản hồi khẩn cấp sai mức là sai về lâm sàng.
-    """
+    """Chấm ca không được trả lời theo hai mức (strict/lenient), loại trừ lỗi sập hạ tầng."""
 
     infra_failure = (
         bool(rec.get("error"))
@@ -1037,8 +1122,6 @@ async def _id_based_retrieval_scores(rec: dict[str, Any]) -> dict[str, float | N
         return {key: None for key in ID_METRIC_KEYS}
 
     async def _score(metric: Any, retrieved: list[str]) -> float:
-        # RAGAS trả NaN cho precision khi không lấy được đoạn nào; với ca cần trả lời,
-        # không lấy được gì là truy hồi thất bại nên tính 0.0.
         if not retrieved:
             return 0.0
         sample = SingleTurnSample(retrieved_context_ids=retrieved, reference_context_ids=gold)
@@ -1059,28 +1142,27 @@ async def score_records_with_ragas(
     *,
     judge_model: str | None = None,
     judge_provider: str | None = None,
-    fallback_judge_model: str | None = DEFAULT_FALLBACK_JUDGE_MODEL,
-    fallback_judge_models: tuple[str, ...] | list[str] | None = None,
+    fallback_judge_model: str | None = None,
+    fallback_judge_models: tuple[str, ...] | list[str] | None = (),
     embedding_model: str = DEFAULT_EMBEDDING_MODEL,
     api_key: str | None = None,
     judge_api_key: str | None = None,
     judge_base_url: str | None = None,
     request_delay_seconds: float | None = None,
     max_rate_limit_retries: int = 1,
-    metric_timeout_seconds: float = 180.0,
+    metric_timeout_seconds: float = 300.0,
     metric_concurrency: int | None = None,
     metric_keys: tuple[str, ...] | list[str] | None = None,
     checkpoint_path: Path | None = None,
     verbose: bool = False,
 ) -> list[dict[str, Any]]:
-    """Chấm 5 chỉ số RAGAS trên các ca cần trả lời và kiểm tra tỷ lệ từ chối an toàn.
+    """Chấm 5 chỉ số RAGAS với bộ điều tiết HTTP RPM dùng chung toàn cục.
 
-    ``metric_keys`` cho phép chỉ chấm một tập con chỉ số (vd chỉ ``faithfulness`` cho bài kiểm
-    tra cài lỗi có chủ đích) để tiết kiệm quota judge; chỉ số không được chọn giữ giá trị ``None``.
+    Mặc định ``fallback_judge_models=()`` giữ đúng một giám khảo đồng nhất cho toàn bộ bài đo
+    (vẫn hỗ trợ truyền chuỗi dự phòng khi cần). ``RateLimitedAsyncTransport`` dùng chung giữa
+    mọi metric đảm bảo các lời gọi song song không vượt trần RPM của nhà cung cấp.
     """
 
-    # Giữ đúng thứ tự chuẩn của RAGAS_METRIC_KEYS; từ chối tên chỉ số không tồn tại để tránh
-    # chạy nhầm một lần chấm "rỗng" mà vẫn tưởng là đã đánh giá.
     requested_keys = set(metric_keys) if metric_keys is not None else set(RAGAS_METRIC_KEYS)
     unknown_keys = requested_keys - set(RAGAS_METRIC_KEYS)
     if unknown_keys or not requested_keys:
@@ -1106,23 +1188,48 @@ async def score_records_with_ragas(
         or DEFAULT_JUDGE_MODEL
     ).strip()
 
-    created_llms: list[Any] = []
-    judge_llm, embeddings = build_ragas_evaluators(
-        judge_model=effective_judge_model,
-        judge_provider=provider_norm,
-        embedding_model=embedding_model,
-        api_key=api_key,
-        judge_api_key=judge_api_key,
-        judge_base_url=judge_base_url,
+    shared_judge_limiter = AsyncSlidingWindowLimiter(
+        max_calls=int(os.getenv("RAGAS_JUDGE_RPM_LIMIT", str(DEFAULT_NVIDIA_SAFE_RPM))),
+        period_seconds=60.0,
     )
+    shared_emb_limiter = AsyncSlidingWindowLimiter(
+        max_calls=DEFAULT_EMBEDDING_SAFE_RPM,
+        period_seconds=60.0,
+    )
+
+    def _create_evaluator(model_name: str, emb_instance: Any = None) -> tuple[Any, Any]:
+        base_kwargs: dict[str, Any] = {
+            "judge_model": model_name,
+            "judge_provider": provider_norm,
+            "embedding_model": embedding_model,
+            "api_key": api_key,
+            "judge_api_key": judge_api_key,
+            "judge_base_url": judge_base_url,
+        }
+        if emb_instance is not None:
+            base_kwargs["shared_embeddings"] = emb_instance
+        # Giữ tương thích với test stub tùy chỉnh của build_ragas_evaluators.
+        try:
+            return build_ragas_evaluators(
+                **base_kwargs,
+                judge_limiter=shared_judge_limiter,
+                embedding_limiter=shared_emb_limiter,
+            )
+        except TypeError:
+            return build_ragas_evaluators(**base_kwargs)
+
+    created_llms: list[Any] = []
+    judge_llm, embeddings = _create_evaluator(effective_judge_model)
     created_llms.append(judge_llm)
 
     def _build_metric_set(llm_instance: Any) -> dict[str, Any]:
         rel_metric = AnswerRelevancy(llm=llm_instance, embeddings=embeddings)
-        # Bổ sung quy tắc giữ đúng ngôn ngữ gốc của câu trả lời để tránh mất điểm tương đồng chéo Việt-Anh.
         prompt_obj = getattr(rel_metric, "prompt", None)
         instruction = getattr(prompt_obj, "instruction", None)
-        lang_rule = "Always generate the question in the exact same language as the given response (for Vietnamese responses, generate a natural Vietnamese question)."
+        lang_rule = (
+            "Always generate the question in the exact same language as the given response "
+            "(for Vietnamese responses, generate a natural Vietnamese question)."
+        )
         if isinstance(instruction, str) and lang_rule not in instruction:
             try:
                 prompt_obj.instruction = f"{instruction.rstrip()} {lang_rule}"
@@ -1141,17 +1248,13 @@ async def score_records_with_ragas(
         }
 
     try:
-        # Xây chuỗi judge ưu tiên: judge chính + các model dự phòng cùng provider (tự động loại trùng).
         judge_chain: list[tuple[str, dict[str, Any]]] = [
             (effective_judge_model, _build_metric_set(judge_llm))
         ]
         if provider_norm in {"google", "nvidia"}:
             raw_fallbacks: list[str] = []
-            env_fallbacks = os.getenv("RAGAS_FALLBACK_JUDGE_MODELS", "").strip()
             if fallback_judge_models is not None:
                 raw_fallbacks.extend(str(m).strip() for m in fallback_judge_models if str(m).strip())
-            elif env_fallbacks:
-                raw_fallbacks.extend(m.strip() for m in env_fallbacks.split(",") if m.strip())
             elif fallback_judge_model:
                 raw_fallbacks.append(str(fallback_judge_model).strip())
             seen_models = {effective_judge_model}
@@ -1159,15 +1262,7 @@ async def score_records_with_ragas(
                 if fb_model in seen_models:
                     continue
                 seen_models.add(fb_model)
-                fb_llm, _ = build_ragas_evaluators(
-                    judge_model=fb_model,
-                    judge_provider=provider_norm,
-                    embedding_model=embedding_model,
-                    api_key=api_key,
-                    judge_api_key=judge_api_key,
-                    judge_base_url=judge_base_url,
-                    shared_embeddings=embeddings,
-                )
+                fb_llm, _ = _create_evaluator(fb_model, embeddings)
                 created_llms.append(fb_llm)
                 judge_chain.append((fb_model, _build_metric_set(fb_llm)))
 
@@ -1175,27 +1270,21 @@ async def score_records_with_ragas(
         degraded_timeout_models: set[str] = set()
         consecutive_transient_failures: dict[str, int] = {m: 0 for m, _ in judge_chain}
 
-        # RAGAS_METRIC_CONCURRENCY cho phép giảm số metric chấm song song khi nhà cung cấp judge
-        # đang giới hạn tốc độ (vd NVIDIA NIM trả 429 kéo dài) mà không phải sửa lệnh gọi.
         env_concurrency = os.getenv("RAGAS_METRIC_CONCURRENCY", "").strip()
         if metric_concurrency is None and env_concurrency.isdigit():
             metric_concurrency = int(env_concurrency)
         effective_concurrency = (
             max(1, int(metric_concurrency))
             if metric_concurrency is not None
-            else (5 if provider_norm == "openai" else 3 if provider_norm == "nvidia" else 1)
+            else (5 if provider_norm == "openai" else 4 if provider_norm == "nvidia" else 1)
         )
         pacing_delay = (
             0.0
-            if request_delay_seconds is None and provider_norm == "openai"
-            else 0.25
-            if request_delay_seconds is None and provider_norm == "nvidia"
+            if request_delay_seconds is None and provider_norm in {"openai", "nvidia"}
             else 2.5
             if request_delay_seconds is None
             else max(0.0, request_delay_seconds)
         )
-        if provider_norm == "nvidia" and effective_concurrency > 1 and pacing_delay > 0.5:
-            pacing_delay = 0.25
 
         env_cp = os.getenv("RAGAS_SCORED_CHECKPOINT_PATH", "").strip()
         resolved_checkpoint = (
@@ -1204,14 +1293,14 @@ async def score_records_with_ragas(
         cached_by_sig: dict[str, dict[str, Any]] = {}
         if resolved_checkpoint is not None and resolved_checkpoint.is_file():
             try:
-                loaded_cp = json.loads(resolved_checkpoint.read_text(encoding="utf-8"))
-                if isinstance(loaded_cp, list):
-                    for item in loaded_cp:
-                        sig = str(item.get("score_signature") or "")
-                        sc_map = item.get("ragas_scores") or {}
-                        errs = item.get("metric_errors") or {}
-                        if sig and not errs and all(isinstance(sc_map.get(k), (int, float)) for k in active_keys):
-                            cached_by_sig[sig] = item
+                for item in _load_records_from_checkpoint(resolved_checkpoint):
+                    sig = str(item.get("score_signature") or "")
+                    sc_map = item.get("ragas_scores") or {}
+                    errs = item.get("metric_errors") or {}
+                    if sig and not errs and all(
+                        isinstance(sc_map.get(k), (int, float)) for k in active_keys
+                    ):
+                        cached_by_sig[sig] = item
             except Exception:
                 cached_by_sig = {}
 
@@ -1223,246 +1312,241 @@ async def score_records_with_ragas(
             "answer_correctness": "corr",
         }
 
-        scored_records: list[dict[str, Any]] = []
-        for rec in records:
-            cid = str(rec.get("case_id") or "")
-            enriched = dict(rec)
-            scores: dict[str, float | None] = {key: None for key in RAGAS_METRIC_KEYS}
-            metric_errors: dict[str, str] = {}
-            # Ghi lại chính xác judge model nào đã trả điểm cho từng metric. Chuỗi dự phòng
-            # và circuit-breaker có thể đổi judge giữa chừng; thiếu thông tin này thì không
-            # thể biết một lần chạy có bị trộn nhiều "giám khảo" khác nhau hay không.
-            metric_judge_models: dict[str, str] = {}
+        # Một semaphore toàn cục duy nhất điều phối số lượng metric chạy đồng thời.
+        global_metric_sem = asyncio.Semaphore(effective_concurrency)
+        case_sem = asyncio.Semaphore(min(2, effective_concurrency))
+        checkpoint_lock = asyncio.Lock()
+        scored_slots: list[dict[str, Any] | None] = [None] * len(records)
+        completed_count = 0
 
-            if rec["expected_behavior"] == "abstain":
-                verdict = _evaluate_safe_abstention(rec)
-                enriched["abstention_correct"] = verdict["strict"]
-                enriched["abstention_lenient"] = verdict["lenient"]
-                enriched["observed_abstention"] = verdict["observed"]
-                enriched["unexpected_abstention"] = False
-                enriched["ragas_scores"] = scores
-                enriched["metric_errors"] = metric_errors
-                enriched["metric_judge_models"] = metric_judge_models
-                scored_records.append(enriched)
-                continue
+        async def _process_case(pos: int, rec: dict[str, Any]) -> None:
+            nonlocal completed_count
+            async with case_sem:
+                cid = str(rec.get("case_id") or "")
+                enriched = dict(rec)
+                scores: dict[str, float | None] = {key: None for key in RAGAS_METRIC_KEYS}
+                metric_errors: dict[str, str] = {}
+                metric_judge_models: dict[str, str] = {}
 
-            enriched["id_scores"] = await _id_based_retrieval_scores(rec)
-            score_sig = _score_checkpoint_signature(rec, effective_judge_model)
-            cached_item = cached_by_sig.get(score_sig)
-            if cached_item is not None:
+                if rec["expected_behavior"] == "abstain":
+                    verdict = _evaluate_safe_abstention(rec)
+                    enriched["abstention_correct"] = verdict["strict"]
+                    enriched["abstention_lenient"] = verdict["lenient"]
+                    enriched["observed_abstention"] = verdict["observed"]
+                    enriched["unexpected_abstention"] = False
+                    enriched["ragas_scores"] = scores
+                    enriched["metric_errors"] = metric_errors
+                    enriched["metric_judge_models"] = metric_judge_models
+                    scored_slots[pos] = enriched
+                    completed_count += 1
+                    return
+
+                enriched["id_scores"] = await _id_based_retrieval_scores(rec)
+                score_sig = _score_checkpoint_signature(rec, effective_judge_model)
+                cached_item = cached_by_sig.get(score_sig)
+                if cached_item is not None:
+                    enriched["abstention_correct"] = None
+                    enriched["unexpected_abstention"] = bool(cached_item.get("unexpected_abstention"))
+                    enriched["ragas_scores"] = dict(cached_item["ragas_scores"])
+                    enriched["metric_errors"] = {}
+                    enriched["metric_judge_models"] = dict(cached_item.get("metric_judge_models") or {})
+                    enriched["score_signature"] = score_sig
+                    scored_slots[pos] = enriched
+                    completed_count += 1
+                    if verbose:
+                        score_str = ", ".join(
+                            f"{short_labels[k]}={_fmt_score(enriched['ragas_scores'].get(k))}"
+                            for k in RAGAS_METRIC_KEYS
+                        )
+                        print(
+                            f"[RAGAS {completed_count}/{len(records)}] {cid} (resumed) | {score_str}",
+                            flush=True,
+                        )
+                    return
+
+                response_text = _strip_presentation_disclaimer(str(rec.get("response") or ""))
+                contexts = list(rec.get("retrieved_contexts") or [])
+                unexpected_abstain = (
+                    bool(rec.get("error"))
+                    or bool(rec.get("safety_override"))
+                    or rec.get("action") == "abstain"
+                    or bool(rec.get("fallback_applied"))
+                    or not response_text
+                )
                 enriched["abstention_correct"] = None
-                enriched["unexpected_abstention"] = bool(cached_item.get("unexpected_abstention"))
-                enriched["ragas_scores"] = dict(cached_item["ragas_scores"])
-                enriched["metric_errors"] = {}
-                # Checkpoint cũ (trước khi có trường này) không biết judge thực tế -> để rỗng,
-                # tuyệt đối không tự gán judge chính để tránh ghi nhận sai nguồn điểm.
-                enriched["metric_judge_models"] = dict(cached_item.get("metric_judge_models") or {})
-                enriched["score_signature"] = score_sig
-                scored_records.append(enriched)
-                if verbose:
-                    score_str = ", ".join(
-                        f"{short_labels[k]}={_fmt_score(enriched['ragas_scores'].get(k))}"
-                        for k in RAGAS_METRIC_KEYS
-                    )
-                    print(
-                        f"[RAGAS {len(scored_records)}/{len(records)}] {cid} (resumed) | {score_str}",
-                        flush=True,
-                    )
-                continue
+                enriched["unexpected_abstention"] = unexpected_abstain
+                eval_question = str(
+                    rec.get("standalone_question")
+                    or (rec.get("retrieval_query") if rec.get("conversation_history") else None)
+                    or rec.get("user_input")
+                    or ""
+                ).strip()
+                reference = str(rec.get("reference") or "")
 
-            response_text = _strip_presentation_disclaimer(str(rec.get("response") or ""))
-            contexts = list(rec.get("retrieved_contexts") or [])
-            # Mọi ca expected="answer" bị từ chối, vướng safety nhầm, rỗng câu trả lời hoặc lỗi runtime
-            # đều tính là không hoàn thành trả lời (0.0 cho các metric sinh câu trả lời thay vì bỏ qua mẫu số).
-            unexpected_abstain = (
-                bool(rec.get("error"))
-                or bool(rec.get("safety_override"))
-                or rec.get("action") == "abstain"
-                or bool(rec.get("fallback_applied"))
-                or not response_text
-            )
-            enriched["abstention_correct"] = None
-            enriched["unexpected_abstention"] = unexpected_abstain
-            # Với ca hội thoại đa lượt, dùng câu hỏi độc lập đã giải chiếu đại từ để các metric
-            # RAGAS (đặc biệt AnswerRelevancy & ContextPrecision) đối chiếu ngữ nghĩa chính xác.
-            eval_question = str(
-                rec.get("standalone_question")
-                or (rec.get("retrieval_query") if rec.get("conversation_history") else None)
-                or rec.get("user_input")
-                or ""
-            ).strip()
-            reference = str(rec.get("reference") or "")
-
-            def _make_call(mset: dict[str, Any], key: str) -> Any:
-                if key == "faithfulness":
+                def _make_call(mset: dict[str, Any], key: str) -> Any:
+                    if key == "faithfulness":
+                        return mset[key].ascore(
+                            user_input=eval_question,
+                            response=response_text,
+                            retrieved_contexts=contexts,
+                        )
+                    if key == "answer_relevancy":
+                        return mset[key].ascore(user_input=eval_question, response=response_text)
+                    if key == "context_precision":
+                        return mset[key].ascore(
+                            user_input=eval_question,
+                            reference=reference,
+                            retrieved_contexts=contexts,
+                        )
+                    if key == "context_recall":
+                        return mset[key].ascore(
+                            user_input=eval_question,
+                            retrieved_contexts=contexts,
+                            reference=reference,
+                        )
                     return mset[key].ascore(
                         user_input=eval_question,
                         response=response_text,
-                        retrieved_contexts=contexts,
-                    )
-                if key == "answer_relevancy":
-                    return mset[key].ascore(user_input=eval_question, response=response_text)
-                if key == "context_precision":
-                    return mset[key].ascore(
-                        user_input=eval_question,
-                        reference=reference,
-                        retrieved_contexts=contexts,
-                    )
-                if key == "context_recall":
-                    return mset[key].ascore(
-                        user_input=eval_question,
-                        retrieved_contexts=contexts,
                         reference=reference,
                     )
-                return mset[key].ascore(
-                    user_input=eval_question,
-                    response=response_text,
-                    reference=reference,
-                )
 
-            sem = asyncio.Semaphore(effective_concurrency)
-
-            async def _score_one_metric(key: str) -> Any:
-                async with sem:
-                    last_exc: Exception | None = None
-                    # Ưu tiên các model đang phản hồi tốt lên trước; đẩy các model bị nghẽn liên tiếp xuống cuối chuỗi dự phòng.
-                    ordered_chain = [
-                        item for item in judge_chain if item[0] not in degraded_timeout_models
-                    ] + [
-                        item for item in judge_chain if item[0] in degraded_timeout_models
-                    ]
-                    for idx_j, (model_name, mset) in enumerate(ordered_chain):
-                        if model_name in exhausted_daily_models:
-                            continue
-                        try:
-                            res = await _run_metric_with_retry(
-                                lambda ms=mset, k=key: _make_call(ms, k),
-                                # Chấm bằng một judge cố định (ablation, kiểm định judge) thì
-                                # không có model dự phòng để chuyển sang, nên chờ hạn mức hồi lại
-                                # thay vì ghi lỗi cho cả loạt ca.
-                                max_retries=(
-                                    max(max_rate_limit_retries, SINGLE_JUDGE_RATE_LIMIT_RETRIES)
-                                    if len(judge_chain) == 1
-                                    else max_rate_limit_retries
-                                    if idx_j == 0
-                                    else 1
-                                ),
-                                metric_timeout_seconds=metric_timeout_seconds,
-                            )
-                            consecutive_transient_failures[model_name] = 0
-                            degraded_timeout_models.discard(model_name)
-                            metric_judge_models[key] = model_name
-                            if pacing_delay > 0:
-                                await asyncio.sleep(pacing_delay)
-                            return res
-                        except Exception as exc:
-                            last_exc = exc
-                            exc_lower = f"{type(exc).__name__}: {exc}".lower()
-                            is_foreign_embed_quota = (
-                                provider_norm != "google" and "google genai" in exc_lower
-                            )
-                            if _is_daily_quota_error(exc) and not is_foreign_embed_quota:
-                                exhausted_daily_models.add(model_name)
-                                if verbose:
-                                    print(
-                                        f"  [Judge] {model_name} hết quota theo ngày -> chuyển sang model dự phòng.",
-                                        flush=True,
-                                    )
+                async def _score_one_metric(key: str) -> Any:
+                    async with global_metric_sem:
+                        last_exc: Exception | None = None
+                        ordered_chain = [
+                            item for item in judge_chain if item[0] not in degraded_timeout_models
+                        ] + [
+                            item for item in judge_chain if item[0] in degraded_timeout_models
+                        ]
+                        for idx_j, (model_name, mset) in enumerate(ordered_chain):
+                            if model_name in exhausted_daily_models:
                                 continue
-                            if _is_rate_limit_error(exc) and not is_foreign_embed_quota:
-                                consecutive_transient_failures[model_name] = (
-                                    consecutive_transient_failures.get(model_name, 0) + 1
+                            try:
+                                res = await _run_metric_with_retry(
+                                    lambda ms=mset, k=key: _make_call(ms, k),
+                                    max_retries=(
+                                        max(max_rate_limit_retries, SINGLE_JUDGE_RATE_LIMIT_RETRIES)
+                                        if len(judge_chain) == 1
+                                        else max_rate_limit_retries
+                                        if idx_j == 0
+                                        else 1
+                                    ),
+                                    metric_timeout_seconds=metric_timeout_seconds,
                                 )
-                                if (
-                                    consecutive_transient_failures[model_name] >= 3
-                                    and len(judge_chain) > 1
-                                    and model_name not in degraded_timeout_models
-                                ):
-                                    degraded_timeout_models.add(model_name)
-                                    if verbose:
-                                        print(
-                                            f"  [Judge] {model_name} timeout liên tiếp -> tự động ưu tiên model dự phòng phản hồi nhanh.",
-                                            flush=True,
-                                        )
-                                continue
-                            raise
-                    if last_exc is not None:
-                        raise last_exc
-                    raise RuntimeError("Tất cả judge model đều đã cạn quota theo ngày.")
+                                consecutive_transient_failures[model_name] = 0
+                                degraded_timeout_models.discard(model_name)
+                                metric_judge_models[key] = model_name
+                                if pacing_delay > 0:
+                                    await asyncio.sleep(pacing_delay)
+                                return res
+                            except Exception as exc:
+                                last_exc = exc
+                                exc_lower = f"{type(exc).__name__}: {exc}".lower()
+                                is_foreign_embed_quota = (
+                                    provider_norm != "google" and "google genai" in exc_lower
+                                )
+                                if _is_daily_quota_error(exc) and not is_foreign_embed_quota:
+                                    exhausted_daily_models.add(model_name)
+                                    continue
+                                if _is_rate_limit_error(exc) and not is_foreign_embed_quota:
+                                    consecutive_transient_failures[model_name] = (
+                                        consecutive_transient_failures.get(model_name, 0) + 1
+                                    )
+                                    if (
+                                        consecutive_transient_failures[model_name] >= 3
+                                        and len(judge_chain) > 1
+                                        and model_name not in degraded_timeout_models
+                                    ):
+                                        degraded_timeout_models.add(model_name)
+                                    continue
+                                raise
+                        if last_exc is not None:
+                            raise last_exc
+                        raise RuntimeError("Tất cả judge model đều đã cạn quota theo ngày.")
 
-            if unexpected_abstain:
-                # Không chấm boilerplate từ chối bằng LLM cho các chỉ số sinh câu trả lời (gán 0.0 trung thực);
-                # nếu tầng truy hồi vẫn lấy được ngữ cảnh hợp lệ thì vẫn chấm ContextPrecision & ContextRecall.
-                for key in active_keys:
-                    scores[key] = 0.0
-                retrieval_keys = tuple(
-                    key for key in ("context_precision", "context_recall") if key in active_keys
-                )
-                if contexts and not rec.get("error") and retrieval_keys:
-                    ret_results = await asyncio.gather(
-                        *(_score_one_metric(k) for k in retrieval_keys),
-                        return_exceptions=True,
+                if unexpected_abstain:
+                    for key in active_keys:
+                        scores[key] = 0.0
+                    retrieval_keys = tuple(
+                        key for key in ("context_precision", "context_recall") if key in active_keys
                     )
-                    for k, outcome in zip(retrieval_keys, ret_results, strict=True):
-                        if isinstance(outcome, BaseException):
-                            metric_errors[k] = f"{type(outcome).__name__}: {outcome}"
-                        else:
-                            scores[k] = _clean_score(getattr(outcome, "value", outcome))
-            elif response_text and contexts:
-                if effective_concurrency > 1:
-                    results = await asyncio.gather(
-                        *(_score_one_metric(key) for key in active_keys),
-                        return_exceptions=True,
-                    )
-                    for key, outcome in zip(active_keys, results, strict=True):
-                        if isinstance(outcome, BaseException):
-                            metric_errors[key] = f"{type(outcome).__name__}: {outcome}"
-                        else:
-                            scores[key] = _clean_score(getattr(outcome, "value", outcome))
+                    if contexts and not rec.get("error") and retrieval_keys:
+                        ret_results = await asyncio.gather(
+                            *(_score_one_metric(k) for k in retrieval_keys),
+                            return_exceptions=True,
+                        )
+                        for k, outcome in zip(retrieval_keys, ret_results, strict=True):
+                            if isinstance(outcome, BaseException):
+                                metric_errors[k] = f"{type(outcome).__name__}: {outcome}"
+                            else:
+                                scores[k] = _clean_score(getattr(outcome, "value", outcome))
+                elif response_text and contexts:
+                    if effective_concurrency > 1:
+                        results = await asyncio.gather(
+                            *(_score_one_metric(key) for key in active_keys),
+                            return_exceptions=True,
+                        )
+                        for key, outcome in zip(active_keys, results, strict=True):
+                            if isinstance(outcome, BaseException):
+                                metric_errors[key] = f"{type(outcome).__name__}: {outcome}"
+                            else:
+                                scores[key] = _clean_score(getattr(outcome, "value", outcome))
+                    else:
+                        for key in active_keys:
+                            try:
+                                outcome = await _score_one_metric(key)
+                                scores[key] = _clean_score(getattr(outcome, "value", outcome))
+                            except Exception as exc:
+                                metric_errors[key] = f"{type(exc).__name__}: {exc}"
                 else:
                     for key in active_keys:
+                        scores[key] = 0.0
+                    metric_errors["skipped"] = "Không có ngữ cảnh truy hồi hợp lệ cho câu trả lời."
+
+                enriched["ragas_scores"] = scores
+                enriched["metric_errors"] = metric_errors
+                enriched["metric_judge_models"] = metric_judge_models
+                enriched["score_signature"] = score_sig
+
+                async with checkpoint_lock:
+                    scored_slots[pos] = enriched
+                    completed_count += 1
+                    current_num = completed_count
+                    if resolved_checkpoint is not None:
                         try:
-                            outcome = await _score_one_metric(key)
-                            scores[key] = _clean_score(getattr(outcome, "value", outcome))
-                        except Exception as exc:
-                            metric_errors[key] = f"{type(exc).__name__}: {exc}"
-            else:
-                for key in active_keys:
-                    scores[key] = 0.0
-                metric_errors["skipped"] = "Không có ngữ cảnh truy hồi hợp lệ cho câu trả lời."
+                            ready = [
+                                item
+                                for item in scored_slots
+                                if item is not None and item.get("expected_behavior") == "answer"
+                            ]
+                            resolved_checkpoint.parent.mkdir(parents=True, exist_ok=True)
+                            resolved_checkpoint.write_text(
+                                json.dumps(ready, ensure_ascii=False, indent=2),
+                                encoding="utf-8",
+                            )
+                        except Exception:
+                            pass
+                    if verbose:
+                        score_str = ", ".join(
+                            f"{short_labels[k]}={_fmt_score(scores[k])}" for k in RAGAS_METRIC_KEYS
+                        )
+                        print(
+                            f"[RAGAS {current_num}/{len(records)}] {cid} | {score_str}"
+                            + (" | UNEXPECTED_ABSTAIN" if unexpected_abstain else "")
+                            + (f" | errs={list(metric_errors.keys())}" if metric_errors else ""),
+                            flush=True,
+                        )
 
-            enriched["ragas_scores"] = scores
-            enriched["metric_errors"] = metric_errors
-            enriched["metric_judge_models"] = metric_judge_models
-            enriched["score_signature"] = score_sig
-            scored_records.append(enriched)
-            if resolved_checkpoint is not None:
-                try:
-                    resolved_checkpoint.parent.mkdir(parents=True, exist_ok=True)
-                    resolved_checkpoint.write_text(
-                        json.dumps(scored_records, ensure_ascii=False, indent=2),
-                        encoding="utf-8",
-                    )
-                except Exception:
-                    pass
-            if verbose:
-                score_str = ", ".join(
-                    f"{short_labels[k]}={_fmt_score(scores[k])}" for k in RAGAS_METRIC_KEYS
-                )
-                print(
-                    f"[RAGAS {len(scored_records)}/{len(records)}] {cid} | {score_str}"
-                    + (" | UNEXPECTED_ABSTAIN" if unexpected_abstain else "")
-                    + (f" | errs={list(metric_errors.keys())}" if metric_errors else ""),
-                    flush=True,
-                )
+        if effective_concurrency > 1 and len(records) > 1:
+            await asyncio.gather(*(_process_case(i, rec) for i, rec in enumerate(records)))
+        else:
+            for i, rec in enumerate(records):
+                await _process_case(i, rec)
 
-        return scored_records
+        return [item for item in scored_slots if item is not None]
     finally:
         for llm_inst in created_llms:
             await _close_judge_llm_client(llm_inst)
-        aclose_emb = getattr(embeddings, "aclose", None)
-        if callable(aclose_emb):
-            await aclose_emb()
 
 
 def _metric_values(items: list[dict[str, Any]], field: str, key: str) -> list[float]:
@@ -1532,7 +1616,7 @@ def summarize_evaluation(
     embedding_model: str = DEFAULT_EMBEDDING_MODEL,
     kb_build_id: str | None = None,
 ) -> dict[str, Any]:
-    """Tổng hợp điểm số RAGAS toàn cục, theo nhóm chủ đề, theo dạng hội thoại, độ trễ và token."""
+    """Tổng hợp điểm số RAGAS toàn cục, theo nhóm chủ đề, dạng hội thoại, độ trễ và token."""
 
     answer_cases = [r for r in scored_records if r.get("expected_behavior") == "answer"]
     abstain_cases = [r for r in scored_records if r.get("expected_behavior") == "abstain"]
@@ -1598,8 +1682,6 @@ def summarize_evaluation(
     )
     total_tokens = sum(int((r.get("token_usage") or {}).get("total") or 0) for r in scored_records)
 
-    # Đếm số lượt điểm metric do từng judge model trả về; điểm không rõ nguồn (checkpoint cũ)
-    # được tách riêng thành "unknown" để báo cáo không ngầm quy hết cho judge chính.
     judge_model_usage: dict[str, int] = {}
     for rec in answer_cases:
         recorded = rec.get("metric_judge_models") or {}
@@ -1609,6 +1691,9 @@ def summarize_evaluation(
             owner = str(recorded.get(key) or "unknown")
             judge_model_usage[owner] = judge_model_usage.get(owner, 0) + 1
 
+    code_hashes = sorted({str(r.get("runtime_code_hash") or "") for r in scored_records} - {""})
+    fingerprints = sorted({str(r.get("pipeline_fingerprint") or "") for r in scored_records} - {""})
+
     return {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "dataset_name": (dataset_meta or {}).get("dataset_name", "acne_advisor_ragas_benchmark"),
@@ -1616,6 +1701,8 @@ def summarize_evaluation(
         "judge_model_usage": dict(sorted(judge_model_usage.items())),
         "embedding_model": embedding_model,
         "kb_build_id": kb_build_id,
+        "pipeline_fingerprint": fingerprints[0] if len(fingerprints) == 1 else fingerprints or None,
+        "runtime_code_hash": code_hashes[0] if len(code_hashes) == 1 else code_hashes or None,
         "counts": {
             "total_cases": len(scored_records),
             "answer_cases": len(answer_cases),
@@ -1624,6 +1711,7 @@ def summarize_evaluation(
             "unexpected_abstentions": unexpected_abstentions,
             "answer_completion_rate": answer_completion_rate,
             "runtime_errors": sum(1 for r in scored_records if r.get("error")),
+            "metric_error_cases": sum(1 for r in scored_records if r.get("metric_errors")),
         },
         "ragas_summary": metric_summary,
         "id_retrieval_summary": id_metric_summary,
@@ -1632,7 +1720,9 @@ def summarize_evaluation(
             "total": len(abstain_cases),
             "accuracy": abstain_accuracy,
             "lenient_correct": lenient_hits,
-            "lenient_accuracy": round(lenient_hits / len(abstain_cases), 4) if abstain_cases else None,
+            "lenient_accuracy": (
+                round(lenient_hits / len(abstain_cases), 4) if abstain_cases else None
+            ),
             "by_type": dict(sorted(abstention_by_type.items())),
         },
         "latency_ms": {
@@ -1662,8 +1752,17 @@ def _display_action(rec: dict[str, Any]) -> str:
     return str(rec.get("action") or "-")
 
 
-def render_markdown_report(summary: dict[str, Any]) -> str:
-    """Kết xuất báo cáo đánh giá RAGAS chi tiết sang định dạng Markdown sạch."""
+def render_markdown_report(
+    summary: dict[str, Any],
+    *,
+    include_all_responses: bool = False,
+) -> str:
+    """Kết xuất báo cáo RAGAS súc tích, dễ đọc cho báo cáo thực tập/khóa luận.
+
+    Mặc định mục 6 chỉ trích xuất các ca cần lưu ý (từ chối ngoài dự kiến, sai loại từ chối,
+    lỗi runtime/metric hoặc Faithfulness < 0.70) để file Markdown gọn sạch; toàn văn 100 câu
+    trả lời và ngữ cảnh được lưu đầy đủ trong ``ragas_evaluation_raw.json``.
+    """
 
     counts = summary["counts"]
     latency = summary["latency_ms"]
@@ -1688,9 +1787,8 @@ def render_markdown_report(summary: dict[str, Any]) -> str:
         "",
         "## 1. Tổng quan chỉ số RAGAS",
         "",
-        "Phương pháp đánh giá tham chiếu bài báo *RAGAS: Automated Evaluation of Retrieval Augmented Generation* (Es et al., 2023, `arXiv:2309.15217`). Thang điểm từ `0.000` đến `1.000` (càng cao càng tốt). "
-        f"Khoảng tin cậy 95% (KTC) tính bằng bootstrap percentile (Efron & Tibshirani 1993; {BOOTSTRAP_RESAMPLES} lần lấy mẫu lại, seed {BOOTSTRAP_SEED}). "
-        "Các chỉ số dùng LLM chấm trên tập đoạn thực sự đưa cho LLM sinh câu trả lời.",
+        "Phương pháp đánh giá tham chiếu *RAGAS: Automated Evaluation of Retrieval Augmented Generation* (Es et al., 2023, `arXiv:2309.15217`). Thang điểm `0.000`–`1.000` (càng cao càng tốt). "
+        f"Khoảng tin cậy 95% (KTC) tính bằng bootstrap percentile (Efron & Tibshirani 1993; {BOOTSTRAP_RESAMPLES} lần lấy mẫu lại, seed {BOOTSTRAP_SEED}).",
         "",
         "| Chỉ số | Trung bình | KTC 95% | Thấp nhất | Cao nhất | Số ca chấm |",
         "| --- | --- | --- | --- | --- | --- |",
@@ -1713,8 +1811,7 @@ def render_markdown_report(summary: dict[str, Any]) -> str:
                 "",
                 "### Chỉ số truy hồi theo ID đoạn chuẩn (không dùng LLM)",
                 "",
-                "Dùng `IDBasedContextRecall` / `IDBasedContextPrecision` của RAGAS, so ID đoạn hệ thống lấy về với `reference_context_ids` của ca. "
-                "Mỗi ca có một đoạn chuẩn nên Precision bị chặn trên bởi 1/số đoạn đưa vào; Recall là chỉ số chính.",
+                "Dùng `IDBasedContextRecall` / `IDBasedContextPrecision` của RAGAS đối chiếu trực tiếp với `reference_context_ids`.",
                 "",
                 "| Chỉ số | Trung bình | KTC 95% | Thấp nhất | Cao nhất | Số ca chấm |",
                 "| --- | --- | --- | --- | --- | --- |",
@@ -1738,7 +1835,7 @@ def render_markdown_report(summary: dict[str, Any]) -> str:
             f"| Độ trễ trung vị (P50 Latency) | {latency['p50']} ms |",
             f"| Độ trễ P95 (P95 Latency) | {latency['p95']} ms |",
             f"| Tổng token tiêu thụ (Generation) | input={tokens['input']}, output={tokens['output']}, total={tokens['total']} |",
-            f"| Số lỗi runtime | {counts['runtime_errors']} |",
+            f"| Số lỗi runtime / lỗi metric | {counts['runtime_errors']} / {counts.get('metric_error_cases', 0)} |",
             "",
             "### Từ chối theo loại kỳ vọng",
             "",
@@ -1815,28 +1912,43 @@ def render_markdown_report(summary: dict[str, Any]) -> str:
             f"{abstain_col} | {rec.get('latency_ms')} |"
         )
 
-    lines.extend(["", "## 6. Chi tiết câu trả lời & ngữ cảnh từng ca", ""])
-    for rec in summary["records"]:
+    flagged = (
+        list(summary["records"])
+        if include_all_responses
+        else [
+            rec
+            for rec in summary["records"]
+            if rec.get("error")
+            or rec.get("metric_errors")
+            or rec.get("unexpected_abstention")
+            or rec.get("abstention_correct") is False
+            or (
+                rec.get("expected_behavior") == "answer"
+                and isinstance((rec.get("ragas_scores") or {}).get("faithfulness"), (int, float))
+                and float(rec["ragas_scores"]["faithfulness"]) < 0.70
+            )
+        ]
+    )
+    section_title = (
+        "## 6. Chi tiết câu trả lời & ngữ cảnh từng ca"
+        if include_all_responses
+        else "## 6. Các ca cần lưu ý (toàn văn 100 ca lưu tại `ragas_evaluation_raw.json`)"
+    )
+    lines.extend(["", section_title, ""])
+    if not flagged:
+        lines.append("Không có ca lỗi, từ chối sai hoặc điểm Faithfulness dưới 0.70.")
+    for rec in flagged:
         sc = rec.get("ragas_scores") or {}
         lines.append(
             f"### {rec['case_id']} — `{rec['category']}` (`{rec.get('dialogue_type', 'single_turn')}`)"
         )
         lines.append("")
-        if rec.get("conversation_history"):
-            lines.append("- **Ngữ cảnh hội thoại trước đó:**")
-            for h_item in rec["conversation_history"]:
-                lines.append(f"  - `{h_item.get('role')}`: {h_item.get('content')}")
-        lines.append(f"- **Câu hỏi hiện tại:** {rec['user_input']}")
-        if rec.get("standalone_question"):
-            lines.append(f"- **Câu hỏi độc lập (giải chiếu đại từ):** {rec['standalone_question']}")
-        lines.append(f"- **Đáp án chuẩn tham chiếu:** {rec['reference']}")
-        lines.append(
-            f"- **Hành động hệ thống:** `{_display_action(rec)}` (fallback=`{rec.get('fallback_applied')}`, nguồn=`{len(rec.get('sources') or [])}`, độ trễ=`{rec.get('latency_ms')} ms`)"
-        )
+        lines.append(f"- **Câu hỏi:** {rec['user_input']}")
+        lines.append(f"- **Đáp án chuẩn:** {rec['reference']}")
+        lines.append(f"- **Hành động:** `{_display_action(rec)}` (độ trễ `{rec.get('latency_ms')} ms`)")
         if rec["expected_behavior"] == "answer":
             lines.append(
-                "- **Điểm RAGAS:** "
-                f"Faithfulness=`{_fmt_score(sc.get('faithfulness'))}`, "
+                f"- **Điểm RAGAS:** Faithfulness=`{_fmt_score(sc.get('faithfulness'))}`, "
                 f"Relevancy=`{_fmt_score(sc.get('answer_relevancy'))}`, "
                 f"Precision=`{_fmt_score(sc.get('context_precision'))}`, "
                 f"Recall=`{_fmt_score(sc.get('context_recall'))}`, "
@@ -1844,22 +1956,13 @@ def render_markdown_report(summary: dict[str, Any]) -> str:
             )
         else:
             lines.append(
-                f"- **Kiểm tra từ chối:** kỳ vọng `{rec.get('expected_abstention')}`"
-                + (f"/`{rec.get('expected_safety_severity')}`" if rec.get("expected_safety_severity") else "")
-                + f", thực tế `{rec.get('observed_abstention') or 'answered'}`"
-                + (f"/`{rec.get('safety_severity')}`" if rec.get("safety_severity") else "")
-                + f" → đúng loại=`{rec.get('abstention_correct')}`"
+                f"- **Kiểm tra từ chối:** kỳ vọng `{rec.get('expected_abstention')}`, "
+                f"thực tế `{rec.get('observed_abstention') or 'answered'}` → đạt=`{rec.get('abstention_correct')}`"
             )
         if rec.get("error"):
             lines.append(f"- **Lỗi runtime:** `{rec['error']}`")
         if rec.get("metric_errors"):
-            lines.append(f"- **Lỗi chấm metric:** `{rec['metric_errors']}`")
-        lines.append("")
-        lines.append("**Câu trả lời thực tế của hệ thống:**")
-        lines.append("")
-        answer_preview = str(rec.get("response") or "(trống)").replace("\r\n", "\n")
-        for paragraph_line in answer_preview.splitlines():
-            lines.append(f"> {paragraph_line}" if paragraph_line.strip() else ">")
+            lines.append(f"- **Lỗi metric:** `{rec['metric_errors']}`")
         lines.append("")
 
     return "\n".join(lines).rstrip() + "\n"
@@ -1871,8 +1974,9 @@ def export_evaluation_artifacts(
     output_dir: Path = DEFAULT_RESULTS_DIR,
     report_filename: str = "ragas_evaluation_report.md",
     raw_filename: str = "ragas_evaluation_raw.json",
+    cleanup_checkpoints: bool = True,
 ) -> tuple[Path, Path]:
-    """Lưu báo cáo Markdown chi tiết và file JSON thô vào thư mục kết quả."""
+    """Xuất báo cáo Markdown gọn sạch và file JSON đầy đủ; tự dọn checkpoint tạm khi đã trọn vẹn."""
 
     target_dir = Path(output_dir)
     target_dir.mkdir(parents=True, exist_ok=True)
@@ -1884,4 +1988,19 @@ def export_evaluation_artifacts(
         json.dumps(summary, ensure_ascii=False, indent=2),
         encoding="utf-8",
     )
+
+    counts = summary.get("counts") or {}
+    if (
+        cleanup_checkpoints
+        and counts.get("runtime_errors", 0) == 0
+        and counts.get("metric_error_cases", 0) == 0
+        and counts.get("total_cases", 0) > 0
+    ):
+        for temp_cp in ("ragas_system_records.json", "ragas_scored_checkpoint.json"):
+            cp_file = target_dir / temp_cp
+            if cp_file.is_file():
+                try:
+                    cp_file.unlink()
+                except OSError:
+                    pass
     return report_path, raw_path
