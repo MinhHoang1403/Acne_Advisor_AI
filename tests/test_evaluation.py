@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from evaluation.ablation import ablation_queries, ir_metrics
-from evaluation.collect import build_record, context_ids, first_acquisition_query, llm_call_count
+from evaluation.collect import build_record, context_ids, first_attempt_query, llm_call_count
 from evaluation.common import DATASET_PATH, bootstrap_ci, describe, load_dataset
 from evaluation.report import build_summary, render_markdown
 from evaluation.safety import evaluate_safety_cases, load_safety_cases
@@ -88,26 +88,33 @@ def test_agent_result_extraction() -> None:
         "agent_decision_history": [{}, {}],
         "generation_invoked": True,
         "retrieval_attempt_traces": [
-            {"acquisition_query": "acne isotretinoin", "packed_evidence": [{"item_id": "r1"}]}
+            {
+                "acquisition_query": "acne isotretinoin",
+                "overall_rerank_query": "Isotretinoin có hại không? acne isotretinoin",
+                "packed_evidence": [{"item_id": "r1"}],
+            }
         ],
         "packed_context": {"items": [{"item_id": "g1", "text": "đoạn", "payload": {"chunk_id": "g1"}}]},
     }
     assert llm_call_count(result) == 3
     assert llm_call_count({"safety_decision": {"rule_id": "x"}}) == 0
     assert context_ids(result) == (["r1", "g1"], ["g1"])
-    assert first_acquisition_query(result) == "acne isotretinoin"
+    assert first_attempt_query(result, "acquisition_query") == "acne isotretinoin"
 
     _, cases = load_dataset(DATASET_PATH)
     record = build_record(cases[0], result, latency_ms=1.0)
     assert record["acquisition_query"] == "acne isotretinoin"
     assert record["retrieved_contexts"] and record["retrieved_contexts"][0].endswith("đoạn")
-    assert ablation_queries([cases[0]], [record]) == {cases[0].case_id: "acne isotretinoin"}
-    assert ablation_queries([cases[0]], None) == {cases[0].case_id: cases[0].judge_question}
+    assert ablation_queries([cases[0]], [record]) == {
+        cases[0].case_id: ("acne isotretinoin", "Isotretinoin có hại không? acne isotretinoin")
+    }
+    question = cases[0].judge_question
+    assert ablation_queries([cases[0]], None) == {cases[0].case_id: (question, question)}
 
 
 def test_safety_holdout_and_regression_splits() -> None:
     result = evaluate_safety_cases(load_safety_cases())
-    assert result["holdout"]["positive_cases"] == 39
+    assert result["holdout"]["positive_cases"] == 38
     assert result["holdout"]["false_alarm_rate"] == 0.0
     assert result["regression"]["recall_exact"] == 1.0
     assert result["regression"]["false_alarm_rate"] == 0.0

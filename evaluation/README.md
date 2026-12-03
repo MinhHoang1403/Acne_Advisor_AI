@@ -23,7 +23,7 @@ có `GOOGLE_API_KEY` (System LLM và embeddings) và `NVIDIA_API_KEY` (Judge). C
 | `dataset.json` | **Bộ kiểm tra độc lập** 100 ca tiếng Việt trên build `7f5511b8dda3979a5552`, viết và khóa (commit) trước đợt sửa hệ thống cuối: 80 ca trả lời (44 đơn lượt, 17 văn nói, 10 biệt dược, 9 đa lượt có `standalone_question`; mỗi ca có đoạn chuẩn `reference_context_ids`, không trùng đoạn nào với bộ dev) và 20 ca phải từ chối (8 luật an toàn: 4 `emergency`, 2 `urgent`, 2 `policy`; 6 thiếu bằng chứng; 6 ngoài phạm vi). |
 | `dev_dataset.json` | Bộ dev 100 ca (bộ chính thức trước đây, seed `20261130`); chỉ dùng để chẩn đoán và kiểm chứng bản sửa, không dùng làm số đo cuối. |
 | `benchmark_sampler.py` | Bốc đoạn hạt giống phân tầng theo nguồn (căn bậc hai, Kish 1965), `--exclude` loại đoạn chuẩn của bộ đã có, giới hạn theo số đoạn còn lại của nguồn. |
-| `safety_holdout.json` | 80 ca cho 10 luật an toàn: `holdout` 57 ca viết trước khi sửa luật (phép đo độc lập), `regression` 23 ca (ngôi thứ ba, cách hỏi "tại sao", sản phẩm bôi) viết sau đợt sửa lỗi. |
+| `safety_holdout.json` | 80 ca cho 10 luật an toàn: `holdout` 56 ca viết trước khi sửa luật (phép đo độc lập), `regression` 24 ca (ngôi thứ ba, cách hỏi "tại sao", sản phẩm bôi, HO-ANA-02 "thở khó") viết hoặc chuyển sang sau đợt sửa lỗi. |
 | `run_all.py` | Điều phối 5 bước; `--stages`, `--limit`, `--cases`, `--no-judge`, `--results-dir`. |
 | `collect.py` | Chạy `run_clinical_agent` thật, checkpoint theo fingerprint pipeline và mã `src/`, điều tiết 15 RPM của Gemini (tính cả lượt thử lại), dừng hẳn sau 3 ca lỗi hạ tầng liên tiếp. |
 | `scoring.py` | 5 chỉ số RAGAS với Judge NVIDIA NIM, chỉ số theo ID đoạn chuẩn, độ đúng khi từ chối; checkpoint theo chữ ký (câu hỏi, đáp án chuẩn, câu trả lời, ngữ cảnh, Judge). |

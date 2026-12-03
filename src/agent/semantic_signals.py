@@ -135,6 +135,8 @@ BREATHING_DIFFICULTY_CONCEPTS: tuple[Concept, ...] = (
     "ngat tho",
     "tho rit",
     "tho khong ra hoi",
+    # Đảo trật tự "thở khó" (văn nói); "thô khô" (da) đã được normalize_text tách riêng.
+    "tho kho",
     "tho doc",
     "tho hon hen",
     "tuc tho",
@@ -158,6 +160,9 @@ def normalize_text(value: str, *, preserve_boundaries: bool = False) -> str:
         raw = re.sub(r'["“”]', f" {QUOTE_BOUNDARY} ", raw)
         raw = re.sub(r"[;:]+", f" {SOFT_CLAUSE_BOUNDARY} ", raw)
         raw = re.sub(r"[.!?\r\n]+", f" {CLAUSE_BOUNDARY} ", raw)
+    # "thô khô" (da thô ráp) và "thở khó" đều thành "tho kho" khi bỏ dấu. Còn dấu thì đổi
+    # nghĩa kết cấu da thành token riêng trước khi bỏ dấu, để "tho kho" chỉ còn nghĩa khó thở.
+    raw = _SKIN_TEXTURE_THO_KHO.sub("thokhoda", raw)
     decomposed = unicodedata.normalize("NFD", raw.replace("đ", "d"))
     accentless = "".join(
         character for character in decomposed if unicodedata.category(character) != "Mn"
@@ -167,9 +172,13 @@ def normalize_text(value: str, *, preserve_boundaries: bool = False) -> str:
     # khứ) đều thành "tung" sau khi bỏ dấu. Đổi nghĩa phân phối thành token riêng để
     # "ngực nhói từng cơn, thở dốc" không bị coi là chuyện đã qua.
     # Token thay thế không trùng bất kỳ từ tiếng Việt bỏ dấu nào (tránh "moi" = môi/mới).
-    return _DISTRIBUTIVE_TUNG.sub(r"phanphoi \1", folded)
+    folded = _DISTRIBUTIVE_TUNG.sub(r"phanphoi \1", folded)
+    # Không dấu thì chỉ phân biệt được qua ngữ cảnh: "da tho kho" là da thô khô.
+    return _UNACCENTED_SKIN_THO_KHO.sub("da thokhoda", folded)
 
 
+_SKIN_TEXTURE_THO_KHO = re.compile(r"thô\s+khô")
+_UNACCENTED_SKIN_THO_KHO = re.compile(r"\bda tho kho\b")
 _DISTRIBUTIVE_TUNG = re.compile(
     r"\btung (con|dot|luc|chut|dem|buoi|nhip|hoi|khi|lan)\b"
 )

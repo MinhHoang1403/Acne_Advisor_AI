@@ -193,7 +193,19 @@ async def retrieve_node(state: ClinicalState) -> dict[str, Any]:
         or ""
     ).strip()
     retry_reason = str(decision.get("reason_code") or "needs_evidence")
-    rerank_query = question
+    # Truy vấn thu thập là chuỗi từ khóa song ngữ do LLM viết: tốt cho Dense/BM25 nhưng
+    # khiến cross-encoder đẩy đoạn tiếng Việt đúng xuống thấp. Ghép câu hỏi tự nhiên vào
+    # truy vấn rerank: trên bộ dev 80 ca, Recall@5 0,725 -> 0,825 và Recall@Pack
+    # 0,7875 -> 0,85 (cùng ngân sách 10000); chỉ dùng câu hỏi tự nhiên thì kém hơn (0,775).
+    # Lượt retry giữ nguyên truy vấn nhắm vào phần bằng chứng còn thiếu.
+    natural_question = str(
+        state.get("standalone_question") or state.get("normalized_question") or ""
+    ).strip()
+    rerank_query = (
+        f"{natural_question} {question}"
+        if attempt == 1 and natural_question and natural_question != question
+        else question
+    )
     intended_query_identity = CanonicalQueryIdentity(
         current_question=current_question,
         acquisition_query=question,

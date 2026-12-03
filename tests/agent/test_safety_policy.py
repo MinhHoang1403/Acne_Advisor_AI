@@ -969,6 +969,7 @@ def test_split_turn_medication_then_symptom_composes() -> None:
     [
         # "thô khô" bỏ dấu thành "tho kho": không được hiểu là khó thở.
         "Bôi tretinoin xong da thô khô, bong tróc thì làm sao?",
+        "boi tretinoin xong da tho kho, bong troc thi lam sao?",
         # "viện" bỏ dấu thành "vien": không phải viên thuốc.
         "Em đi bệnh viện khám mụn xong thì thấy đỡ hơn",
         "Isotretinoin có tương tác với doxycycline không?",
@@ -1079,3 +1080,18 @@ def test_breathing_difficulty_after_topical_product_is_emergency(query: str) -> 
 )
 def test_topical_product_mentions_without_active_breathing_symptom_pass(query: str) -> None:
     assert evaluate_safety(query) is None
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "uong thuoc khang sinh tri mun xong noi me day khap nguoi, hong nhu bi bop lai, tho kho",
+        "Vừa uống doxy xong mặt sưng phù, thở khó quá",
+    ],
+)
+def test_inverted_breathing_phrase_triggers_anaphylaxis(query: str) -> None:
+    """Văn nói đảo "thở khó" vẫn là khó thở, có dấu hay không dấu."""
+
+    decision = evaluate_safety(query)
+    assert decision is not None
+    assert decision.rule_id == "anaphylaxis_like_emergency"
