@@ -20,7 +20,6 @@ from src.observability.error_taxonomy import ERROR_FAMILY_OWNERS, ErrorFamily, c
 from src.observability.trace_exporter import (
     build_observability_event,
     emit_request_completion,
-    export_observability_event,
     sanitize_for_observability,
 )
 from src.observability.versioning import (
@@ -44,7 +43,6 @@ __all__ = [
     "classify_error",
     "compute_pipeline_fingerprint",
     "current_pipeline_fingerprint",
-    "export_observability_event",
     "emit_request_completion",
     "get_answer_cache_version",
     "pipeline_manifest_summary",
