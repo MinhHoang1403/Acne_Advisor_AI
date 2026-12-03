@@ -82,6 +82,8 @@ select = ["E4", "E7", "E9", "F"]
 "scripts/*.py" = ["E402"]
 "src/api/app.py" = ["E402"]
 "src/agent/nodes/reason.py" = ["E402"]
+# Notebook phải chỉnh sys.path trước khi import module dự án.
+"evaluation/report.ipynb" = ["E402"]
 
 # ---------------------------------------------------------------------------
 # Mypy
