@@ -168,6 +168,7 @@ async def run_ablation(
 
     answer_cases = [c for c in cases if c.expected_behavior == "answer"]
     queries = ablation_queries(answer_cases, records)
+    agent_queries = {r["case_id"] for r in records or [] if r.get("acquisition_query")}
     embed_calls = prewarm_embeddings(list(queries.values()))
     await warm_process_reranker()
     await warm_graph_channel()
@@ -175,6 +176,8 @@ async def run_ablation(
     return {
         "answer_cases": len(answer_cases),
         "query_source": "agent_acquisition_query" if records else "standalone_question",
+        # Ca agent không truy hồi (từ chối ngay) quay về câu hỏi độc lập của bộ ca.
+        "agent_query_cases": sum(c.case_id in agent_queries for c in answer_cases),
         "embedding_batch_calls": embed_calls,
         "configs": configs,
     }

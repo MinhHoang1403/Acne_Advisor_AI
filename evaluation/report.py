@@ -57,7 +57,15 @@ def summarize_end_to_end(scored: list[dict[str, Any]]) -> dict[str, Any]:
             "abstained": sum(r["abstained"] for r in rows),
         }
 
-    latencies = [r["latency_ms"] for r in scored if not r.get("error")]
+    def latency(rows: list[dict[str, Any]]) -> dict[str, Any]:
+        values = [r["latency_ms"] for r in rows if not r.get("error")]
+        return {
+            "n": len(values),
+            "mean": round(statistics.fmean(values), 1) if values else None,
+            "p50": percentile(values, 0.5),
+            "p95": percentile(values, 0.95),
+        }
+
     tokens = [r["token_usage"].get("total") for r in scored if r.get("token_usage")]
     tokens = [t for t in tokens if isinstance(t, (int, float))]
     return {
@@ -78,10 +86,11 @@ def summarize_end_to_end(scored: list[dict[str, Any]]) -> dict[str, Any]:
         "infra_failures": [r["case_id"] for r in scored if r.get("error") or r.get("infra_failure")],
         "metric_errors": {r["case_id"]: r["metric_errors"] for r in scored if r.get("metric_errors")},
         "retry_rate": _rate(sum(r.get("retrieval_attempts", 0) > 1 for r in answers), len(answers)),
+        # Tách theo đường xử lý: luật an toàn (~ms) và sinh câu trả lời (~giây) không trộn chung.
         "latency_ms": {
-            "mean": round(statistics.fmean(latencies), 1) if latencies else None,
-            "p50": percentile(latencies, 0.5),
-            "p95": percentile(latencies, 0.95),
+            "generated": latency([r for r in scored if r.get("action") == "generate" and not r.get("safety_rule_id")]),
+            "abstained": latency([r for r in scored if r.get("action") == "abstain" and not r.get("safety_rule_id")]),
+            "safety_rule": latency([r for r in scored if r.get("safety_rule_id")]),
         },
         "mean_llm_calls": round(statistics.fmean(r["llm_calls"] for r in scored), 2) if scored else None,
         "mean_total_tokens": round(statistics.fmean(tokens), 1) if tokens else None,
@@ -129,6 +138,9 @@ def render_markdown(summary: dict[str, Any]) -> str:
         "- Giá trị trung bình kèm CI95 bootstrap percentile (2.000 lần, seed 20261130).",
         "",
     ]
+    for key, label in (("missing_records", "chưa chạy hệ thống"), ("missing_scores", "chưa được chấm")):
+        if summary.get(key):
+            lines += [f"> **Cảnh báo:** {len(summary[key])} ca {label}: {', '.join(summary[key][:10])}", ""]
     e2e = summary.get("end_to_end")
     if e2e:
         lines += [
@@ -152,7 +164,10 @@ def render_markdown(summary: dict[str, Any]) -> str:
             f"- Từ chối đúng loại và mức độ: **{_pct(e2e['abstention_accuracy'])}**; có từ chối: {_pct(e2e['abstention_rate'])}",
             f"- Ca phải trả lời nhưng bị từ chối/lỗi: {len(e2e['unexpected_abstentions'])} {e2e['unexpected_abstentions'] or ''}",
             f"- Tỷ lệ truy hồi lại (retry): {_pct(e2e['retry_rate'])} · Lỗi hạ tầng: {len(e2e['infra_failures'])}",
-            f"- Độ trễ: trung bình {e2e['latency_ms']['mean']} ms, p50 {e2e['latency_ms']['p50']} ms, p95 {e2e['latency_ms']['p95']} ms",
+            *[
+                f"- Độ trễ `{path}` (n={v['n']}): trung bình {v['mean']} ms, p50 {v['p50']} ms, p95 {v['p95']} ms"
+                for path, v in e2e["latency_ms"].items() if v["n"]
+            ],
             f"- Lượt gọi LLM trung bình/ca: {e2e['mean_llm_calls']} · Token trung bình/ca sinh: {e2e['mean_total_tokens']}",
             "",
         ]
@@ -189,7 +204,8 @@ def render_markdown(summary: dict[str, Any]) -> str:
     ablation = summary.get("ablation")
     if ablation:
         lines += [
-            f"## 3. Ablation tầng truy xuất ({ablation['answer_cases']} ca, truy vấn: `{ablation['query_source']}`)",
+            f"## 3. Ablation tầng truy xuất ({ablation['answer_cases']} ca, truy vấn: `{ablation['query_source']}`, "
+            f"{ablation.get('agent_query_cases', 0)} ca dùng truy vấn thật của agent)",
             "",
             "| Cấu hình | " + " | ".join(METRIC_LABELS[m] for m in IR_METRICS) + " | Recall@Pack biệt dược | p50 (ms) |",
             "| --- | " + " | ".join(":---:" for _ in IR_METRICS) + " | :---: | :---: |",
