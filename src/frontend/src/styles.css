@@ -2184,7 +2184,15 @@ summary:focus-visible {
     left: 10px;
   }
 
-  /* Màn hẹp: hàng 1 là ô nhập, hàng 2 là chọn model (trái) + bộ đếm/nút gửi (phải). */
+}
+
+/* Composer hẹp (theo bề rộng của chính nó, kể cả khi sidebar chiếm chỗ): hàng 1 là ô nhập,
+   hàng 2 là chọn model (trái) + bộ đếm/nút gửi (phải). */
+.chat-input-container {
+  container-type: inline-size;
+}
+
+@container (max-width: 600px) {
   .chat-composer-row {
     flex-direction: row;
     flex-wrap: wrap;
@@ -2417,17 +2425,28 @@ summary:focus-visible {
   white-space: nowrap;
 }
 
+/* Căn giữa an toàn: margin auto tự về 0 khi nội dung cao hơn vùng cuộn, nên tiêu đề
+   không bao giờ bị đẩy lên trên mép và vẫn cuộn được ở cửa sổ thấp. Đệm trên chừa chỗ
+   cho nút mở sidebar và huy hiệu trạng thái cố định ở góc. */
 .chat-scroll-area-empty {
   display: flex;
+  flex-direction: column;
   align-items: stretch;
 }
 
 .chat-scroll-area-empty .empty-state {
   width: 100%;
-  min-height: calc(100vh - 154px);
-  padding: 76px 24px 138px;
-  justify-content: center;
-  transform: translateY(18px);
+  height: auto;
+  min-height: 0;
+  flex: 0 0 auto;
+  margin-block: auto;
+  padding: 56px 24px 32px;
+  justify-content: flex-start;
+  transform: none;
+}
+
+.chat-messages-list {
+  padding-top: 48px;
 }
 
 .empty-state-icon {
@@ -2523,9 +2542,12 @@ summary:focus-visible {
   }
 
   .chat-scroll-area-empty .empty-state {
-    min-height: calc(100vh - 182px);
-    padding: 52px 14px 180px;
-    transform: translateY(0);
+    padding: 56px 4px 24px;
+  }
+
+  .suggestion-btn {
+    min-height: 0;
+    padding: 12px 14px;
   }
 
   .model-options-panel {
@@ -2903,6 +2925,21 @@ summary:focus-visible {
   text-align: center;
 }
 
+/* Thiết bị cảm ứng: nút điều hướng và nút trong composer đạt vùng chạm tối thiểu 44px. */
+@media (pointer: coarse) {
+  .sidebar-inline-toggle-btn,
+  .sidebar-reopen-btn,
+  .chat-send-btn,
+  .model-options-btn {
+    width: 44px;
+    height: 44px;
+  }
+
+  .model-selector-dropdown {
+    height: 44px;
+  }
+}
+
 /* Huy hiệu trạng thái kết nối: cố định góc trên bên phải toàn màn hình. */
 .connection-status {
   position: fixed;
@@ -3003,7 +3040,7 @@ summary:focus-visible {
 .profile-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 50;
+  z-index: 120; /* trên composer (60) và sidebar ngăn kéo (75) */
   display: flex;
   align-items: center;
   justify-content: center;
@@ -3113,4 +3150,49 @@ summary:focus-visible {
   border: 1px solid var(--border-strong);
   background: transparent;
   color: var(--danger);
+}
+
+/* Danh sách đánh số giữ số thứ tự; luật chung .chat-list-item đặt disc cho mọi mục. */
+.chat-list-ordered > .chat-list-item {
+  list-style-type: decimal;
+}
+
+.chat-list-ordered > .chat-list-item::marker {
+  color: #6b7280;
+  font-variant-numeric: tabular-nums;
+}
+
+.chat-blockquote {
+  margin: 10px 0;
+  padding: 8px 14px;
+  border-left: 1px solid #d1d5db;
+  border-radius: 0 10px 10px 0;
+  background: #f9fafb;
+  color: #374151;
+}
+
+.chat-blockquote .chat-paragraph {
+  margin: 0;
+}
+
+/* Ô nhập văn bản dùng cùng vòng focus trung tính với phần còn lại của giao diện. */
+.profile-input:focus-visible {
+  outline: none;
+  border-color: #9ca3af;
+  box-shadow: 0 0 0 3px rgba(17, 24, 39, 0.08);
+}
+
+/* Nội dung tan dần ở mép trên vùng cuộn để không đè chữ lên nút mở sidebar và huy hiệu
+   trạng thái cố định ở hai góc trên. */
+.chat-scroll-area {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 52px);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 52px);
+}
+
+/* Cột chat phải co được nhỏ hơn nội dung tối thiểu (bảng rộng, URL dài); nếu để
+   min-width: auto mặc định của flex, cả cột bị đẩy tràn ra ngoài mép phải màn hình. */
+.chat-window,
+.chat-scroll-area,
+.chat-input-wrapper {
+  min-width: 0;
 }

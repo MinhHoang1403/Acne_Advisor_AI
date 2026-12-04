@@ -217,6 +217,25 @@ export function formatText(text) {
       continue;
     }
 
+    // Trích dẫn: gom các dòng liên tiếp bắt đầu bằng ">" thành một khối.
+    if (trimmed.startsWith('>')) {
+      const quoteLines = [];
+      while (index < lines.length && lines[index].trim().startsWith('>')) {
+        quoteLines.push(lines[index].trim().replace(/^>\s?/, ''));
+        index += 1;
+      }
+      elements.push(
+        React.createElement(
+          'blockquote',
+          { key, className: 'chat-blockquote' },
+          quoteLines
+            .filter((quoteLine) => quoteLine.trim() !== '')
+            .map((quoteLine, lineIndex) => renderParagraph(quoteLine.trim(), `${key}-q${lineIndex}`)),
+        ),
+      );
+      continue;
+    }
+
     const listMatch = line.match(LIST_ITEM_RE);
     if (listMatch) {
       const rootOrdered = Boolean(listMatch[3]);

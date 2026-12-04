@@ -156,8 +156,10 @@ test('empty state renders four suggestion cards', () => {
   assert.match(emptyState, /So sánh thuốc\/routine/);
   assert.match(emptyState, /onSendQuestion\(q\.prompt\)/);
   assert.match(chatWindow, /chat-scroll-area-empty/);
-  assert.match(emptyStateStyles, /\.chat-scroll-area-empty \.empty-state\s*{[^}]*justify-content: center;/s);
-  assert.match(emptyStateStyles, /\.chat-scroll-area-empty \.empty-state\s*{[^}]*transform: translateY\(18px\);/s);
+  // Căn giữa an toàn: margin auto về 0 khi nội dung cao hơn vùng cuộn, tiêu đề không bị cắt.
+  assert.match(emptyStateStyles, /\.chat-scroll-area-empty\s*{[^}]*flex-direction: column;/s);
+  assert.match(emptyStateStyles, /\.chat-scroll-area-empty \.empty-state\s*{[^}]*margin-block: auto;/s);
+  assert.match(emptyStateStyles, /\.chat-scroll-area-empty \.empty-state\s*{[^}]*transform: none;/s);
 });
 
 test('sidebar chat history and accessibility labels are preserved', () => {
@@ -226,4 +228,15 @@ test('narrow composer keeps a compact row layout and the guest quota sits under 
   assert.doesNotMatch(styles, /\.chat-input-actions\s*{[^}]*flex-direction: column;/s);
   assert.match(styles, /\.chat-composer-row\s*{[^}]*flex-direction: row;[^}]*flex-wrap: wrap;/s);
   assert.ok(sidebar.indexOf('sidebar-login-btn') < sidebar.indexOf('sidebar-guest-quota'));
+});
+
+test('chat column shrinks with the sidebar and ordered lists keep their numbers', () => {
+  const styles = readSource('../styles.css');
+  const chatInput = readSource('./ChatInput.jsx');
+
+  // min-width: auto mặc định của flex làm cột chat tràn ra ngoài khi có bảng rộng.
+  assert.match(styles, /\.chat-window,\s*\.chat-scroll-area,\s*\.chat-input-wrapper\s*{\s*min-width: 0;/);
+  assert.match(styles, /@container \(max-width: 600px\)/);
+  assert.match(styles, /\.chat-list-ordered > \.chat-list-item\s*{\s*list-style-type: decimal;/);
+  assert.match(chatInput, /!isInvalid && !isLoading && !disabled \? 'chat-send-btn-active'/);
 });

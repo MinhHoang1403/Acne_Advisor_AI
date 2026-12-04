@@ -139,3 +139,12 @@ test('formatText renders ordered lists and mixed nested lists cleanly', () => {
   assert.match(collectText(rendered), /Làm sạch nhẹ dịu/);
   assert.match(collectText(rendered), /Ghi chú thêm/);
 });
+
+test('formatText renders consecutive quote lines as one blockquote without the ">" marker', () => {
+  const rendered = formatText('Lưu ý:\n> Nếu mụn viêm nặng,\n> hãy đi khám bác sĩ da liễu.\nHết.');
+  const quotes = collectByType(rendered, 'blockquote');
+
+  assert.equal(quotes.length, 1);
+  assert.match(collectText(quotes[0]), /Nếu mụn viêm nặng,hãy đi khám bác sĩ da liễu\./);
+  assert.doesNotMatch(collectText(rendered), />/);
+});
