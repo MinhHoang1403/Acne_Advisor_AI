@@ -13,11 +13,9 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 # Ngân sách ký tự mặc định của context packer, dùng chung cho runtime, fingerprint và
-# ablation. Quét trên 80 ca trả lời của evaluation/dataset.json (2026-12-03): 10000 ký tự chỉ chứa trung bình 7,1/9
-# đoạn và cắt mất đoạn chuẩn ở hạng 5-9 sau rerank (Recall@Pack 0,85); 16000 ký tự
-# chứa 8,98/9 đoạn (Recall@Pack 0,90). Ở mức này giới hạn 9 đoạn là ràng buộc thực
-# sự, ngân sách ký tự chỉ còn chặn đoạn dài bất thường (đoạn p90 của kho = 2110 ký tự).
-RETRIEVAL_CONTEXT_MAX_CHARS_DEFAULT = 16000
+# ablation. Nghiên cứu packing nội bộ chọn 7000; giá trị 10000 đang được đo lại bằng
+# cấu hình ablation ``full_context_7000``.
+RETRIEVAL_CONTEXT_MAX_CHARS_DEFAULT = 10000
 
 
 def retrieval_architecture_name(*, graph_enabled: bool, reranker_enabled: bool) -> str:

@@ -115,7 +115,7 @@ flowchart TD
 | --- | :---: | --- |
 | Số lần truy xuất tối đa | **2 lần** | 1 lần tìm chính + tối đa 1 lần tìm bổ sung (`retry`) |
 | Số ứng viên mỗi kênh | **16 đoạn** | Đầu vào từ mỗi kênh Dense, BM25 và Neo4j Graph trước khi hợp nhất |
-| Ngữ cảnh đưa vào LLM | **Tối đa 9 đoạn / 16.000 ký tự** | Giữ nguyên vẹn đoạn văn kèm metadata nguồn, theo thứ tự rerank |
+| Ngữ cảnh đưa vào LLM | **Tối đa 9 đoạn / 10.000 ký tự** | Giữ nguyên vẹn đoạn văn kèm metadata nguồn, theo thứ tự rerank |
 | Thuật toán hợp nhất | **Tri-Channel RRF (`k=60`, `1.0 : 1.0 : 1.0`)** | Kết hợp thứ hạng từ Dense, BM25 và Neo4j Graph độc lập với thang điểm |
 | Timeout mỗi kênh truy xuất | **20 giây (Qdrant) / 8 giây (Neo4j)** | Ba kênh chạy song song độc lập; lỗi 1 kênh tự động fail-open giữ kết quả còn lại |
 | Tổng ngân sách xử lý Agent | **210 giây** | Dùng chung `DeadlineBudget` xuyên suốt toàn bộ 8 node |

@@ -78,11 +78,8 @@ channel scores never modify RRF.
 
 ## Local Cross-Encoder Reranking
 
-After RRF, the enabled runtime sends the rerank query and fused candidate text
-to a locally available `BAAI/bge-reranker-v2-m3` cross-encoder. On the first attempt
-the rerank query is the user's natural (standalone) question followed by the LLM
-keyword acquisition query (a retry keeps only its targeted gap query): on the 80 answer cases of `evaluation/dataset.json` this raised Recall@5 from 0.725 to 0.825 versus the
-keyword query alone, while the natural question alone was worse (0.7125). When the graph
+After RRF, the enabled runtime sends the retrieval query and fused candidate text
+to a locally available `BAAI/bge-reranker-v2-m3` cross-encoder. When the graph
 channel resolves a brand to its active ingredients, those ingredient names are
 appended to the rerank query (for example `Epiduo` -> `adapalene, benzoyl
 peroxide`), using the curated taxonomy edge `HAS_ACTIVE_INGREDIENT`.
@@ -103,12 +100,10 @@ the first two changed nothing and tail pruning lowered Recall@Pack from 0.775 to
 `src/retrieval/context_packer.py` preserves its input order after reranking (or
 the deterministic fallback order), deduplicates only by stable item identity,
 retains provenance, and enforces finite item/character budgets. The runtime
-defaults are 9 packed items and 16000 characters from an initial candidate pool
-of 16. A sweep over the 80 answer cases of `evaluation/dataset.json` showed that 10000 characters held only
-7.1 of 9 items on average and dropped gold chunks ranked 5-9 (Recall@Pack 0.85);
-16000 characters holds 8.98 of 9 items (Recall@Pack 0.90), so the item cap is the
-binding limit and the character budget only guards unusually long chunks
-(corpus p90 = 2110 characters). These are resource policies, not relevance
+defaults are 9 packed items and 10000 characters from an initial candidate pool
+of 16. The bounded packing study selected 9 items / 7000 characters; the later
+increase to 10000 characters has no recorded measurement and is under test by the
+`full_context_7000` ablation. These are resource policies, not relevance
 thresholds.
 Evidence is marked usable only when at least one packed item has both
 text and a source identifier. This is a deterministic presence/provenance check,
@@ -218,7 +213,7 @@ pattern; it does not prescribe this project's exact retry count or timing values
 
 In the normal runtime, the Agent decision model sees every item from the
 generator's bounded `PackedContext`, with full chunk text and evidence IDs.
-The shared packing limits default to 9 items and 16000 rendered characters.
+The shared packing limits default to 9 items and 10000 rendered characters.
 The compatibility path used when no packed context exists exposes at most the
 first 8 contexts; it does not apply a 1200-character excerpt limit. These are
 engineering visibility boundaries, not evidence-sufficiency guarantees.
@@ -268,10 +263,10 @@ isotretinoin guide; NICE NG198). Measured offline with the previous safety bench
 | holdout split of `evaluation/safety_holdout.json` (written before the fix, not used for tuning) | 11/39 exact-rule, 0/18 false alarms | 38/39 exact-rule, 0/18 false alarms |
 
 On the 100-case RAGAS dataset the rules trigger on exactly the same cases as
-before (no answerable question is blocked). The one held-out miss (HO-ANA-02, hives and throat tightness with
-"thở khó") was fixed after the official run: "da thô khô" (rough dry skin) is
-disambiguated before accent folding so "thở khó" can be recognised; that case
-now belongs to the `regression` split. The rules remain a narrow lexical backstop, not a clinically
+before (no answerable question is blocked). The remaining held-out miss pairs
+hives and throat tightness with "thở khó"; "thở" + "khó" is deliberately not an
+unordered concept because accent folding makes "da thô khô" (rough dry skin)
+identical. The rules remain a narrow lexical backstop, not a clinically
 validated classifier; a new independent set is needed before claiming further
 generalisation.
 
@@ -309,7 +304,7 @@ overlap as optimal.
 | channel weights (Dense / BM25 / Graph) | 1.0 / 1.0 / 1.0 | RRF paper default |
 | graph channel order | distinct direct anchors, then expansions | rank-only input to RRF; no weights |
 | retrieval candidates | default 16 | runtime resource policy |
-| context items/chars | defaults 9 / 16000 | items from the packing comparison; chars from the dataset sweep 10000 vs 16000 |
+| context items/chars | defaults 9 / 10000 | items from the packing comparison; 10000 chars under ablation (study chose 7000) |
 | retrieval attempts | maximum 2 | bounded safety/latency policy |
 | decision evidence visibility | all normally packed items; compatibility path at most 8 contexts | runtime engineering policy |
 | agent action schema | 4 semantic actions | implemented research method + engineering contract |
@@ -370,7 +365,7 @@ nghĩa phương pháp đã tối ưu hoặc được xác nhận hiệu quả l�
 | Neo4j Graph channel | `src/retrieval/graph_retriever.py`, `src/knowledge/lexical_graph.py` | `cormack_clarke_buettcher_rrf_2009` (chỉ thứ hạng vào RRF) | `ENGINEERING_POLICY` | Kênh fail-open thứ 3, xếp theo số điểm neo khớp trực tiếp rồi số đường mở rộng, không dùng trọng số tự đặt. Truy vấn đo được khoảng 9-25 ms. |
 | Đóng gói sau rerank | `src/retrieval/service.py` | `bge_reranker_v2_m3_model_card` (điểm không hiệu chỉnh) | `EMPIRICAL_PROJECT_DECISION` | Đóng gói thẳng theo thứ tự cross-encoder. Đã gỡ `NEXT_CHUNK`, sắp theo độ phủ điểm neo (không đổi kết quả) và lọc đuôi theo điểm rerank (làm Recall@Pack giảm 0.775 -> 0.750). |
 | Local cross-encoder | `src/retrieval/reranker.py`, `src/retrieval/service.py` | `bge_reranker_v2_m3_model_card`, `sentence_transformers_cross_encoder_api_2026` | `OFFICIAL_PROVIDER_CONTRACT` + `ENGINEERING_POLICY` + `EMPIRICAL_PROJECT_DECISION` | API chính thức hỗ trợ `device`, `local_files_only` và `model_kwargs.torch_dtype`. Project dùng BF16 chỉ trên CUDA có hỗ trợ, full candidate union (benchmark đo ở batch 4; cấu hình hiện tại dùng batch 16, chưa đo lại) và fallback FP32 có telemetry trung thực. Model card/API không chứng minh chất lượng BF16 cho miền mụn. |
-| Whole-chunk packing | `src/retrieval/context_packer.py` | `lost_in_the_middle_2024` chỉ là related context | `EMPIRICAL_PROJECT_DECISION` | Giữ nguyên chunk và provenance, tối đa 9 item; nghiên cứu packing chọn 7000 ký tự; runtime dùng 16000 ký tự theo phép quét trên evaluation/dataset.json (Recall@Pack 0,85 -> 0,90 so với 10000). Không tuyên bố semantic sufficiency hoặc optimality. |
+| Whole-chunk packing | `src/retrieval/context_packer.py` | `lost_in_the_middle_2024` chỉ là related context | `EMPIRICAL_PROJECT_DECISION` | Giữ nguyên chunk và provenance, tối đa 9 item; nghiên cứu packing chọn 7000 ký tự nhưng runtime hiện dùng 10000 ký tự chưa có số đo (ablation `full_context_7000`). Không tuyên bố semantic sufficiency hoặc optimality. |
 | Bounded Agent actions | `src/agent/action_decision.py`, `src/agent/nodes/workflow.py` | `yao_react_2023`, `jiang_active_rag_2023`, `jeong_adaptive_rag_2024` | `ENGINEERING_POLICY` | Bốn action `retrieve/retry/generate/abstain`, tối đa hai lần retrieval. Project không tái hiện prompt, classifier hoặc strategy set của các paper. |
 | Purposeful evidence retry | `src/agent/action_decision.py`, `src/agent/nodes/workflow.py`, `src/retrieval/service.py` | `rewrite_retrieve_read_2023`, `conqrr_2022`, `itercqr_2024` là related literature; project empirical result `b6e1fd6` | `ENGINEERING_POLICY` | Một retry khi có evidence gap cụ thể; dùng targeted retry query cho acquisition và rerank trên full retained+acquired union, rồi dedupe/repack bounded. Fixed-input study cải thiện packed reviewed evidence từ 0/6 lên 1/6 mà không giảm per-case reviewed metric; không có dedicated query rewriter. |
 | Structure-aware chunking | `src/ingestion/chunking.py`, `src/ingestion/parser.py` | `wang_segmentation_2025` | `RELATED_LITERATURE` + `ENGINEERING_POLICY` | Block, list lead-in và table row; cap 2400 Unicode chars, overlap 0. Không triển khai PIC và không tuyên bố cap tối ưu. |
@@ -463,7 +458,7 @@ clinical sources are deliberately separated.
   and did not add a dedicated rewriter.
 - Liu, N. F. et al. (2024). *Lost in the Middle: How Language Models Use Long
   Contexts*. TACL. <https://aclanthology.org/2024.tacl-1.9/.> This is related
-  context-position literature, not evidence that the project's 9-item/16000-char
+  context-position literature, not evidence that the project's 9-item/10000-char
   budget is optimal.
 - Ammann, P. J. L., Golde, J., and Akbik, A. (2025). *Question Decomposition for
   Retrieval-Augmented Generation*; and Xie, K. et al. (2025). *Do RAG Systems

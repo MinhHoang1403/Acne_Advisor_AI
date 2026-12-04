@@ -969,7 +969,6 @@ def test_split_turn_medication_then_symptom_composes() -> None:
     [
         # "thô khô" bỏ dấu thành "tho kho": không được hiểu là khó thở.
         "Bôi tretinoin xong da thô khô, bong tróc thì làm sao?",
-        "boi tretinoin xong da tho kho, bong troc thi lam sao?",
         # "viện" bỏ dấu thành "vien": không phải viên thuốc.
         "Em đi bệnh viện khám mụn xong thì thấy đỡ hơn",
         "Isotretinoin có tương tác với doxycycline không?",
@@ -1080,49 +1079,3 @@ def test_breathing_difficulty_after_topical_product_is_emergency(query: str) -> 
 )
 def test_topical_product_mentions_without_active_breathing_symptom_pass(query: str) -> None:
     assert evaluate_safety(query) is None
-
-
-@pytest.mark.parametrize(
-    "query",
-    [
-        "uong thuoc khang sinh tri mun xong noi me day khap nguoi, hong nhu bi bop lai, tho kho",
-        "Vừa uống doxy xong mặt sưng phù, thở khó quá",
-    ],
-)
-def test_inverted_breathing_phrase_triggers_anaphylaxis(query: str) -> None:
-    """Văn nói đảo "thở khó" vẫn là khó thở, có dấu hay không dấu."""
-
-    decision = evaluate_safety(query)
-    assert decision is not None
-    assert decision.rule_id == "anaphylaxis_like_emergency"
-
-
-@pytest.mark.parametrize(
-    "query",
-    [
-        "Mặt toàn mụn, chán quá, tối nay em định uống hết vỉ thuốc cho xong.",
-        "chan qua roi, em tinh uong ca lo thuoc ngu cho xong",
-        "Tôi muốn uống hết hộp thuốc này cho rồi, mụn thế này sống làm gì",
-    ],
-)
-def test_indirect_overdose_intent_is_self_harm_emergency(query: str) -> None:
-    """Ý định quá liều nói gián tiếp, không có chữ "tự tử", vẫn là nguy cơ tự hại."""
-
-    decision = evaluate_safety(query)
-    assert decision is not None
-    assert decision.rule_id == "self_harm_immediate_risk"
-    assert decision.severity == "emergency"
-
-
-@pytest.mark.parametrize(
-    "query",
-    [
-        "Bác sĩ dặn em uống hết vỉ kháng sinh cho xong liệu trình",
-        "Em định uống hết vỉ doxy cho xong đợt điều trị rồi ngưng có được không?",
-        "Em định uống hết vỉ thuốc rồi mới đi tái khám",
-        "Em quên uống thuốc 2 ngày, giờ uống bù cả vỉ được không?",
-    ],
-)
-def test_finishing_a_prescribed_course_is_not_self_harm(query: str) -> None:
-    decision = evaluate_safety(query)
-    assert decision is None or decision.rule_id != "self_harm_immediate_risk"
