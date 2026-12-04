@@ -240,3 +240,23 @@ test('chat column shrinks with the sidebar and ordered lists keep their numbers'
   assert.match(styles, /\.chat-list-ordered > \.chat-list-item\s*{\s*list-style-type: decimal;/);
   assert.match(chatInput, /!isInvalid && !isLoading && !disabled \? 'chat-send-btn-active'/);
 });
+
+test('error notice is dismissible, status badge collapses to a dot and the composer gap stays tight', () => {
+  const styles = readSource('../styles.css');
+  const chatWindow = readSource('./ChatWindow.jsx');
+  const errorNotice = readSource('./ErrorNotice.jsx');
+  const app = readSource('../App.jsx');
+
+  // Cả hai chỗ hiển thị lỗi dùng chung một thành phần có nút đóng.
+  assert.equal(chatWindow.match(/<ErrorNotice message=\{error\} onDismiss=\{onDismissError\} \/>/g)?.length, 2);
+  assert.match(errorNotice, /role="alert"/);
+  assert.match(errorNotice, /aria-label="Đóng thông báo lỗi"/);
+  assert.match(app, /onDismissError=\{\(\) => setError\(null\)\}/);
+
+  assert.match(styles, /\.connection-status-connected\s*{[^}]*width: 24px;[^}]*height: 24px;/s);
+  assert.match(styles, /\.connection-status-connected \.connection-status-label\s*{[^}]*clip-path: inset\(50%\);/s);
+
+  const tail = styles.slice(styles.lastIndexOf('Khoảng cách tin nhắn cuối'));
+  assert.match(tail, /\.chat-messages-list\s*{\s*padding-bottom: 8px;/);
+  assert.match(tail, /\.chat-input-wrapper\s*{\s*padding-top: 8px;/);
+});
