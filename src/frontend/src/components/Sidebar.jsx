@@ -5,6 +5,9 @@ import {
   resolveConnectionState,
 } from '../utils/connectionState.js';
 
+// Chiều cao menu 3 chấm (3 mục + vạch ngăn) kèm khoảng hở, dùng để quyết định mở lên hay xuống.
+const SESSION_MENU_HEIGHT = 150;
+
 function initialsOf(name) {
   const words = String(name || '').trim().split(/\s+/).filter(Boolean);
   if (words.length === 0) return '?';
@@ -167,6 +170,7 @@ export default function Sidebar({
   onLogout,
 }) {
   const [menuOpenForId, setMenuOpenForId] = useState(null);
+  const [menuOpensUp, setMenuOpensUp] = useState(false);
   const [renamingId, setRenamingId] = useState(null);
   const [renameDraft, setRenameDraft] = useState('');
   const [historyMenuOpen, setHistoryMenuOpen] = useState(false);
@@ -246,14 +250,11 @@ export default function Sidebar({
     onHideSession(id);
   };
 
-  // Xoá hẳn không hoàn tác được nên luôn hỏi lại trước khi gọi API.
+  // App hiện hộp xác nhận trước khi xoá hẳn (không hoàn tác được).
   const handleDelete = (e, session) => {
     e.stopPropagation();
     setMenuOpenForId(null);
-    const title = session.title || 'Đoạn chat mới';
-    if (window.confirm(`Xoá vĩnh viễn đoạn chat "${title}"? Toàn bộ tin nhắn sẽ bị xoá và không thể khôi phục.`)) {
-      onDeleteSession(session.id);
-    }
+    onDeleteSession(session.id);
   };
 
   const handleHistoryAction = (action) => {
@@ -407,6 +408,14 @@ export default function Sidebar({
                     }`}
                     onClick={(e) => {
                       e.stopPropagation();
+                      if (menuOpenForId !== session.id) {
+                        // Đoạn chat sát mép dưới vùng cuộn thì mở menu lên trên để không bị khuất.
+                        const trigger = e.currentTarget.getBoundingClientRect();
+                        const area = e.currentTarget.closest('.sidebar-history')?.getBoundingClientRect();
+                        const spaceBelow = (area?.bottom ?? window.innerHeight) - trigger.bottom;
+                        const spaceAbove = trigger.top - (area?.top ?? 0);
+                        setMenuOpensUp(spaceBelow < SESSION_MENU_HEIGHT && spaceAbove > spaceBelow);
+                      }
                       setMenuOpenForId(menuOpenForId === session.id ? null : session.id);
                     }}
                     title="Tùy chọn"
@@ -428,7 +437,7 @@ export default function Sidebar({
 
               {/* Dropdown menu */}
               {menuOpenForId === session.id && (
-                <div className="session-dropdown" role="menu">
+                <div className={`session-dropdown ${menuOpensUp ? 'session-dropdown-up' : ''}`} role="menu">
                   <button type="button" className="dropdown-item" onClick={(e) => startRename(e, session.id)} role="menuitem">
                     <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path

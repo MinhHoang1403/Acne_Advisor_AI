@@ -270,6 +270,27 @@ test('account row has a settings menu and each chat can be deleted after confirm
   assert.match(sidebar, /Thông tin cá nhân/);
   assert.match(sidebar, /Đăng xuất/);
   assert.match(sidebar, /Xoá đoạn chat/);
-  assert.ok(sidebar.indexOf('window.confirm') < sidebar.indexOf('onDeleteSession(session.id)'));
-  assert.match(app, /onDeleteSession=\{handleDeleteSession\}/);
+  assert.match(app, /onDeleteSession=\{requestDeleteSession\}/);
+});
+
+test('destructive actions use the styled confirm dialog and menus stay inside the viewport', () => {
+  const sidebar = readSource('./Sidebar.jsx');
+  const app = readSource('../App.jsx');
+  const confirmDialog = readSource('./ConfirmDialog.jsx');
+  const styles = readSource('../styles.css');
+
+  // Không còn hộp confirm mặc định của trình duyệt; focus mặc định ở nút Huỷ.
+  assert.doesNotMatch(sidebar + app, /window\.confirm/);
+  assert.match(confirmDialog, /role="alertdialog"/);
+  assert.match(confirmDialog, /cancelRef\.current\?\.focus\(\)/);
+  assert.match(app, /onDeleteAllSessions=\{requestDeleteAllSessions\}/);
+
+  // Menu đoạn chat sát mép dưới mở lên trên; nút 3 chấm luôn hiện trên màn hình cảm ứng.
+  assert.match(sidebar, /setMenuOpensUp\(spaceBelow < SESSION_MENU_HEIGHT && spaceAbove > spaceBelow\)/);
+  assert.match(styles, /\.session-dropdown-up\s*{[^}]*bottom: 100%;/s);
+  assert.match(styles, /@media \(hover: none\)\s*{\s*\.session-menu-btn\s*{\s*opacity: 1;/);
+
+  // Màn hình hẹp: khung theo dvh và sidebar (lớp phủ) mặc định đóng.
+  assert.match(styles, /\.app-layout\s*{\s*height: 100dvh;/);
+  assert.match(app, /useState\(\(\) => !isOverlaySidebarViewport\(\)\)/);
 });
