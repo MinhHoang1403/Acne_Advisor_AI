@@ -12,8 +12,8 @@ import logging
 import re
 import secrets
 import uuid
-from datetime import datetime, timedelta
-from typing import Optional
+from datetime import date, datetime, timedelta
+from typing import Literal, Optional
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -50,6 +50,11 @@ class UserProfile(BaseModel):
     email: Optional[str] = None
     google_name: Optional[str] = None
     avatar_url: Optional[str] = None
+    birth_date: Optional[date] = None
+    gender: Optional[str] = None
+    skin_type: Optional[str] = None
+    interests: Optional[str] = None
+    bio: Optional[str] = None
 
 
 class GuestQuota(BaseModel):
@@ -65,8 +70,22 @@ class MeResponse(BaseModel):
     guest: Optional[GuestQuota] = None
 
 
+Gender = Literal["female", "male", "other"]
+SkinType = Literal["oily", "dry", "combination", "normal", "sensitive"]
+INTERESTS_MAX_CHARS = 300
+BIO_MAX_CHARS = 500
+EARLIEST_BIRTH_DATE = date(1900, 1, 1)
+
+
 class ProfileUpdateRequest(BaseModel):
-    display_name: str = Field(max_length=200)
+    """Cập nhật một phần: chỉ trường có mặt trong body được ghi; ``null`` xoá giá trị."""
+
+    display_name: Optional[str] = Field(default=None, max_length=200)
+    birth_date: Optional[date] = None
+    gender: Optional[Gender] = None
+    skin_type: Optional[SkinType] = None
+    interests: Optional[str] = Field(default=None, max_length=2000)
+    bio: Optional[str] = Field(default=None, max_length=2000)
 
 
 def _set_cookie(response, settings: AuthSettings, base_name: str, value: str, max_age: int) -> None:
@@ -94,7 +113,51 @@ def _profile(user: dict) -> UserProfile:
         email=user.get("email"),
         google_name=user.get("google_name"),
         avatar_url=user.get("avatar_url"),
+        birth_date=user.get("birth_date") or None,
+        gender=user.get("gender"),
+        skin_type=user.get("skin_type"),
+        interests=user.get("interests"),
+        bio=user.get("bio"),
     )
+
+
+def _clean_text(value: Optional[str]) -> str:
+    return " ".join(_CONTROL_CHARS.sub(" ", value or "").split())
+
+
+def _invalid_profile(code: str, message: str) -> HTTPException:
+    return HTTPException(400, detail={"code": code, "message": message})
+
+
+def _profile_changes(body: ProfileUpdateRequest) -> dict:
+    """Chuẩn hoá và kiểm tra các trường được gửi lên thành giá trị cột."""
+
+    changes: dict = {}
+    fields = body.model_fields_set
+    if "display_name" in fields:
+        display_name = _clean_text(body.display_name)
+        if not display_name or len(display_name) > auth_repo.DISPLAY_NAME_MAX_CHARS:
+            raise _invalid_profile(
+                "invalid_display_name", f"Tên hiển thị phải có từ 1 đến {auth_repo.DISPLAY_NAME_MAX_CHARS} ký tự."
+            )
+        changes["display_name"] = display_name
+    if "birth_date" in fields:
+        birth_date = body.birth_date
+        if birth_date is not None and not EARLIEST_BIRTH_DATE <= birth_date <= date.today():
+            raise _invalid_profile("invalid_birth_date", "Ngày sinh không hợp lệ.")
+        changes["birth_date"] = birth_date.isoformat() if birth_date else None
+    for name in ("gender", "skin_type"):
+        if name in fields:
+            changes[name] = getattr(body, name)
+    for name, limit, label in (("interests", INTERESTS_MAX_CHARS, "Sở thích"), ("bio", BIO_MAX_CHARS, "Giới thiệu")):
+        if name in fields:
+            # Giữ xuống dòng cho phần giới thiệu, chỉ bỏ ký tự điều khiển khác.
+            raw = getattr(body, name) or ""
+            value = "\n".join(_clean_text(line) for line in raw.splitlines()).strip()
+            if len(value) > limit:
+                raise _invalid_profile(f"invalid_{name}", f"{label} tối đa {limit} ký tự.")
+            changes[name] = value or None
+    return changes
 
 
 def _redirect_after_login(settings: AuthSettings, error: Optional[str] = None) -> RedirectResponse:
@@ -148,19 +211,11 @@ async def read_me(request: Request):
 async def update_me(body: ProfileUpdateRequest, principal: Principal = Depends(require_user)):
     """Chỉ sửa hồ sơ của chính người đang đăng nhập (user_id lấy từ phiên, không từ client)."""
 
-    display_name = " ".join(_CONTROL_CHARS.sub(" ", body.display_name).split())
-    if not display_name or len(display_name) > auth_repo.DISPLAY_NAME_MAX_CHARS:
-        raise HTTPException(
-            400,
-            detail={
-                "code": "invalid_display_name",
-                "message": f"Tên hiển thị phải có từ 1 đến {auth_repo.DISPLAY_NAME_MAX_CHARS} ký tự.",
-            },
-        )
+    changes = _profile_changes(body)
     db = await open_db_session()
     try:
         async with db.begin():
-            user = await auth_repo.update_display_name(db, principal.user_id, display_name)
+            user = await auth_repo.update_profile(db, principal.user_id, changes)
     finally:
         await db.close()
     if user is None:

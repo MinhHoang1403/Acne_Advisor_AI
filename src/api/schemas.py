@@ -155,6 +155,12 @@ class HideResponse(BaseModel):
     hidden: bool
 
 
+class DeleteSessionResponse(BaseModel):
+    ok: bool
+    session_id: str
+    deleted_messages: int
+
+
 class ClearChatHistoryResponse(BaseModel):
     ok: bool
     deleted_sessions: int

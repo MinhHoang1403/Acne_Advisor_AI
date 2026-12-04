@@ -260,3 +260,16 @@ test('error notice is dismissible, status badge collapses to a dot and the compo
   assert.match(tail, /\.chat-messages-list\s*{\s*padding-bottom: 8px;/);
   assert.match(tail, /\.chat-input-wrapper\s*{\s*padding-top: 8px;/);
 });
+
+test('account row has a settings menu and each chat can be deleted after confirmation', () => {
+  const sidebar = readSource('./Sidebar.jsx');
+  const app = readSource('../App.jsx');
+
+  assert.match(sidebar, /aria-label="Cài đặt tài khoản"/);
+  assert.match(sidebar, /aria-haspopup="menu"/);
+  assert.match(sidebar, /Thông tin cá nhân/);
+  assert.match(sidebar, /Đăng xuất/);
+  assert.match(sidebar, /Xoá đoạn chat/);
+  assert.ok(sidebar.indexOf('window.confirm') < sidebar.indexOf('onDeleteSession(session.id)'));
+  assert.match(app, /onDeleteSession=\{handleDeleteSession\}/);
+});

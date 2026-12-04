@@ -430,6 +430,17 @@ export async function hideSession(sessionId) {
 }
 
 /**
+ * Xóa hẳn một đoạn chat (session + tin nhắn) của tài khoản đang đăng nhập.
+ * @param {string} sessionId
+ * @returns {Promise<Object>}
+ */
+export async function deleteSession(sessionId) {
+  return fetchJson(buildApiUrl(`/chat/sessions/${encodeURIComponent(sessionId)}`), {
+    method: 'DELETE',
+  });
+}
+
+/**
  * Xóa toàn bộ lịch sử chat của tài khoản đang đăng nhập (không đụng tài khoản khác).
  * @returns {Promise<Object>} deletion counts
  */

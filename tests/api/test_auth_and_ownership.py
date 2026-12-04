@@ -236,6 +236,27 @@ async def test_two_accounts_cannot_access_each_others_chats(auth_env):
     assert sessions[0]["title"] == "Câu của Alice" and sessions[0]["hidden"] is False
 
 
+async def test_deleting_one_chat_removes_it_for_its_owner_only(auth_env):
+    alice = auth_env["new_client"]()
+    bob = auth_env["new_client"]()
+    await login(auth_env, alice, "alice")
+    await login(auth_env, bob, "bob")
+    for session_id in ("keep-chat", "drop-chat"):
+        reply = await alice.post("/chat", json={"session_id": session_id, "message": f"Câu {session_id}"})
+        assert reply.status_code == 200
+
+    assert (await bob.delete("/chat/sessions/drop-chat")).status_code == 404
+    assert (await auth_env["new_client"]().delete("/chat/sessions/drop-chat")).status_code in (401, 403)
+
+    deleted = await alice.delete("/chat/sessions/drop-chat")
+    assert deleted.status_code == 200
+    assert deleted.json() == {"ok": True, "session_id": "drop-chat", "deleted_messages": 2}
+    assert (await alice.get("/chat/sessions/drop-chat/messages")).status_code == 404
+    remaining = (await alice.get("/chat/sessions", params={"include_hidden": "true"})).json()
+    assert [s["id"] for s in remaining] == ["keep-chat"]
+    assert (await alice.delete("/chat/sessions/drop-chat")).status_code == 404
+
+
 async def test_user_delete_only_removes_own_history(auth_env):
     alice = auth_env["new_client"]()
     bob = auth_env["new_client"]()
@@ -264,6 +285,46 @@ async def test_profile_update_changes_only_the_caller(auth_env):
     assert updated.json()["user"]["display_name"] == "Alice Mới"
     assert (await alice.patch("/auth/me", json={"display_name": "   "})).status_code == 400
     assert (await bob.get("/auth/me")).json()["user"]["display_name"] == "Name bob"
+
+
+async def test_profile_details_are_saved_partially_validated_and_clearable(auth_env):
+    alice = auth_env["new_client"]()
+    bob = auth_env["new_client"]()
+    await login(auth_env, alice, "alice")
+    await login(auth_env, bob, "bob")
+    details = {
+        "birth_date": "2001-04-14",
+        "gender": "female",
+        "skin_type": "combination",
+        "interests": "  Chạy bộ,   đọc sách ",
+        "bio": "Da dễ nổi mụn ẩn.\n\nĐang dùng BHA.",
+    }
+    saved = await alice.patch("/auth/me", json=details)
+    assert saved.status_code == 200
+    user = saved.json()["user"]
+    assert user["birth_date"] == "2001-04-14"
+    assert user["interests"] == "Chạy bộ, đọc sách"
+    assert user["bio"] == "Da dễ nổi mụn ẩn.\n\nĐang dùng BHA."
+    # Trường không gửi lên giữ nguyên; tên hiển thị không bị xoá khi chỉ sửa trường khác.
+    assert user["display_name"] == "Name alice"
+
+    me = (await alice.get("/auth/me")).json()["user"]
+    assert me["skin_type"] == "combination" and me["gender"] == "female"
+    assert (await bob.get("/auth/me")).json()["user"]["birth_date"] is None
+
+    for invalid in (
+        {"birth_date": "2999-01-01"},
+        {"birth_date": "1800-01-01"},
+        {"gender": "robot"},
+        {"skin_type": "<script>"},
+        {"interests": "x" * 301},
+        {"display_name": None},
+    ):
+        assert (await alice.patch("/auth/me", json=invalid)).status_code in (400, 422), invalid
+
+    cleared = (await alice.patch("/auth/me", json={"birth_date": None, "interests": "   "})).json()["user"]
+    assert cleared["birth_date"] is None and cleared["interests"] is None
+    assert cleared["skin_type"] == "combination"
 
 
 # --- Chế độ khách ------------------------------------------------------------------

@@ -303,6 +303,12 @@ body {
   color: #dc2626;
 }
 
+.dropdown-divider {
+  height: 1px;
+  margin: 4px 8px;
+  background: #eef0f3;
+}
+
 .sidebar-empty {
   font-size: 13px;
   color: #9ca3af;
@@ -2846,23 +2852,14 @@ summary:focus-visible {
   gap: 10px;
   margin: 8px 12px 12px;
   width: calc(var(--sidebar-width) - 24px);
-  padding: 8px 10px;
-  border: 1px solid transparent;
+  padding: 8px 6px 8px 10px;
   border-radius: 12px;
-  background: transparent;
   color: var(--text-main);
-  text-align: left;
-  cursor: pointer;
-}
-
-.sidebar-account:hover {
-  background: var(--panel-muted);
-  border-color: var(--border-subtle);
 }
 
 .sidebar-account-avatar {
-  width: 32px;
-  height: 32px;
+  width: 36px;
+  height: 36px;
   flex-shrink: 0;
   border-radius: 999px;
   object-fit: cover;
@@ -2880,7 +2877,9 @@ summary:focus-visible {
 
 .sidebar-account-text {
   display: flex;
+  flex: 1;
   flex-direction: column;
+  gap: 1px;
   min-width: 0;
 }
 
@@ -2894,6 +2893,101 @@ summary:focus-visible {
 .sidebar-account-name {
   font-size: 14px;
   font-weight: 600;
+  line-height: 1.3;
+}
+
+/* Nút bánh răng và menu cài đặt bật lên phía trên ô tài khoản. */
+.sidebar-account-menu-root {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.sidebar-account-settings {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #4b5563;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s;
+}
+
+.sidebar-account-settings:hover,
+.sidebar-account-settings-open {
+  background: var(--panel-muted);
+  color: var(--text-main);
+}
+
+.sidebar-account-settings:focus-visible,
+.sidebar-account-menu-item:focus-visible {
+  outline: 2px solid #9ca3af;
+  outline-offset: 1px;
+}
+
+.sidebar-account-menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  width: 220px;
+  padding: 6px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  background: var(--panel-bg);
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
+}
+
+.sidebar-account-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-main);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sidebar-account-menu-item svg {
+  flex-shrink: 0;
+  color: #6b7280;
+}
+
+.sidebar-account-menu-item:hover {
+  background: var(--panel-muted);
+}
+
+.sidebar-account-menu-danger,
+.sidebar-account-menu-danger svg {
+  color: var(--danger);
+}
+
+.sidebar-account-menu-divider {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--border-subtle);
+}
+
+@media (pointer: coarse) {
+  .sidebar-account-settings {
+    width: 44px;
+    height: 44px;
+  }
+
+  .sidebar-account-menu-item {
+    min-height: 44px;
+  }
 }
 
 .sidebar-account-email {
@@ -3032,65 +3126,170 @@ summary:focus-visible {
 }
 
 .profile-dialog {
-  width: min(420px, 100%);
-  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  width: min(480px, 100%);
+  max-height: min(720px, calc(100dvh - 32px));
   border-radius: 16px;
   background: var(--panel-bg);
-  box-shadow: var(--shadow-soft);
+  box-shadow: 0 24px 64px rgba(15, 23, 42, 0.22);
+  overflow: hidden;
 }
 
 .profile-header {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-bottom: 16px;
+  padding: 20px 20px 16px;
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .profile-avatar {
   width: 48px;
   height: 48px;
+  flex-shrink: 0;
   border-radius: 999px;
   object-fit: cover;
+}
+
+.profile-dialog:focus {
+  outline: none;
+}
+
+.profile-heading {
+  min-width: 0;
 }
 
 .profile-title {
   margin: 0;
   font-size: 17px;
+  font-weight: 700;
 }
 
 .profile-email {
   margin: 2px 0 0;
-  font-size: 13px;
+  overflow: hidden;
   color: var(--text-muted);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .profile-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
   margin-left: auto;
   align-self: flex-start;
   border: 0;
+  border-radius: 8px;
   background: transparent;
   color: var(--text-muted);
-  font-size: 22px;
-  line-height: 1;
   cursor: pointer;
+}
+
+.profile-close:hover {
+  background: var(--panel-muted);
+  color: var(--text-main);
 }
 
 .profile-form {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  min-height: 0;
+}
+
+.profile-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 18px 20px;
+  overflow-y: auto;
+}
+
+.profile-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.profile-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
 }
 
 .profile-label {
+  color: #374151;
   font-size: 13px;
   font-weight: 600;
 }
 
 .profile-input {
-  padding: 10px 12px;
+  width: 100%;
+  min-height: 40px;
+  box-sizing: border-box;
+  padding: 9px 12px;
   border: 1px solid var(--border-strong);
   border-radius: 10px;
+  background: #fff;
+  color: var(--text-main);
   font: inherit;
+  font-size: 14px;
+}
+
+.profile-input-placeholder,
+.profile-input::placeholder {
+  color: #9ca3af;
+}
+
+.profile-input-placeholder option {
+  color: var(--text-main);
+}
+
+.profile-date {
+  position: relative;
+}
+
+.profile-date .profile-input {
+  padding-right: 40px;
+}
+
+.profile-date-display {
+  cursor: pointer;
+  caret-color: transparent;
+}
+
+.profile-date-icon {
+  position: absolute;
+  top: 50%;
+  right: 13px;
+  color: #6b7280;
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+/* Ô date gốc chỉ làm neo cho lịch bật lên ngay dưới ô hiển thị; vô hình và không nhận chuột. */
+.profile-date-native {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.profile-textarea {
+  min-height: 84px;
+  resize: vertical;
+  line-height: 1.5;
 }
 
 .profile-hint,
@@ -3100,20 +3299,43 @@ summary:focus-visible {
   color: var(--text-muted);
 }
 
+.profile-counter {
+  align-self: flex-end;
+  font-variant-numeric: tabular-nums;
+}
+
+.profile-status-ok {
+  color: #027a48;
+}
+
 .profile-status-error {
   color: var(--danger);
 }
 
+.profile-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 20px 18px;
+  border-top: 1px solid var(--border-subtle);
+}
+
 .profile-actions {
   display: flex;
-  justify-content: space-between;
-  margin-top: 12px;
+  flex-shrink: 0;
+  gap: 8px;
+  margin-left: auto;
 }
 
 .profile-save,
-.profile-logout {
-  padding: 9px 16px;
+.profile-cancel {
+  min-height: 38px;
+  white-space: nowrap;
+  padding: 8px 16px;
   border-radius: 10px;
+  font: inherit;
+  font-size: 14px;
   font-weight: 600;
   cursor: pointer;
 }
@@ -3129,10 +3351,29 @@ summary:focus-visible {
   cursor: not-allowed;
 }
 
-.profile-logout {
+.profile-cancel {
   border: 1px solid var(--border-strong);
   background: transparent;
-  color: var(--danger);
+  color: var(--text-main);
+}
+
+.profile-cancel:hover {
+  background: var(--panel-muted);
+}
+
+@media (max-width: 480px) {
+  .profile-row {
+    grid-template-columns: 1fr;
+  }
+
+  .profile-footer {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .profile-actions > button {
+    flex: 1;
+  }
 }
 
 /* Danh sách đánh số giữ số thứ tự; luật chung .chat-list-item đặt disc cho mọi mục. */

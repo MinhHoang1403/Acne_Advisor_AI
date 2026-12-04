@@ -151,6 +151,17 @@ CREATE INDEX IF NOT EXISTS idx_auth_sessions_user_id
     ON auth_sessions (user_id);
 """
 
+# Hồ sơ tự khai của người dùng; chỉ hiển thị/sửa trong phần cài đặt, không đưa vào agent.
+# Ngày sinh lưu dạng chuỗi ISO ``YYYY-MM-DD`` đã được API kiểm tra.
+ADD_APP_USER_PROFILE_FIELDS = """
+ALTER TABLE app_users
+    ADD COLUMN IF NOT EXISTS birth_date TEXT,
+    ADD COLUMN IF NOT EXISTS gender     TEXT,
+    ADD COLUMN IF NOT EXISTS skin_type  TEXT,
+    ADD COLUMN IF NOT EXISTS interests  TEXT,
+    ADD COLUMN IF NOT EXISTS bio        TEXT;
+"""
+
 ASSIGN_LEGACY_SESSIONS = """
 UPDATE chat_sessions
 SET owner_user_id = (SELECT id FROM app_users WHERE lower(email) = lower(:email))
@@ -205,6 +216,7 @@ async def main(argv: list[str] | None = None) -> int:
 
             logger.info("Creating auth tables (IF NOT EXISTS)...")
             await conn.execute(text(CREATE_APP_USERS))
+            await conn.execute(text(ADD_APP_USER_PROFILE_FIELDS))
             await conn.execute(text(CREATE_AUTH_SESSIONS))
             await conn.execute(text(CREATE_GUEST_VISITORS))
             await conn.execute(text(CREATE_GUEST_IP_USAGE))
