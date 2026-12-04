@@ -12,11 +12,12 @@ export async function fetchCurrentUser() {
   return fetchJson(buildApiUrl('/auth/me'), { cache: 'no-store' });
 }
 
-export async function updateDisplayName(displayName) {
+/** Cập nhật một phần hồ sơ của chính người đang đăng nhập; chỉ gửi các trường đã đổi. */
+export async function updateProfile(changes) {
   return fetchJson(buildApiUrl('/auth/me'), {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ display_name: displayName }),
+    body: JSON.stringify(changes),
   });
 }
 

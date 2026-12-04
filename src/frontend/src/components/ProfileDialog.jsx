@@ -1,17 +1,32 @@
 import { useEffect, useRef, useState } from 'react';
+import {
+  BIO_MAX_CHARS,
+  DISPLAY_NAME_MAX_CHARS,
+  GENDER_OPTIONS,
+  INTERESTS_MAX_CHARS,
+  SKIN_TYPE_OPTIONS,
+  buildProfileChanges,
+  formatBirthDateInput,
+  profileDraftFrom,
+  validateProfileDraft,
+} from '../utils/profileFields.js';
 
-const DISPLAY_NAME_MAX_CHARS = 60;
-
-// Hộp thông tin cá nhân của chính người đang đăng nhập: xem email/ảnh Google, đổi tên
-// hiển thị và đăng xuất. Backend lấy danh tính từ cookie phiên, không nhận user_id từ đây.
-export default function ProfileDialog({ user, onClose, onSave, onLogout }) {
-  const [draft, setDraft] = useState(user.display_name || '');
+// Hộp thông tin cá nhân của chính người đang đăng nhập: xem email/ảnh Google và sửa hồ sơ
+// tự khai. Backend lấy danh tính từ cookie phiên, không nhận user_id từ đây. Các trường
+// này chỉ để hiển thị trong cài đặt, không được gửi kèm câu hỏi cho trợ lý.
+export default function ProfileDialog({ user, onClose, onSave }) {
+  const [draft, setDraft] = useState(() => profileDraftFrom(user));
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState(null);
   const inputRef = useRef(null);
+  const dialogRef = useRef(null);
 
+  // Chỉ focus ô tên khi vừa mở; App render lại sau khi lưu không được kéo con trỏ về.
   useEffect(() => {
     inputRef.current?.focus();
+  }, []);
+
+  useEffect(() => {
     const handleKey = (event) => {
       if (event.key === 'Escape') onClose();
     };
@@ -19,18 +34,29 @@ export default function ProfileDialog({ user, onClose, onSave, onLogout }) {
     return () => window.removeEventListener('keydown', handleKey);
   }, [onClose]);
 
-  const trimmed = draft.trim();
-  const invalid = !trimmed || trimmed.length > DISPLAY_NAME_MAX_CHARS;
-  const unchanged = trimmed === (user.display_name || '');
+  const validationError = validateProfileDraft(draft);
+  const changes = buildProfileChanges(user, draft);
+  const unchanged = Object.keys(changes).length === 0;
+
+  const update = (name) => (event) => {
+    setDraft((prev) => ({ ...prev, [name]: event.target.value }));
+    setStatus(null);
+  };
 
   const handleSubmit = async (event) => {
     event.preventDefault();
-    if (invalid || unchanged || saving) return;
+    if (validationError) {
+      setStatus({ type: 'error', text: validationError });
+      return;
+    }
+    if (unchanged || saving) return;
     setSaving(true);
     setStatus(null);
     try {
-      await onSave(trimmed);
-      setStatus({ type: 'ok', text: 'Đã lưu tên hiển thị.' });
+      await onSave(changes);
+      // Lưu xong thì rời ô nhập để không còn con trỏ nhấp nháy; focus vẫn ở trong hộp thoại.
+      dialogRef.current?.focus();
+      setStatus({ type: 'ok', text: 'Đã lưu thông tin cá nhân.' });
     } catch (err) {
       setStatus({ type: 'error', text: err?.message || 'Không lưu được. Vui lòng thử lại.' });
     } finally {
@@ -40,40 +66,116 @@ export default function ProfileDialog({ user, onClose, onSave, onLogout }) {
 
   return (
     <div className="profile-backdrop" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-      <div className="profile-dialog" role="dialog" aria-modal="true" aria-labelledby="profile-title">
+      <div ref={dialogRef} tabIndex={-1} className="profile-dialog" role="dialog" aria-modal="true" aria-labelledby="profile-title">
         <div className="profile-header">
           {user.avatar_url ? (
             <img className="profile-avatar" src={user.avatar_url} alt="" referrerPolicy="no-referrer" />
           ) : null}
-          <div>
+          <div className="profile-heading">
             <h2 id="profile-title" className="profile-title">Thông tin cá nhân</h2>
             {user.email && <p className="profile-email">{user.email}</p>}
           </div>
-          <button type="button" className="profile-close" onClick={onClose} aria-label="Đóng">×</button>
+          <button type="button" className="profile-close" onClick={onClose} aria-label="Đóng">
+            <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="profile-form">
-          <label htmlFor="profile-display-name" className="profile-label">Tên hiển thị</label>
-          <input
-            id="profile-display-name"
-            ref={inputRef}
-            className="profile-input"
-            value={draft}
-            maxLength={DISPLAY_NAME_MAX_CHARS}
-            onChange={(event) => setDraft(event.target.value)}
-            autoComplete="nickname"
-          />
-          {user.google_name && user.google_name !== trimmed && (
-            <p className="profile-hint">Tên trên Google: {user.google_name}</p>
-          )}
-          {status && (
-            <p className={`profile-status profile-status-${status.type}`} role="status">{status.text}</p>
-          )}
-          <div className="profile-actions">
-            <button type="button" className="profile-logout" onClick={onLogout}>Đăng xuất</button>
-            <button type="submit" className="profile-save" disabled={invalid || unchanged || saving}>
-              {saving ? 'Đang lưu...' : 'Lưu'}
-            </button>
+        <form onSubmit={handleSubmit} className="profile-form" noValidate>
+          <div className="profile-body">
+            <div className="profile-field">
+              <label htmlFor="profile-display-name" className="profile-label">Tên hiển thị</label>
+              <input
+                id="profile-display-name"
+                ref={inputRef}
+                className="profile-input"
+                value={draft.display_name}
+                maxLength={DISPLAY_NAME_MAX_CHARS}
+                onChange={update('display_name')}
+                autoComplete="nickname"
+              />
+              {user.google_name && user.google_name !== draft.display_name.trim() && (
+                <p className="profile-hint">Tên trên Google: {user.google_name}</p>
+              )}
+            </div>
+
+            <div className="profile-row">
+              <div className="profile-field">
+                <label htmlFor="profile-birth-date" className="profile-label">Ngày sinh</label>
+                <input
+                  id="profile-birth-date"
+                  className="profile-input"
+                  value={draft.birth_date}
+                  inputMode="numeric"
+                  placeholder="dd/mm/yyyy"
+                  maxLength={10}
+                  onChange={(event) => update('birth_date')({ target: { value: formatBirthDateInput(event.target.value) } })}
+                  autoComplete="bday"
+                />
+              </div>
+              <div className="profile-field">
+                <label htmlFor="profile-gender" className="profile-label">Giới tính</label>
+                <select id="profile-gender" className={`profile-input ${draft.gender ? '' : 'profile-input-placeholder'}`} value={draft.gender} onChange={update('gender')}>
+                  <option value="" disabled hidden>Chọn giới tính</option>
+                  {GENDER_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>{option.label}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="profile-field">
+              <label htmlFor="profile-skin-type" className="profile-label">Loại da</label>
+              <select id="profile-skin-type" className={`profile-input ${draft.skin_type ? '' : 'profile-input-placeholder'}`} value={draft.skin_type} onChange={update('skin_type')}>
+                <option value="" disabled hidden>Chọn loại da</option>
+                {SKIN_TYPE_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>{option.label}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="profile-field">
+              <label htmlFor="profile-interests" className="profile-label">Sở thích</label>
+              <input
+                id="profile-interests"
+                className="profile-input"
+                value={draft.interests}
+                maxLength={INTERESTS_MAX_CHARS}
+                onChange={update('interests')}
+                placeholder="Ví dụ: chạy bộ, đọc sách, nấu ăn"
+              />
+            </div>
+
+            <div className="profile-field">
+              <label htmlFor="profile-bio" className="profile-label">Giới thiệu bản thân</label>
+              <textarea
+                id="profile-bio"
+                className="profile-input profile-textarea"
+                value={draft.bio}
+                maxLength={BIO_MAX_CHARS}
+                onChange={update('bio')}
+                rows={3}
+                placeholder="Vài dòng về bạn và thói quen chăm sóc da"
+              />
+              <p className="profile-hint profile-counter">{draft.bio.length}/{BIO_MAX_CHARS}</p>
+            </div>
+          </div>
+
+          <div className="profile-footer">
+            <p
+              className={`profile-status ${status ? `profile-status-${status.type}` : ''}`}
+              role="status"
+              aria-live="polite"
+            >
+              {status?.text || ''}
+            </p>
+            <div className="profile-actions">
+              <button type="button" className="profile-cancel" onClick={onClose}>Đóng</button>
+              <button type="submit" className="profile-save" disabled={unchanged || saving}>
+                {saving ? 'Đang lưu...' : 'Lưu thay đổi'}
+              </button>
+            </div>
           </div>
         </form>
       </div>

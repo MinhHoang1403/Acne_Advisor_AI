@@ -13,15 +13,91 @@ function initialsOf(name) {
 }
 
 // Khu vực tài khoản cuối sidebar: khách thấy nút "Đăng nhập", bên dưới là số câu còn lại;
-// người đã đăng nhập thấy ảnh đại diện + tên, bấm vào để mở hồ sơ cá nhân.
-function AccountPanel({ auth, onLogin, onOpenProfile }) {
+// người đã đăng nhập thấy ảnh đại diện, tên, email và nút bánh răng mở menu cài đặt.
+function AccountMenu({ onOpenProfile, onLogout }) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef(null);
+  const toggleRef = useRef(null);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const handlePointer = (event) => {
+      if (!rootRef.current?.contains(event.target)) setOpen(false);
+    };
+    const handleKey = (event) => {
+      if (event.key === 'Escape') {
+        setOpen(false);
+        toggleRef.current?.focus();
+      }
+    };
+    document.addEventListener('mousedown', handlePointer);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handlePointer);
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, [open]);
+
+  const choose = (action) => () => {
+    setOpen(false);
+    action?.();
+  };
+
+  return (
+    <div className="sidebar-account-menu-root" ref={rootRef}>
+      <button
+        ref={toggleRef}
+        type="button"
+        className={`sidebar-account-settings ${open ? 'sidebar-account-settings-open' : ''}`}
+        onClick={() => setOpen((value) => !value)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label="Cài đặt tài khoản"
+        title="Cài đặt"
+      >
+        <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            d="M10.33 4.32c.43-1.76 2.93-1.76 3.35 0a1.72 1.72 0 002.57 1.07c1.55-.94 3.31.83 2.37 2.37a1.72 1.72 0 001.07 2.57c1.76.43 1.76 2.93 0 3.35a1.72 1.72 0 00-1.07 2.57c.94 1.55-.83 3.31-2.37 2.37a1.72 1.72 0 00-2.57 1.07c-.43 1.76-2.93 1.76-3.35 0a1.72 1.72 0 00-2.57-1.07c-1.55.94-3.31-.83-2.37-2.37a1.72 1.72 0 00-1.07-2.57c-1.76-.43-1.76-2.93 0-3.35a1.72 1.72 0 001.07-2.57c-.94-1.55.83-3.31 2.37-2.37.99.6 2.29.07 2.57-1.07z"
+          />
+          <circle cx="12" cy="12" r="3" />
+        </svg>
+      </button>
+      {open && (
+        <div className="sidebar-account-menu" role="menu" aria-label="Cài đặt tài khoản">
+          <button type="button" role="menuitem" className="sidebar-account-menu-item" onClick={choose(onOpenProfile)}>
+            <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+            </svg>
+            Thông tin cá nhân
+          </button>
+          <div className="sidebar-account-menu-divider" role="separator" />
+          <button
+            type="button"
+            role="menuitem"
+            className="sidebar-account-menu-item sidebar-account-menu-danger"
+            onClick={choose(onLogout)}
+          >
+            <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+            </svg>
+            Đăng xuất
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function AccountPanel({ auth, onLogin, onOpenProfile, onLogout }) {
   const [avatarFailed, setAvatarFailed] = useState(false);
   if (!auth || auth.status === 'loading') return null;
 
   if (auth.user) {
     const name = auth.user.display_name;
     return (
-      <button type="button" className="sidebar-account" onClick={onOpenProfile} title="Thông tin cá nhân">
+      <div className="sidebar-account">
         {auth.user.avatar_url && !avatarFailed ? (
           <img
             className="sidebar-account-avatar"
@@ -36,10 +112,13 @@ function AccountPanel({ auth, onLogin, onOpenProfile }) {
           </span>
         )}
         <span className="sidebar-account-text">
-          <span className="sidebar-account-name">{name}</span>
-          {auth.user.email && <span className="sidebar-account-email">{auth.user.email}</span>}
+          <span className="sidebar-account-name" title={name}>{name}</span>
+          {auth.user.email && (
+            <span className="sidebar-account-email" title={auth.user.email}>{auth.user.email}</span>
+          )}
         </span>
-      </button>
+        <AccountMenu onOpenProfile={onOpenProfile} onLogout={onLogout} />
+      </div>
     );
   }
 
@@ -74,6 +153,7 @@ export default function Sidebar({
   onSelectSession,
   onRenameSession,
   onHideSession,
+  onDeleteSession,
   onClearLocalHistory,
   historyHidden = false,
   historyHiddenAt = null,
@@ -84,6 +164,7 @@ export default function Sidebar({
   auth = null,
   onLogin,
   onOpenProfile,
+  onLogout,
 }) {
   const [menuOpenForId, setMenuOpenForId] = useState(null);
   const [renamingId, setRenamingId] = useState(null);
@@ -163,6 +244,16 @@ export default function Sidebar({
     e.stopPropagation();
     setMenuOpenForId(null);
     onHideSession(id);
+  };
+
+  // Xoá hẳn không hoàn tác được nên luôn hỏi lại trước khi gọi API.
+  const handleDelete = (e, session) => {
+    e.stopPropagation();
+    setMenuOpenForId(null);
+    const title = session.title || 'Đoạn chat mới';
+    if (window.confirm(`Xoá vĩnh viễn đoạn chat "${title}"? Toàn bộ tin nhắn sẽ bị xoá và không thể khôi phục.`)) {
+      onDeleteSession(session.id);
+    }
   };
 
   const handleHistoryAction = (action) => {
@@ -349,7 +440,7 @@ export default function Sidebar({
                     </svg>
                     Đổi tên
                   </button>
-                  <button type="button" className="dropdown-item dropdown-item-danger" onClick={(e) => handleHide(e, session.id)} role="menuitem">
+                  <button type="button" className="dropdown-item" onClick={(e) => handleHide(e, session.id)} role="menuitem">
                     <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path
                         strokeLinecap="round"
@@ -359,6 +450,23 @@ export default function Sidebar({
                       />
                     </svg>
                     Ẩn khỏi lịch sử
+                  </button>
+                  <div className="dropdown-divider" role="separator" />
+                  <button
+                    type="button"
+                    className="dropdown-item dropdown-item-danger"
+                    onClick={(e) => handleDelete(e, session)}
+                    role="menuitem"
+                  >
+                    <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth="2"
+                        d="M19 7l-.87 12.14A2 2 0 0116.13 21H7.87a2 2 0 01-1.99-1.86L5 7m5 4v6m4-6v6M4 7h16M9 7V4a1 1 0 011-1h4a1 1 0 011 1v3"
+                      />
+                    </svg>
+                    Xoá đoạn chat
                   </button>
                 </div>
               )}
@@ -395,7 +503,7 @@ export default function Sidebar({
           )}
         </div>
       )}
-      <AccountPanel auth={auth} onLogin={onLogin} onOpenProfile={onOpenProfile} />
+      <AccountPanel auth={auth} onLogin={onLogin} onOpenProfile={onOpenProfile} onLogout={onLogout} />
     </aside>
   );
 }

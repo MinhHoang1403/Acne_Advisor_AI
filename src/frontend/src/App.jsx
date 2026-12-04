@@ -20,6 +20,7 @@ import {
   fetchMessages,
   renameSession as apiRenameSession,
   hideSession as apiHideSession,
+  deleteSession as apiDeleteSession,
   deleteAllChatSessions,
 } from './api/chatApi.js';
 import {
@@ -27,7 +28,7 @@ import {
   googleLoginUrl,
   loginErrorMessage,
   logout as apiLogout,
-  updateDisplayName,
+  updateProfile,
 } from './api/authApi.js';
 import {
   loadSessions,
@@ -422,6 +423,37 @@ export default function App() {
     [activeSessionId, sessions, backendOnline, userId, _loadMessagesFromBackend]
   );
 
+  const handleDeleteSession = useCallback(
+    async (id) => {
+      // Tài khoản: xoá ở PostgreSQL trước, thất bại thì giữ nguyên để người dùng thử lại.
+      // Khách: đoạn chat chỉ nằm trên máy này nên xoá cục bộ là đủ.
+      if (userId) {
+        try {
+          await apiDeleteSession(id);
+        } catch (err) {
+          if (err?.status !== 404) {
+            setError(err?.message || 'Không xoá được đoạn chat. Vui lòng thử lại.');
+            return;
+          }
+        }
+      }
+      setSessions((prev) => prev.filter((s) => s.id !== id));
+      if (activeSessionId === id) {
+        selectionSequence.current++;
+        setError(null);
+        const remaining = sessions
+          .filter((s) => s.id !== id && !s.hidden)
+          .sort((a, b) => b.updatedAt - a.updatedAt);
+        const nextId = remaining.length > 0 ? remaining[0].id : null;
+        setActiveSessionId(nextId);
+        if (nextId && backendOnline) {
+          _loadMessagesFromBackend(nextId);
+        }
+      }
+    },
+    [activeSessionId, sessions, backendOnline, userId, _loadMessagesFromBackend]
+  );
+
   const handleClearLocalHistory = useCallback(() => {
     selectionSequence.current++;
     chatAbortRef.current?.abort();
@@ -508,8 +540,8 @@ export default function App() {
     await refreshAuth();
   }, [userId, refreshAuth]);
 
-  const handleSaveDisplayName = useCallback(async (displayName) => {
-    const me = await updateDisplayName(displayName);
+  const handleSaveProfile = useCallback(async (changes) => {
+    const me = await updateProfile(changes);
     setAuth((prev) => ({ ...prev, user: me.user }));
   }, []);
 
@@ -798,6 +830,7 @@ export default function App() {
         onSelectSession={handleSelectSession}
         onRenameSession={handleRenameSession}
         onHideSession={handleHideSession}
+        onDeleteSession={handleDeleteSession}
         onClearLocalHistory={handleClearLocalHistory}
         historyHidden={historyHiddenAt !== null}
         historyHiddenAt={historyHiddenAt}
@@ -808,6 +841,7 @@ export default function App() {
         auth={auth}
         onLogin={handleLogin}
         onOpenProfile={() => setProfileOpen(true)}
+        onLogout={handleLogout}
       />
       <ChatWindow
         chatHistory={chatHistory}
@@ -837,8 +871,7 @@ export default function App() {
         <ProfileDialog
           user={auth.user}
           onClose={() => setProfileOpen(false)}
-          onSave={handleSaveDisplayName}
-          onLogout={handleLogout}
+          onSave={handleSaveProfile}
         />
       )}
     </div>

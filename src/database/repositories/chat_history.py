@@ -232,6 +232,32 @@ async def hide_session(
     )
     return result.fetchone() is not None
 
+async def delete_session(
+    session: AsyncSession,
+    session_id: str,
+    owner_user_id: str,
+) -> Optional[int]:
+    """Xóa hẳn một đoạn chat và tin nhắn của nó; ``None`` nếu thiếu ID hoặc sai owner.
+
+    Điều kiện owner nằm trong cả hai câu DELETE nên không thể xóa đoạn chat người khác.
+    """
+    messages_result = await session.execute(
+        text("""
+            DELETE FROM chat_messages
+            WHERE session_id IN (
+                SELECT id FROM chat_sessions WHERE id = :id AND owner_user_id = :owner_user_id
+            )
+        """),
+        {"id": session_id, "owner_user_id": owner_user_id},
+    )
+    sessions_result = await session.execute(
+        text("DELETE FROM chat_sessions WHERE id = :id AND owner_user_id = :owner_user_id RETURNING id"),
+        {"id": session_id, "owner_user_id": owner_user_id},
+    )
+    if sessions_result.fetchone() is None:
+        return None
+    return int(messages_result.rowcount or 0)
+
 async def touch_session(
     session: AsyncSession,
     session_id: str,

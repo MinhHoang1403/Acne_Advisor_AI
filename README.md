@@ -318,8 +318,9 @@ Entrypoint chính: `src.api.app:app` (qua Nginx Docker thêm tiền tố `/api`)
 | `GET` | `/chat/sessions` | Liệt kê phiên trò chuyện của tài khoản đang đăng nhập |
 | `GET` | `/chat/sessions/{session_id}/messages` | Lấy lịch sử tin nhắn của một phiên thuộc chính mình |
 | `PATCH` | `/chat/sessions/{session_id}/rename`, `/chat/sessions/{session_id}/hide` | Đổi tên hoặc ẩn phiên chat của chính mình |
+| `DELETE` | `/chat/sessions/{session_id}` | Xóa hẳn một phiên chat (kèm tin nhắn) của chính mình |
 | `DELETE` | `/chat/sessions` | Xóa toàn bộ lịch sử chat của tài khoản đang đăng nhập |
-| `GET`/`PATCH` | `/auth/me` | Trạng thái đăng nhập, hạn mức khách; đổi tên hiển thị |
+| `GET`/`PATCH` | `/auth/me` | Trạng thái đăng nhập, hạn mức khách; sửa hồ sơ cá nhân |
 | `GET` | `/auth/google/login`, `/auth/google/callback` | Đăng nhập Google (OpenID Connect) |
 | `POST` | `/auth/logout` | Đăng xuất |
 | `GET` | `/retrieve?q=...` | Chẩn đoán truy xuất (mặc định tắt, dành cho kiểm tra nội bộ) |

@@ -138,7 +138,7 @@ và đưa ứng dụng OAuth sang trạng thái **In production** trên Google.
 | Method | Endpoint | Quyền | Chức năng |
 | --- | --- | --- | --- |
 | `GET` | `/auth/me` | mọi người | Trạng thái người gọi; cấp cookie khách nếu chưa có. |
-| `PATCH` | `/auth/me` | đã đăng nhập | Đổi tên hiển thị (1–60 ký tự). |
+| `PATCH` | `/auth/me` | đã đăng nhập | Sửa một phần hồ sơ: tên hiển thị (1–60 ký tự), ngày sinh (ISO, 1900–hôm nay), giới tính, loại da, sở thích (≤300), giới thiệu (≤500). Hồ sơ chỉ hiển thị trong cài đặt, không gửi cho agent. |
 | `POST` | `/auth/logout` | mọi người | Xóa phiên phía server và cookie. |
 | `GET` | `/auth/google/login` | mọi người | Bắt đầu đăng nhập Google (`?claim_session=`). |
 | `GET` | `/auth/google/callback` | Google | Hoàn tất đăng nhập. |

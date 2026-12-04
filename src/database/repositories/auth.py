@@ -14,7 +14,9 @@ from typing import Any, Optional
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-USER_COLUMNS = "id, email, google_name, display_name, avatar_url"
+# Các trường hồ sơ người dùng được phép tự sửa (danh sách trắng cho câu UPDATE).
+PROFILE_FIELDS = ("display_name", "birth_date", "gender", "skin_type", "interests", "bio")
+USER_COLUMNS = "id, email, google_name, avatar_url, " + ", ".join(PROFILE_FIELDS)
 DISPLAY_NAME_MAX_CHARS = 60
 
 
@@ -64,14 +66,18 @@ async def upsert_google_user(session: AsyncSession, claims: dict[str, Any]) -> d
     return dict(result.mappings().one())
 
 
-async def update_display_name(session: AsyncSession, user_id: str, display_name: str) -> Optional[dict]:
+async def update_profile(session: AsyncSession, user_id: str, changes: dict[str, Any]) -> Optional[dict]:
+    """Cập nhật một phần hồ sơ; chỉ nhận cột trong ``PROFILE_FIELDS`` nên không thể ghi cột khác."""
+
+    columns = [name for name in PROFILE_FIELDS if name in changes]
+    assignments = "".join(f"{name} = :{name}, " for name in columns)
     result = await session.execute(
         text(f"""
-            UPDATE app_users SET display_name = :display_name, updated_at = :now
+            UPDATE app_users SET {assignments}updated_at = :now
             WHERE id = :id
             RETURNING {USER_COLUMNS}
         """),
-        {"id": user_id, "display_name": display_name, "now": utc_now()},
+        {**{name: changes[name] for name in columns}, "id": user_id, "now": utc_now()},
     )
     row = result.mappings().fetchone()
     return dict(row) if row else None
@@ -95,8 +101,8 @@ async def create_auth_session(session: AsyncSession, *, token_hash: str, user_id
 
 async def get_user_by_session(session: AsyncSession, token_hash: str) -> Optional[dict]:
     result = await session.execute(
-        text("""
-            SELECT u.id, u.email, u.google_name, u.display_name, u.avatar_url
+        text(f"""
+            SELECT {", ".join(f"u.{name}" for name in USER_COLUMNS.split(", "))}
             FROM auth_sessions s JOIN app_users u ON u.id = s.user_id
             WHERE s.id = :id AND s.expires_at > :now
         """),

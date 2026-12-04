@@ -39,6 +39,7 @@ from src.api.schemas import (
     ChatRequest,
     ChatResponse,
     ClearChatHistoryResponse,
+    DeleteSessionResponse,
     HealthResponse,
     HideResponse,
     MessageResponse,
@@ -1349,6 +1350,40 @@ async def delete_all_chat_sessions(principal: Principal = Depends(require_user))
     except Exception as exc:
         _log_error_type("Failed to delete chat history:", exc)
         raise HTTPException(status_code=500, detail="Failed to delete chat history.")
+    finally:
+        await db_session.close()
+
+
+@app.delete("/chat/sessions/{session_id}", response_model=DeleteSessionResponse)
+async def delete_chat_session(session_id: str, principal: Principal = Depends(require_user)):
+    """
+    Xóa hẳn một đoạn chat của chính người gọi (session + tin nhắn) khỏi PostgreSQL.
+
+    Khác với ``/hide`` (chỉ đặt cờ). Không chạm knowledge store hay answer cache dùng chung.
+    """
+    if f"{principal.owner_key}:{session_id}" in active_requests:
+        raise HTTPException(409, detail={"code": "request_in_progress", "message": "Vui lòng chờ lượt chat đang xử lý hoàn tất trước khi xóa."})
+    from src.database.repositories import chat_history as repo
+
+    db_session = await _get_db_session()
+    if db_session is None:
+        raise HTTPException(status_code=503, detail="Database unavailable.")
+
+    try:
+        async with db_session.begin():
+            deleted_messages = await repo.delete_session(
+                session=db_session,
+                session_id=session_id,
+                owner_user_id=principal.user_id,
+            )
+        if deleted_messages is None:
+            raise _session_not_found()
+        return DeleteSessionResponse(ok=True, session_id=session_id, deleted_messages=deleted_messages)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        _log_error_type("Failed to delete chat session:", exc)
+        raise HTTPException(status_code=500, detail="Failed to delete chat session.")
     finally:
         await db_session.close()
 
