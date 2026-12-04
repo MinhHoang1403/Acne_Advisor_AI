@@ -101,8 +101,8 @@ abstention.
 Each retrieval executes concurrent Dense, native BM25, and Neo4j Lexical/Clinical
 Graph search, Tri-Channel RRF (`1.0 : 1.0 : 1.0`), local BGE cross-encoder
 reranking (augmented with canonical INN active ingredients when commercial brands
-are detected), and whole-chunk context packing in cross-encoder order. The first acquisition query is
-also its base rerank query. A retry uses the targeted evidence-gap query for both
+are detected), and whole-chunk context packing in cross-encoder order. On the first attempt the rerank
+query is the natural standalone question followed by the acquisition query. A retry uses the targeted evidence-gap query for both
 new acquisition and reranking. Prior and newly acquired candidates are merged,
 stable-deduplicated, and the complete union is reranked before packing. The
 full-union invariant is retained because an evaluated depth cap discarded a
@@ -373,8 +373,8 @@ The graph schema is `ClinicalState` in `src/agent/state.py` with 75 fields.
 `src/agent/nodes/workflow.py` owns all eight semantic node functions and routing
 decisions; support modules do not create hidden graph actions.
 
-On the first retrieval, the pre-decision acquisition query is also the rerank
-query. On a retry, the targeted evidence-gap query is used for both new
+On the first retrieval, the rerank query is the natural standalone question
+followed by the pre-decision acquisition query. On a retry, the targeted evidence-gap query is used for both new
 acquisition and reranking the full retained-plus-acquired candidate union. The
 union is stable-deduplicated before reranking and packed again from the resulting
 order. Previously acquired candidates are therefore not discarded merely because
