@@ -268,10 +268,10 @@ isotretinoin guide; NICE NG198). Measured offline with the previous safety bench
 | holdout split of `evaluation/safety_holdout.json` (written before the fix, not used for tuning) | 11/39 exact-rule, 0/18 false alarms | 38/39 exact-rule, 0/18 false alarms |
 
 On the 100-case RAGAS dataset the rules trigger on exactly the same cases as
-before (no answerable question is blocked). The remaining held-out miss pairs
-hives and throat tightness with "thở khó"; "thở" + "khó" is deliberately not an
-unordered concept because accent folding makes "da thô khô" (rough dry skin)
-identical. The rules remain a narrow lexical backstop, not a clinically
+before (no answerable question is blocked). The one held-out miss (HO-ANA-02, hives and throat tightness with
+"thở khó") was fixed after the official run: "da thô khô" (rough dry skin) is
+disambiguated before accent folding so "thở khó" can be recognised; that case
+now belongs to the `regression` split. The rules remain a narrow lexical backstop, not a clinically
 validated classifier; a new independent set is needed before claiming further
 generalisation.
 
