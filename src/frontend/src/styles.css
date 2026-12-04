@@ -843,23 +843,6 @@ body {
   40% { opacity: 1; transform: scale(1.08); }
 }
 
-/* ── Error ──────────────────────────────────────────────── */
-.chat-error {
-  background-color: #fef2f2;
-  padding: 12px;
-  border: 1px solid #fee2e2;
-  border-radius: 8px;
-  color: #dc2626;
-  display: flex;
-  gap: 12px;
-  font-size: 13px;
-  align-items: flex-start;
-}
-
-.error-icon {
-  flex-shrink: 0;
-}
-
 /* ── Responsive ─────────────────────────────────────────── */
 @media (max-width: 768px) {
   .sidebar {
@@ -3195,4 +3178,106 @@ summary:focus-visible {
 .chat-scroll-area,
 .chat-input-wrapper {
   min-width: 0;
+}
+
+/* Khoảng cách tin nhắn cuối – ô nhập: ô nhập là phần tử sticky đứng dưới vùng cuộn (không
+   đè lên), nên chỉ giữ một nhịp 28px đều (12px đệm tin nhắn + 8px đệm danh sách + 8px đệm
+   trên ô nhập) thay cho dải trống 53px trước đây. Mép dưới vùng cuộn tan nhẹ 12px để chữ
+   trôi vào ô nhập mềm mại thay vì bị cắt thẳng. */
+.chat-messages-list {
+  padding-bottom: 8px;
+}
+
+.chat-input-wrapper {
+  padding-top: 8px;
+  background: var(--app-bg);
+}
+
+.chat-scroll-area {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 52px, #000 calc(100% - 12px), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 52px, #000 calc(100% - 12px), transparent 100%);
+}
+
+/* Khi đang hoạt động bình thường, huy hiệu chỉ còn một chấm xanh 24px để không che nội
+   dung lúc cuộn; nhãn vẫn có cho trình đọc màn hình và hiện khi rê chuột. Các trạng thái
+   cần chú ý (hạn chế, mất kết nối) vẫn hiện đầy đủ nhãn. */
+.connection-status-connected {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  justify-content: center;
+  pointer-events: auto;
+  cursor: default;
+}
+
+.connection-status-connected .connection-status-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Thông báo lỗi: một hàng thẳng với cột chat – biểu tượng, nội dung, nút đóng – căn giữa
+   theo chiều dọc với dòng đầu, màu đỏ dịu thay cho khối viền đỏ đậm. */
+.chat-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  margin: 8px 0 4px;
+  padding: 10px 8px 10px 14px;
+  border: 1px solid #fecdca;
+  border-radius: 12px;
+  background: #fef3f2;
+  color: #b42318;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.chat-error-icon {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.chat-error-text {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.chat-error-dismiss {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-top: -1px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #b42318;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+
+.chat-error-dismiss:hover {
+  background: #fee4e2;
+}
+
+.chat-error-dismiss:focus-visible {
+  outline: 2px solid #f04438;
+  outline-offset: 1px;
+}
+
+@media (pointer: coarse) {
+  .chat-error-dismiss {
+    width: 44px;
+    height: 44px;
+    margin: -11px -8px -11px 0;
+  }
 }

@@ -817,6 +817,7 @@ export default function App() {
         streamingStage={isActiveSessionStreaming ? streamingStage : ''}
         streamingDraft={isActiveSessionStreaming ? streamingDraft : ''}
         error={error}
+        onDismissError={() => setError(null)}
         message={message}
         setMessage={setMessage}
         onSubmit={handleSubmit}

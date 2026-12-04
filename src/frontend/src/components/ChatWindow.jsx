@@ -2,6 +2,7 @@ import { useRef, useEffect, useState, useCallback, useMemo } from 'react';
 import ChatMessage from './ChatMessage.jsx';
 import EmptyState from './EmptyState.jsx';
 import ChatInput from './ChatInput.jsx';
+import ErrorNotice from './ErrorNotice.jsx';
 import { formatText } from '../utils/markdown.js';
 
 export default function ChatWindow({
@@ -13,6 +14,7 @@ export default function ChatWindow({
   streamingStage = '',
   streamingDraft = '',
   error,
+  onDismissError,
   message,
   setMessage,
   onSubmit,
@@ -125,13 +127,7 @@ export default function ChatWindow({
               <EmptyState onSendQuestion={onSendQuestion} />
               {error && (
                 <div className="chat-messages-list">
-                  <div className="chat-message chat-message-assistant">
-                    <div className="chat-message-inner">
-                      <div className="chat-error" role="alert">
-                        <span>{error}</span>
-                      </div>
-                    </div>
-                  </div>
+                  <ErrorNotice message={error} onDismiss={onDismissError} />
                 </div>
               )}
             </>
@@ -177,30 +173,7 @@ export default function ChatWindow({
             )}
 
             {/* Error thuộc request hiện tại, không phải assistant message persisted. */}
-            {error && (
-              <div className="chat-message chat-message-assistant">
-                <div className="chat-message-inner">
-                  <div className="chat-error" role="alert">
-                    <svg
-                      width="20"
-                      height="20"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                      className="error-icon"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth="2"
-                        d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                      />
-                    </svg>
-                    <span>{error}</span>
-                  </div>
-                </div>
-              </div>
-            )}
+            {error && <ErrorNotice message={error} onDismiss={onDismissError} />}
           </div>
         )}
       </div>
