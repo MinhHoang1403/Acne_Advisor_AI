@@ -4,7 +4,7 @@ import test from 'node:test';
 import {
   buildProfileChanges,
   displayDateToIso,
-  formatBirthDateInput,
+  isoToDisplayDate,
   profileDraftFrom,
   validateProfileDraft,
 } from './profileFields.js';
@@ -34,10 +34,8 @@ test('profile validation rejects empty names and impossible birth dates', () => 
   assert.match(validateProfileDraft({ ...draft, interests: 'x'.repeat(301) }, today), /Sở thích/);
 });
 
-test('birth date input is masked to dd/mm/yyyy', () => {
-  assert.equal(formatBirthDateInput('14032003'), '14/03/2003');
-  assert.equal(formatBirthDateInput('14/0a3'), '14/03');
-  assert.equal(formatBirthDateInput('1403200399'), '14/03/2003');
+test('birth date converts between dd/mm/yyyy and real ISO dates', () => {
+  assert.equal(isoToDisplayDate('2003-03-14'), '14/03/2003');
   assert.equal(displayDateToIso('29/02/2024'), '2024-02-29');
   assert.equal(displayDateToIso('29/02/2023'), null);
 });

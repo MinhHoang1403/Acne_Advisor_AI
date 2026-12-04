@@ -17,12 +17,6 @@ export const SKIN_TYPE_OPTIONS = [
   { value: 'sensitive', label: 'Da nhạy cảm' },
 ];
 
-/** Gõ ngày sinh: chỉ giữ chữ số và tự chèn dấu "/" thành dd/mm/yyyy. */
-export function formatBirthDateInput(raw) {
-  const digits = String(raw ?? '').replace(/\D/g, '').slice(0, 8);
-  return [digits.slice(0, 2), digits.slice(2, 4), digits.slice(4)].filter(Boolean).join('/');
-}
-
 /** '2003-03-14' → '14/03/2003' để hiển thị. */
 export function isoToDisplayDate(iso) {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso ?? ''));

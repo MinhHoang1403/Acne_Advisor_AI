@@ -6,7 +6,8 @@ import {
   INTERESTS_MAX_CHARS,
   SKIN_TYPE_OPTIONS,
   buildProfileChanges,
-  formatBirthDateInput,
+  displayDateToIso,
+  isoToDisplayDate,
   profileDraftFrom,
   validateProfileDraft,
 } from '../utils/profileFields.js';
@@ -20,6 +21,8 @@ export default function ProfileDialog({ user, onClose, onSave }) {
   const [status, setStatus] = useState(null);
   const inputRef = useRef(null);
   const dialogRef = useRef(null);
+  const datePickerRef = useRef(null);
+  const today = new Date().toISOString().slice(0, 10);
 
   // Chỉ focus ô tên khi vừa mở; App render lại sau khi lưu không được kéo con trỏ về.
   useEffect(() => {
@@ -37,6 +40,15 @@ export default function ProfileDialog({ user, onClose, onSave }) {
   const validationError = validateProfileDraft(draft);
   const changes = buildProfileChanges(user, draft);
   const unchanged = Object.keys(changes).length === 0;
+
+  const openDatePicker = () => {
+    try {
+      datePickerRef.current?.showPicker();
+    } catch {
+      // Trình duyệt cũ không có showPicker: focus ô date gốc để vẫn chọn được bằng bàn phím.
+      datePickerRef.current?.focus();
+    }
+  };
 
   const update = (name) => (event) => {
     setDraft((prev) => ({ ...prev, [name]: event.target.value }));
@@ -103,16 +115,39 @@ export default function ProfileDialog({ user, onClose, onSave }) {
             <div className="profile-row">
               <div className="profile-field">
                 <label htmlFor="profile-birth-date" className="profile-label">Ngày sinh</label>
-                <input
-                  id="profile-birth-date"
-                  className="profile-input"
-                  value={draft.birth_date}
-                  inputMode="numeric"
-                  placeholder="dd/mm/yyyy"
-                  maxLength={10}
-                  onChange={(event) => update('birth_date')({ target: { value: formatBirthDateInput(event.target.value) } })}
-                  autoComplete="bday"
-                />
+                {/* Bấm vào ô là mở lịch chọn ngày gốc của trình duyệt; ô hiển thị luôn theo
+                    ngày/tháng/năm vì ô date gốc định dạng theo ngôn ngữ trình duyệt. */}
+                <div className="profile-date">
+                  <input
+                    id="profile-birth-date"
+                    className="profile-input profile-date-display"
+                    value={draft.birth_date}
+                    placeholder="dd/mm/yyyy"
+                    readOnly
+                    onClick={openDatePicker}
+                    onKeyDown={(event) => {
+                      if (['Enter', ' ', 'ArrowDown'].includes(event.key)) {
+                        event.preventDefault();
+                        openDatePicker();
+                      }
+                    }}
+                  />
+                  <svg className="profile-date-icon" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                    <rect x="3" y="5" width="18" height="16" rx="2" />
+                    <path strokeLinecap="round" d="M16 3v4M8 3v4M3 10h18" />
+                  </svg>
+                  <input
+                    ref={datePickerRef}
+                    type="date"
+                    className="profile-date-native"
+                    tabIndex={-1}
+                    aria-hidden="true"
+                    min="1900-01-01"
+                    max={today}
+                    value={displayDateToIso(draft.birth_date) || ''}
+                    onChange={(event) => update('birth_date')({ target: { value: isoToDisplayDate(event.target.value) } })}
+                  />
+                </div>
               </div>
               <div className="profile-field">
                 <label htmlFor="profile-gender" className="profile-label">Giới tính</label>
