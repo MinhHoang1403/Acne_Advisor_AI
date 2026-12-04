@@ -1,11 +1,67 @@
 import { useEffect, useRef, useState } from 'react';
+import {
+  PENDING_CONNECTION_STATES,
+  compactConnectionLabel,
+  resolveConnectionState,
+} from '../utils/connectionState.js';
 
-const PENDING_CONNECTION_STATES = new Set(['checking', 'recovering']);
+function initialsOf(name) {
+  const words = String(name || '').trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return '?';
+  const letters = words.length === 1 ? words[0].slice(0, 2) : words[0][0] + words[words.length - 1][0];
+  return letters.toUpperCase();
+}
 
-function compactConnectionLabel(connectionState) {
-  if (connectionState === 'connected') return 'Đang hoạt động';
-  if (connectionState === 'degraded') return 'Kết nối hạn chế';
-  return 'Đang chờ kết nối';
+// Khu vực tài khoản cuối sidebar: khách thấy nút "Đăng nhập", bên dưới là số câu còn lại;
+// người đã đăng nhập thấy ảnh đại diện + tên, bấm vào để mở hồ sơ cá nhân.
+function AccountPanel({ auth, onLogin, onOpenProfile }) {
+  const [avatarFailed, setAvatarFailed] = useState(false);
+  if (!auth || auth.status === 'loading') return null;
+
+  if (auth.user) {
+    const name = auth.user.display_name;
+    return (
+      <button type="button" className="sidebar-account" onClick={onOpenProfile} title="Thông tin cá nhân">
+        {auth.user.avatar_url && !avatarFailed ? (
+          <img
+            className="sidebar-account-avatar"
+            src={auth.user.avatar_url}
+            alt=""
+            referrerPolicy="no-referrer"
+            onError={() => setAvatarFailed(true)}
+          />
+        ) : (
+          <span className="sidebar-account-avatar sidebar-account-initials" aria-hidden="true">
+            {initialsOf(name)}
+          </span>
+        )}
+        <span className="sidebar-account-text">
+          <span className="sidebar-account-name">{name}</span>
+          {auth.user.email && <span className="sidebar-account-email">{auth.user.email}</span>}
+        </span>
+      </button>
+    );
+  }
+
+  const guest = auth.guest;
+  return (
+    <div className="sidebar-guest">
+      <button
+        type="button"
+        className="sidebar-login-btn"
+        onClick={onLogin}
+        disabled={!auth.loginAvailable}
+        title={auth.loginAvailable ? 'Đăng nhập bằng tài khoản Google' : 'Đăng nhập Google chưa được cấu hình'}
+      >
+        Đăng nhập
+      </button>
+      {guest && (
+        <p className="sidebar-guest-quota">
+          Chế độ khách · còn {guest.questions_remaining}/{guest.question_limit} câu hỏi
+        </p>
+      )}
+    </div>
+  );
 }
 
 export default function Sidebar({
@@ -25,6 +81,9 @@ export default function Sidebar({
   onShowHistory,
   onDeleteAllSessions,
   onToggleSidebar,
+  auth = null,
+  onLogin,
+  onOpenProfile,
 }) {
   const [menuOpenForId, setMenuOpenForId] = useState(null);
   const [renamingId, setRenamingId] = useState(null);
@@ -37,7 +96,7 @@ export default function Sidebar({
     .filter((s) => !s.hidden && (!historyHiddenAt || s.createdAt > historyHiddenAt))
     .sort((a, b) => b.updatedAt - a.updatedAt);
   const hasVisibleStoredSessions = sessions.some((s) => !s.hidden);
-  const connectionState = connectionStatus?.state || (backendOnline ? 'connected' : 'disconnected');
+  const connectionState = resolveConnectionState(connectionStatus, backendOnline);
   const isConnectionPending = PENDING_CONNECTION_STATES.has(connectionState);
   const showConnectionBanner = connectionState !== 'connected' && !isConnectionPending;
   const connectionBannerClass = `sidebar-offline-banner sidebar-offline-banner-${connectionState}`;
@@ -336,10 +395,7 @@ export default function Sidebar({
           )}
         </div>
       )}
-      <div className="sidebar-footer">
-        <span className={`sidebar-footer-dot sidebar-footer-dot-${connectionState}`} />
-        <span>{compactStatusLabel}</span>
-      </div>
+      <AccountPanel auth={auth} onLogin={onLogin} onOpenProfile={onOpenProfile} />
     </aside>
   );
 }

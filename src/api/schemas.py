@@ -155,37 +155,7 @@ class HideResponse(BaseModel):
     hidden: bool
 
 
-class SyncMessagePayload(BaseModel):
-    id: Optional[str] = None
-    role: str
-    content: str
-    sources: Optional[list] = None
-    metadata: Optional[dict] = None
-    created_at: Optional[float] = None  # JS timestamp (milliseconds)
-
-
-class SyncSessionPayload(BaseModel):
-    id: str
-    title: str
-    created_at: Optional[float] = None  # JS timestamp
-    updated_at: Optional[float] = None
-    hidden: bool = False
-    messages: list[SyncMessagePayload] = Field(default_factory=list)
-
-
-class SyncRequest(BaseModel):
-    sessions: list[SyncSessionPayload]
-
-
-class SyncResponse(BaseModel):
-    synced: int
-    skipped: int
-    errors: int
-
-
 class ClearChatHistoryResponse(BaseModel):
     ok: bool
     deleted_sessions: int
     deleted_messages: int
-    deleted_redis_keys: int
-    redis_key_patterns: list[str] = Field(default_factory=list)

@@ -558,7 +558,7 @@ async def test_chat_prefers_client_history_and_uses_recent_db_fallback(monkeypat
             "pipeline_manifest": {"phase": "production", "answer_cache_version": "v10"},
         }
 
-    async def fake_load_recent_history(session_id: str):
+    async def fake_load_recent_history(session_id: str, owner_user_id: str):
         db_calls.append(session_id)
         return [
             {"role": "assistant", "content": "recent assistant"},

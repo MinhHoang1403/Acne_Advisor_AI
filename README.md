@@ -40,6 +40,7 @@ Hệ thống tiếp nhận câu hỏi tiếng Việt qua giao diện web, thực
 - **Từ chối an toàn & phát hiện tình huống khẩn cấp:** Tự động chặn và khuyến cáo đi cấp cứu/thăm khám bác sĩ với các triệu chứng nguy hiểm hoặc yêu cầu kê đơn/tính liều thuốc cá nhân hóa, đồng thời từ chối lịch sự các câu hỏi ngoài miền da liễu.
 - **Linh hoạt nhà cung cấp LLM:** Hỗ trợ Gemini (mặc định `gemini-3.5-flash-lite`) và Ollama cục bộ (như `qwen3:8b`), kèm tùy chọn fallback an toàn khi cấu hình cho phép.
 - **Quản lý phiên trò chuyện đầy đủ:** Tạo mới, đổi tên, ẩn và đồng bộ lịch sử trò chuyện trong PostgreSQL; tối ưu tốc độ phản hồi bằng Redis exact cache.
+- **Đăng nhập Google & phân quyền theo tài khoản:** Khách hỏi tối đa 3 câu (kiểm soát ở server, chat khách không lưu DB); đăng nhập Google (OpenID Connect + PKCE) để chat không giới hạn với lịch sử riêng, không tài khoản nào xem được chat của tài khoản khác. Xem [docs/AUTH.md](docs/AUTH.md).
 
 ---
 
@@ -298,7 +299,8 @@ File [`.env.example`](.env.example) chứa đầy đủ toàn bộ mẫu biến 
 | **Reranker & GraphRAG** | `RERANKER_MODEL`, `RERANKER_DEVICE`, `GRAPH_RAG_ENABLED`, `NEO4J_DATABASE` | Cross-Encoder `BAAI/bge-reranker-v2-m3` (`cuda`/`bfloat16`) kết hợp kênh đồ thị Neo4j (trọng số RRF `1.0`, fail-open) |
 | **Datastore** | `DATABASE_URL`, `REDIS_URL`, `QDRANT_URL`, `NEO4J_URI` | Kết nối PostgreSQL, Redis, Qdrant và Neo4j (Compose tự override URL nội bộ Docker) |
 | **Docker Compose** | `COMPOSE_FILE` | Máy có GPU đặt `docker-compose.yml;docker/compose.gpu.yml` để backend luôn được cấp GPU |
-| **Frontend & CORS** | `VITE_API_URL`, `CORS_ALLOW_ORIGINS` | Không đưa thông tin mật vào biến `VITE_*` |
+| **Frontend & CORS** | `VITE_API_URL`, `CORS_ALLOW_ORIGINS` | `VITE_API_URL=/api` (cùng origin để cookie đăng nhập hoạt động); không đưa thông tin mật vào biến `VITE_*` |
+| **Đăng nhập & khách** | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GOOGLE_OAUTH_REDIRECT_URI`, `AUTH_SECRET_KEY`, `GUEST_QUESTION_LIMIT` | Hướng dẫn tạo OAuth Client và đủ danh sách biến ở [docs/AUTH.md](docs/AUTH.md) |
 | **Giám sát & Parse** | `OBSERVABILITY_ENABLED`, `LANGFUSE_ENABLED`, `LLAMA_CLOUD_API_KEY` | Trace Langfuse tùy chọn (mỗi node một span); LlamaParse dùng khi nhập tài liệu PDF mới |
 
 ---
@@ -313,11 +315,13 @@ Entrypoint chính: `src.api.app:app` (qua Nginx Docker thêm tiền tố `/api`)
 | `GET` | `/models` | Danh sách provider/model khả dụng |
 | `POST` | `/chat` | Gửi câu hỏi + lịch sử hội thoại để nhận tư vấn có nguồn (JSON đồng bộ) |
 | `POST` | `/chat/stream` | Gửi câu hỏi nhận luồng SSE thời gian thực (`stage` → `delta` → `complete`) |
-| `GET` | `/chat/sessions` | Liệt kê danh sách phiên trò chuyện |
-| `GET` | `/chat/sessions/{session_id}/messages` | Lấy lịch sử tin nhắn theo phiên |
-| `PATCH` | `/chat/sessions/{session_id}/rename`, `/chat/sessions/{session_id}/hide` | Đổi tên hoặc ẩn phiên chat |
-| `POST` | `/chat/sessions/sync` | Đồng bộ lịch sử trò chuyện |
-| `DELETE` | `/chat/sessions` | Xóa lịch sử chat và cache câu trả lời liên quan |
+| `GET` | `/chat/sessions` | Liệt kê phiên trò chuyện của tài khoản đang đăng nhập |
+| `GET` | `/chat/sessions/{session_id}/messages` | Lấy lịch sử tin nhắn của một phiên thuộc chính mình |
+| `PATCH` | `/chat/sessions/{session_id}/rename`, `/chat/sessions/{session_id}/hide` | Đổi tên hoặc ẩn phiên chat của chính mình |
+| `DELETE` | `/chat/sessions` | Xóa toàn bộ lịch sử chat của tài khoản đang đăng nhập |
+| `GET`/`PATCH` | `/auth/me` | Trạng thái đăng nhập, hạn mức khách; đổi tên hiển thị |
+| `GET` | `/auth/google/login`, `/auth/google/callback` | Đăng nhập Google (OpenID Connect) |
+| `POST` | `/auth/logout` | Đăng xuất |
 | `GET` | `/retrieve?q=...` | Chẩn đoán truy xuất (mặc định tắt, dành cho kiểm tra nội bộ) |
 
 Ví dụ payload tối thiểu cho `POST /chat`:
@@ -331,6 +335,8 @@ Ví dụ payload tối thiểu cho `POST /chat`:
 ```
 
 Phản hồi trả về gồm `answer`, `session_id`, `sources`, `source_metadata` và `metadata` (chi tiết hành động, thời gian, model thực tế đã sinh câu trả lời).
+
+Mọi request `POST/PATCH/DELETE` cần header `X-Acne-CSRF: 1` và cookie phiên (đăng nhập) hoặc cookie khách (lấy qua `GET /auth/me`); xem [docs/AUTH.md](docs/AUTH.md).
 
 - **Lỗi tạm thời của Gemini** (timeout, `429`, `5xx`, hết hạn mức) ở bước chọn hành động hay bước sinh câu trả lời đều trả HTTP **`503`/`504`** kèm `detail.code` và `retryable`; không có gì được lưu vào lịch sử, giao diện cho phép gửi lại cùng câu hỏi.
 - **Câu trả lời dự phòng** chỉ dùng khi hệ thống có phản hồi nhưng không thể trả lời: thiếu bằng chứng ("chưa đủ cơ sở y khoa"), ngoài phạm vi, hoặc sự cố truy xuất/câu sinh bị hỏng ("hệ thống đang gặp sự cố kỹ thuật tạm thời").
@@ -378,7 +384,8 @@ Chi tiết các bước, chỉ số và file kết quả: [evaluation/README.md]
 acne-agent-system/
 ├── src/
 │   ├── frontend/          # Giao diện React 19 / Vite và HTTP client
-│   ├── api/               # FastAPI app, schema request/response, health preflight
+│   ├── api/               # FastAPI app, schema request/response, health preflight, endpoint đăng nhập
+│   ├── auth/              # Google OpenID Connect, cookie phiên, CSRF, hạn mức khách
 │   ├── agent/             # LangGraph 8 node, action selector, prompt, formatting, safety
 │   ├── retrieval/         # Dense + BM25 (Qdrant) + Graph (Neo4j), RRF, BGE reranker, context packer
 │   ├── ingestion/         # Parse, chuẩn hóa, chia đoạn, provenance, indexing Qdrant/Neo4j
@@ -424,7 +431,7 @@ acne-agent-system/
 
 ## 11. Giới hạn & tài liệu chuyên sâu
 
-- **Giới hạn dữ liệu & phạm vi:** Kho tri thức hiện tại gồm 53 nguồn da liễu chọn lọc (không bao phủ toàn bộ chuyên ngành da liễu). Triển khai Compose mặc định phục vụ **cục bộ một người dùng tin cậy** trên `127.0.0.1`; nếu triển khai công khai cần bổ sung xác thực người dùng, TLS và kiểm soát truy cập.
+- **Giới hạn dữ liệu & phạm vi:** Kho tri thức hiện tại gồm 53 nguồn da liễu chọn lọc (không bao phủ toàn bộ chuyên ngành da liễu). Đã có đăng nhập Google, phân quyền đoạn chat theo tài khoản, chống CSRF và giới hạn khách; triển khai Compose mặc định vẫn chỉ publish trên `127.0.0.1`. Triển khai công khai cần thêm HTTPS/TLS, domain thật cho redirect URI và nên bổ sung CAPTCHA cho chế độ khách (xem [docs/AUTH.md](docs/AUTH.md)).
 - **Giấy phép:** `pyproject.toml` khai báo MIT cho mã nguồn phần mềm; bản quyền nội dung các tài liệu y khoa thuộc từng nhà xuất bản gốc.
 
 | Tài liệu chi tiết | Nội dung |
@@ -435,3 +442,4 @@ acne-agent-system/
 | [docs/OPERATIONS.md](docs/OPERATIONS.md) | Kiểm tra, vận hành Docker và giám sát Langfuse |
 | [docs/METHODS_AND_FORMULAS.md](docs/METHODS_AND_FORMULAS.md) & [`data/method_sources.json`](data/method_sources.json) | Công thức Dense, BM25, RRF, Reranking, căn cứ khoa học và tài liệu tham khảo |
 | [docs/SAFETY.md](docs/SAFETY.md) | Quy tắc an toàn lâm sàng |
+| [docs/AUTH.md](docs/AUTH.md) | Đăng nhập Google, phân quyền đoạn chat, chế độ khách và hướng dẫn tạo OAuth Client |

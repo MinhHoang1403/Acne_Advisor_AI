@@ -258,13 +258,15 @@ answer table, and the verifier does not judge ordinary medical truth.
 - Context budgets are versioned engineering policies, not proven optimal values.
 - Neo4j is an optional fail-open retrieval channel; its unavailability degrades
   cleanly to Qdrant Dense + BM25 without removing activated Qdrant evidence.
-- The supported deployment is local and single-user. The current HTTP history
-  routes are not a public multi-tenant authorization boundary.
+- Chat history is owned per Google account (`chat_sessions.owner_user_id`); every
+  history query filters by the caller's server-side session (see `docs/AUTH.md`).
 
-The supported deployment boundary is local, single-user development. Chat
-history routes do not implement end-user authentication or tenant authorization.
-A public deployment requires authentication, TLS, authorization, restrictive
-CORS, rate limiting, tenant isolation, and operational hardening.
+Users sign in with Google (OpenID Connect authorization code flow with PKCE,
+server-verified ID token); guests get a server-enforced question quota and no
+persisted history. Chat history routes require a signed-in session and are
+scoped to the owning account; state-changing requests require a custom CSRF
+header and an allowed Origin. A public deployment still requires TLS, a real
+domain for the OAuth redirect URI and operational hardening (`docs/AUTH.md`).
 
 ## Agent Workflow
 

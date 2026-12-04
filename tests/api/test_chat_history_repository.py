@@ -19,6 +19,12 @@ def test_metadata_sanitizer_removes_nested_secrets_without_mutating_input():
 async def _session_with_messages(count: int) -> tuple[AsyncSession, object]:
     engine = create_async_engine("sqlite+aiosqlite:///:memory:")
     async with engine.begin() as connection:
+        await connection.execute(text(
+            "CREATE TABLE chat_sessions (id TEXT PRIMARY KEY, owner_user_id TEXT, title TEXT, hidden BOOLEAN)"
+        ))
+        await connection.execute(text(
+            "INSERT INTO chat_sessions (id, owner_user_id, title, hidden) VALUES ('session-a', 'owner-a', 't', 0)"
+        ))
         await connection.execute(text("""
             CREATE TABLE chat_messages (
                 id TEXT PRIMARY KEY,
@@ -56,7 +62,7 @@ async def test_get_recent_messages_selects_latest_n_in_chronological_order(
 ) -> None:
     session, engine = await _session_with_messages(count)
     try:
-        rows = await get_recent_messages(session, "session-a", limit=5)
+        rows = await get_recent_messages(session, "session-a", "owner-a", limit=5)
     finally:
         await session.close()
         await engine.dispose()
@@ -83,7 +89,7 @@ async def test_recent_message_ties_use_id_for_stable_selection_and_order() -> No
                 {"id": message_id, "created_at": timestamp},
             )
         await session.commit()
-        rows = await get_recent_messages(session, "session-a", limit=2)
+        rows = await get_recent_messages(session, "session-a", "owner-a", limit=2)
     finally:
         await session.close()
         await engine.dispose()
@@ -95,7 +101,7 @@ async def test_recent_message_ties_use_id_for_stable_selection_and_order() -> No
 async def test_complete_history_reader_keeps_earliest_first_semantics() -> None:
     session, engine = await _session_with_messages(7)
     try:
-        rows = await get_messages(session, "session-a", limit=5)
+        rows = await get_messages(session, "session-a", "owner-a", limit=5)
     finally:
         await session.close()
         await engine.dispose()
@@ -107,7 +113,7 @@ async def test_complete_history_reader_keeps_earliest_first_semantics() -> None:
 async def test_history_reader_can_continue_after_the_first_page():
     session, engine = await _session_with_messages(7)
     try:
-        rows = await get_messages(session, "session-a", limit=3, offset=3)
+        rows = await get_messages(session, "session-a", "owner-a", limit=3, offset=3)
     finally:
         await session.close()
         await engine.dispose()
@@ -133,7 +139,7 @@ async def test_save_message_replay_with_same_identity_creates_one_logical_turn()
             message_id="stable-request-user",
         )
         await session.commit()
-        rows = await get_messages(session, "session-a")
+        rows = await get_messages(session, "session-a", "owner-a")
     finally:
         await session.close()
         await engine.dispose()

@@ -1,26 +1,56 @@
 /**
- * Tiện ích localStorage cho session state của frontend.
- * Các key là compatibility contract để lịch sử hiện có tiếp tục đọc được.
+ * Tiện ích localStorage cho bộ nhớ đệm đoạn chat của người dùng ĐÃ ĐĂNG NHẬP.
  *
- * Key: 'acneAdvisorSessions' — JSON array of session objects.
- * Key: 'acneAdvisorActiveSession' — string ID of the active session.
+ * - Khách không lưu gì xuống trình duyệt: reload là mất (yêu cầu sản phẩm).
+ * - Mỗi tài khoản có khóa riêng `<key>:<userId>` để hai tài khoản dùng chung một máy
+ *   không thấy cache của nhau; đăng xuất sẽ xóa cache của tài khoản đó.
+ * - PostgreSQL vẫn là nguồn sự thật; cache chỉ giúp hiển thị nhanh khi backend gián đoạn.
  */
 
 const SESSIONS_KEY = 'acneAdvisorSessions';
 const ACTIVE_SESSION_KEY = 'acneAdvisorActiveSession';
 const HISTORY_HIDDEN_KEY = 'acneAdvisorHistoryHidden';
+const PENDING_CLAIM_KEY = 'acneAdvisorPendingGuestClaim';
+const LEGACY_KEYS = [SESSIONS_KEY, ACTIVE_SESSION_KEY, HISTORY_HIDDEN_KEY];
+
+function scopedKey(key, scope) {
+  return scope ? `${key}:${scope}` : null;
+}
+
+function readItem(key) {
+  try {
+    return key ? localStorage.getItem(key) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeItem(key, value) {
+  if (!key) return;
+  try {
+    if (value === null || value === undefined) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
+  } catch (err) {
+    console.warn('Failed to write localStorage:', err);
+  }
+}
 
 /**
- * Load sessions và điền các field tùy chọn còn thiếu.
- * @returns {Array} Array of session objects.
+ * Xóa cache cũ không gắn tài khoản (trước khi có đăng nhập) để không lộ trên máy dùng chung.
  */
-export function loadSessions() {
+export function clearLegacyUnscopedCache() {
+  for (const key of LEGACY_KEYS) writeItem(key, null);
+}
+
+/**
+ * Load sessions của một tài khoản và điền các field tùy chọn còn thiếu.
+ * @param {string|null} scope - ID tài khoản; null (khách) luôn trả mảng rỗng.
+ */
+export function loadSessions(scope) {
   try {
-    const saved = localStorage.getItem(SESSIONS_KEY);
+    const saved = readItem(scopedKey(SESSIONS_KEY, scope));
     if (!saved) return [];
-    const parsed = JSON.parse(saved);
-    // Default field được bổ sung khi đọc, không rewrite storage ngay tại đây.
-    return parsed.map((s) => ({
+    return JSON.parse(saved).map((s) => ({
       ...s,
       hidden: s.hidden || false,
       updatedAt: s.updatedAt || s.createdAt || Date.now(),
@@ -30,73 +60,63 @@ export function loadSessions() {
   }
 }
 
-/**
- * Save sessions array to localStorage.
- * @param {Array} sessions
- */
-export function saveSessions(sessions) {
-  try {
-    localStorage.setItem(SESSIONS_KEY, JSON.stringify(sessions));
-  } catch (err) {
-    console.warn('Failed to save sessions to localStorage:', err);
-  }
+export function saveSessions(scope, sessions) {
+  writeItem(scopedKey(SESSIONS_KEY, scope), JSON.stringify(sessions));
 }
 
-/**
- * Load the active session ID from localStorage.
- * @returns {string|null}
- */
-export function loadActiveSessionId() {
-  return localStorage.getItem(ACTIVE_SESSION_KEY) || null;
+export function loadActiveSessionId(scope) {
+  return readItem(scopedKey(ACTIVE_SESSION_KEY, scope)) || null;
 }
 
-/**
- * Save the active session ID to localStorage.
- * @param {string|null} id
- */
-export function saveActiveSessionId(id) {
-  if (id) {
-    localStorage.setItem(ACTIVE_SESSION_KEY, id);
-  } else {
-    localStorage.removeItem(ACTIVE_SESSION_KEY);
-  }
+export function saveActiveSessionId(scope, id) {
+  writeItem(scopedKey(ACTIVE_SESSION_KEY, scope), id || null);
 }
 
-export function loadHistoryHiddenAt() {
-  const rawValue = localStorage.getItem(HISTORY_HIDDEN_KEY);
+export function loadHistoryHiddenAt(scope) {
+  const rawValue = readItem(scopedKey(HISTORY_HIDDEN_KEY, scope));
   if (!rawValue) return null;
-
-  // Boolean flag vẫn được hiểu như thời điểm ẩn hiện tại để giữ compatibility.
-  if (rawValue === 'true') return Date.now();
-
   const parsed = Number(rawValue);
   return Number.isFinite(parsed) ? parsed : null;
 }
 
-export function saveHistoryHiddenAt(hiddenAt) {
-  if (hiddenAt) {
-    localStorage.setItem(HISTORY_HIDDEN_KEY, String(hiddenAt));
-  } else {
-    localStorage.removeItem(HISTORY_HIDDEN_KEY);
+export function saveHistoryHiddenAt(scope, hiddenAt) {
+  writeItem(scopedKey(HISTORY_HIDDEN_KEY, scope), hiddenAt ? String(hiddenAt) : null);
+}
+
+/**
+ * Clear local chat cache của một tài khoản.
+ */
+export function clearLocalChatCache(scope) {
+  for (const key of LEGACY_KEYS) writeItem(scopedKey(key, scope), null);
+}
+
+/**
+ * Ghi nhớ đoạn chat khách đang mở qua lần chuyển trang sang Google (sessionStorage
+ * chỉ sống trong tab hiện tại và chỉ chứa ID, không chứa nội dung chat).
+ */
+export function savePendingGuestClaim(sessionId) {
+  try {
+    if (sessionId) sessionStorage.setItem(PENDING_CLAIM_KEY, sessionId);
+    else sessionStorage.removeItem(PENDING_CLAIM_KEY);
+  } catch {
+    // sessionStorage có thể bị chặn; khi đó chỉ mất tính năng chuyển chat khách.
+  }
+}
+
+export function takePendingGuestClaim() {
+  try {
+    const value = sessionStorage.getItem(PENDING_CLAIM_KEY);
+    sessionStorage.removeItem(PENDING_CLAIM_KEY);
+    return value || null;
+  } catch {
+    return null;
   }
 }
 
 /**
- * Clear local chat sessions and active session selection.
- */
-export function clearLocalChatCache() {
-  localStorage.removeItem(SESSIONS_KEY);
-  localStorage.removeItem(ACTIVE_SESSION_KEY);
-  localStorage.removeItem(HISTORY_HIDDEN_KEY);
-  sessionStorage.removeItem(SESSIONS_KEY);
-  sessionStorage.removeItem(ACTIVE_SESSION_KEY);
-  sessionStorage.removeItem(HISTORY_HIDDEN_KEY);
-}
-
-/**
- * Generate a random session ID.
+ * ID đoạn chat ngẫu nhiên khó đoán (UUID v4 từ Web Crypto).
  * @returns {string}
  */
 export function generateId() {
-  return Math.random().toString(36).substring(2, 11);
+  return globalThis.crypto.randomUUID();
 }

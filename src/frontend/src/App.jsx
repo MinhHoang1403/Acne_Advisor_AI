@@ -1,6 +1,9 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import Sidebar from './components/Sidebar.jsx';
 import ChatWindow from './components/ChatWindow.jsx';
+import ProfileDialog from './components/ProfileDialog.jsx';
+import ConnectionStatus from './components/ConnectionStatus.jsx';
+import { resolveConnectionState } from './utils/connectionState.js';
 import {
   CONNECTION_STATES,
   HEALTH_TIMING,
@@ -20,6 +23,13 @@ import {
   deleteAllChatSessions,
 } from './api/chatApi.js';
 import {
+  fetchCurrentUser,
+  googleLoginUrl,
+  loginErrorMessage,
+  logout as apiLogout,
+  updateDisplayName,
+} from './api/authApi.js';
+import {
   loadSessions,
   saveSessions,
   loadActiveSessionId,
@@ -28,6 +38,9 @@ import {
   saveHistoryHiddenAt,
   generateId,
   clearLocalChatCache,
+  clearLegacyUnscopedCache,
+  savePendingGuestClaim,
+  takePendingGuestClaim,
 } from './utils/storage.js';
 import {
   deriveChatTitleFromFirstUserMessage,
@@ -36,12 +49,26 @@ import {
 import { mergeSessionMessages, mergeSessionSummaries } from './utils/sessionMerge.js';
 import { prepareChatTurn } from './utils/chatRequest.js';
 
+// Đọc và xóa tham số kết quả đăng nhập trên URL (backend redirect về `/?login_error=...`).
+function consumeLoginRedirectError() {
+  const url = new URL(window.location.href);
+  const code = url.searchParams.get('login_error');
+  if (!code) return null;
+  url.searchParams.delete('login_error');
+  window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
+  return loginErrorMessage(code);
+}
+
 // App sở hữu session state, request lifecycle và đồng bộ localStorage/backend.
-// Component con chỉ nhận dữ liệu/handler để render; HTTP contract thuộc chatApi.
+// Component con chỉ nhận dữ liệu/handler để render; HTTP contract thuộc chatApi/authApi.
+// Khách: chat chỉ nằm trong bộ nhớ (reload là mất), giới hạn câu hỏi do server kiểm soát.
+// Đã đăng nhập: lịch sử lấy từ PostgreSQL theo tài khoản, cache cục bộ tách theo user.
 export default function App() {
   // State dùng chung của shell chat.
-  const [sessions, setSessions] = useState(() => loadSessions());
-  const [activeSessionId, setActiveSessionId] = useState(() => loadActiveSessionId());
+  const [auth, setAuth] = useState({ status: 'loading', user: null, guest: null, loginAvailable: false });
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [sessions, setSessions] = useState([]);
+  const [activeSessionId, setActiveSessionId] = useState(null);
   const [message, setMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -57,7 +84,7 @@ export default function App() {
   const [streamingStage, setStreamingStage] = useState('');
   const [streamingDraft, setStreamingDraft] = useState('');
   const [modelConfig, setModelConfig] = useState(null);
-  const [historyHiddenAt, setHistoryHiddenAt] = useState(() => loadHistoryHiddenAt());
+  const [historyHiddenAt, setHistoryHiddenAt] = useState(null);
   const requestInFlight = useRef(false);
   const selectionSequence = useRef(0);
   const messageLoadSequence = useRef(0);
@@ -80,19 +107,87 @@ export default function App() {
   const activeSession = sessions.find((s) => s.id === activeSessionId) || null;
   const chatHistory = activeSession ? activeSession.messages : [];
   const backendOnline = isBackendReachable(connectionStatus);
+  const userId = auth.user?.id || null;
+  const isGuest = auth.status === 'ready' && !auth.user;
+  const guestLimitReached = Boolean(isGuest && auth.guest && auth.guest.questions_remaining <= 0);
+  const loadedScopeRef = useRef(null);
+  const pendingClaimRef = useRef(null);
 
-  // localStorage giữ trải nghiệm khi backend chưa reachable.
+  // Khi danh tính đổi (đăng nhập/đăng xuất), nạp đúng cache của tài khoản đó; khách
+  // bắt đầu trống và không đọc cache của ai.
+  const switchIdentityScope = useCallback((nextUserId) => {
+    const scope = nextUserId || 'guest';
+    if (loadedScopeRef.current === scope) return;
+    const previousScope = loadedScopeRef.current;
+    loadedScopeRef.current = scope;
+    backendSessionsLoaded.current = false;
+    selectionSequence.current++;
+    if (nextUserId) {
+      const claimed = pendingClaimRef.current;
+      pendingClaimRef.current = null;
+      setSessions(loadSessions(nextUserId));
+      setActiveSessionId(claimed || loadActiveSessionId(nextUserId));
+      setHistoryHiddenAt(loadHistoryHiddenAt(nextUserId));
+    } else if (previousScope) {
+      // Vừa đăng xuất: không giữ lại đoạn chat của tài khoản trên màn hình.
+      setSessions([]);
+      setActiveSessionId(null);
+      setHistoryHiddenAt(null);
+    }
+  }, []);
+
+  const refreshAuth = useCallback(async () => {
+    try {
+      const me = await fetchCurrentUser();
+      const nextUser = me.authenticated ? me.user : null;
+      switchIdentityScope(nextUser?.id || null);
+      setAuth({
+        status: 'ready',
+        user: nextUser,
+        guest: me.authenticated ? null : me.guest,
+        loginAvailable: Boolean(me.login_available),
+      });
+      return me;
+    } catch (err) {
+      setAuth((prev) => (prev.status === 'ready' ? prev : { ...prev, status: 'unavailable' }));
+      console.warn('Failed to load current user:', err);
+      return null;
+    }
+  }, [switchIdentityScope]);
+
+  // Khởi động: dọn cache cũ không gắn tài khoản, đọc lỗi đăng nhập trên URL, lấy danh tính.
   useEffect(() => {
-    saveSessions(sessions);
-  }, [sessions]);
+    clearLegacyUnscopedCache();
+    // Gọi ngoài thân effect (macrotask) để setState chỉ xảy ra sau khi có phản hồi; đọc
+    // tham số một-lần trong timer để StrictMode (chạy effect hai lần) không làm mất chúng.
+    const timer = setTimeout(async () => {
+      pendingClaimRef.current = takePendingGuestClaim();
+      const loginError = consumeLoginRedirectError();
+      await refreshAuth();
+      if (loginError) setError(loginError);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [refreshAuth]);
+
+  // Backend vừa kết nối lại mà chưa lấy được danh tính thì thử lại.
+  useEffect(() => {
+    if (!backendOnline || auth.status !== 'unavailable') return;
+    const timer = setTimeout(refreshAuth, 0);
+    return () => clearTimeout(timer);
+  }, [backendOnline, auth.status, refreshAuth]);
+
+  // localStorage chỉ giữ cache cho tài khoản đã đăng nhập; khách không lưu gì.
+  useEffect(() => {
+    if (userId && loadedScopeRef.current === userId) saveSessions(userId, sessions);
+  }, [sessions, userId]);
 
   useEffect(() => {
-    saveActiveSessionId(activeSessionId);
-  }, [activeSessionId]);
+    if (userId && loadedScopeRef.current === userId) saveActiveSessionId(userId, activeSessionId);
+  }, [activeSessionId, userId]);
 
   useEffect(() => {
-    saveHistoryHiddenAt(historyHiddenAt);
-  }, [historyHiddenAt]);
+    if (userId && loadedScopeRef.current === userId) saveHistoryHiddenAt(userId, historyHiddenAt);
+  }, [historyHiddenAt, userId]);
 
   // Health loop dùng một timer và hủy request cũ để response đến muộn không
   // ghi đè trạng thái của lần check mới hơn.
@@ -168,7 +263,7 @@ export default function App() {
 
   // Message bodies được load lười khi người dùng chọn session hoặc khi mở lại tab.
   const _loadMessagesFromBackend = useCallback(async (sessionId) => {
-    if (!backendOnline || !sessionId) return;
+    if (!backendOnline || !sessionId || !userId) return;
 
     const loadSeq = ++messageLoadSequence.current;
     setLoadingMessages(true);
@@ -208,11 +303,11 @@ export default function App() {
         setLoadingMessages(false);
       }
     }
-  }, [backendOnline]);
+  }, [backendOnline, userId]);
 
   // Chỉ load danh sách PostgreSQL một lần sau khi backend reachable.
   useEffect(() => {
-    if (!backendOnline || backendSessionsLoaded.current) return;
+    if (!backendOnline || !userId || loadedScopeRef.current !== userId || backendSessionsLoaded.current) return;
     backendSessionsLoaded.current = true;
     const selectionAtBoot = selectionSequence.current;
 
@@ -247,7 +342,7 @@ export default function App() {
         console.warn('Failed to load sessions from backend:', err);
       }
     })();
-  }, [activeSessionId, backendOnline, _loadMessagesFromBackend]);
+  }, [activeSessionId, backendOnline, userId, _loadMessagesFromBackend]);
 
   // Event handlers cập nhật local state trước, rồi đồng bộ backend nếu có thể.
   const handleNewChat = useCallback(() => {
@@ -284,15 +379,15 @@ export default function App() {
       prev.map((s) => (s.id === id ? { ...s, title: newTitle, updatedAt: Date.now() } : s))
     );
 
-    // Backend sync là best-effort; local title vẫn được giữ nếu request lỗi.
-    if (backendOnline) {
+    // Backend sync là best-effort; local title vẫn được giữ nếu request lỗi. Khách chỉ đổi cục bộ.
+    if (backendOnline && userId) {
       try {
         await apiRenameSession(id, newTitle);
       } catch (err) {
         console.warn('Failed to rename session on backend:', err);
       }
     }
-  }, [backendOnline]);
+  }, [backendOnline, userId]);
 
   const handleHideSession = useCallback(
     async (id) => {
@@ -315,8 +410,8 @@ export default function App() {
         }
       }
 
-      // Đồng bộ flag với PostgreSQL khi backend reachable.
-      if (backendOnline) {
+      // Đồng bộ flag với PostgreSQL khi backend reachable và đã đăng nhập.
+      if (backendOnline && userId) {
         try {
           await apiHideSession(id);
         } catch (err) {
@@ -324,17 +419,17 @@ export default function App() {
         }
       }
     },
-    [activeSessionId, sessions, backendOnline, _loadMessagesFromBackend]
+    [activeSessionId, sessions, backendOnline, userId, _loadMessagesFromBackend]
   );
 
   const handleClearLocalHistory = useCallback(() => {
     selectionSequence.current++;
     chatAbortRef.current?.abort();
-    clearLocalChatCache();
+    clearLocalChatCache(userId);
     setSessions([]);
     setActiveSessionId(null);
     setHistoryHiddenAt(null);
-  }, []);
+  }, [userId]);
 
   const handleHideAllSessions = useCallback(() => {
     selectionSequence.current++;
@@ -349,16 +444,23 @@ export default function App() {
 
   const handleDeleteAllSessions = useCallback(async () => {
     const confirmed = window.confirm(
-      'Bạn có chắc muốn xoá toàn bộ lịch sử chat? Hành động này sẽ xoá dữ liệu trong PostgreSQL và cache Redis liên quan, không thể hoàn tác.'
+      userId
+        ? 'Bạn có chắc muốn xoá toàn bộ lịch sử chat của tài khoản này? Dữ liệu trong PostgreSQL sẽ bị xoá và không thể hoàn tác.'
+        : 'Bạn có chắc muốn xoá các đoạn chat khách đang hiển thị?'
     );
     if (!confirmed) return;
 
     selectionSequence.current++;
     chatAbortRef.current?.abort();
+    if (!userId) {
+      setSessions([]);
+      setActiveSessionId(null);
+      setError(null);
+      return;
+    }
     try {
-      const result = await deleteAllChatSessions();
-      console.info('Deleted chat history:', result);
-      clearLocalChatCache();
+      await deleteAllChatSessions();
+      clearLocalChatCache(userId);
       setSessions([]);
       setActiveSessionId(null);
       setHistoryHiddenAt(null);
@@ -382,12 +484,44 @@ export default function App() {
       const detail = err instanceof Error && err.message ? ` (${err.message})` : '';
       setError(`Không xoá được lịch sử chat${detail}. Hãy kiểm tra backend rồi thử lại.`);
     }
-  }, [backendOnline]);
+  }, [backendOnline, userId]);
+
+  // Đăng nhập: chuyển cả trang sang backend → Google. Đoạn chat khách đang mở được
+  // ghi nhớ (chỉ ID) để server chuyển nội dung nó giữ tạm vào tài khoản sau đăng nhập.
+  const handleLogin = useCallback(() => {
+    const claimable = isGuest && activeSession && activeSession.messages.length > 0;
+    savePendingGuestClaim(claimable ? activeSessionId : null);
+    window.location.assign(googleLoginUrl(claimable ? activeSessionId : null));
+  }, [isGuest, activeSession, activeSessionId]);
+
+  const handleLogout = useCallback(async () => {
+    chatAbortRef.current?.abort();
+    try {
+      await apiLogout();
+    } catch (err) {
+      console.warn('Logout request failed:', err);
+    }
+    // Xóa cache của tài khoản trên máy này để người dùng sau không thấy lịch sử.
+    clearLocalChatCache(userId);
+    setProfileOpen(false);
+    setError(null);
+    await refreshAuth();
+  }, [userId, refreshAuth]);
+
+  const handleSaveDisplayName = useCallback(async (displayName) => {
+    const me = await updateDisplayName(displayName);
+    setAuth((prev) => ({ ...prev, user: me.user }));
+  }, []);
 
   const sendQuestion = useCallback(
     async (userMessageText, modelConfig = null) => {
       const trimmedMessage = userMessageText.trim();
       if (!trimmedMessage || isLoading || requestInFlight.current) return false;
+      // Chỉ để hiển thị sớm; server mới là nơi thực sự chặn khách vượt hạn mức.
+      if (guestLimitReached) {
+        setError('Bạn đã dùng hết số câu hỏi dành cho khách. Vui lòng đăng nhập bằng Google để tiếp tục.');
+        return false;
+      }
 
       setError(null);
       setIsLoading(true);
@@ -524,7 +658,7 @@ export default function App() {
           if (selectionAtSubmit === selectionSequence.current) setActiveSessionId(responseSessionId);
         }
 
-        if (backendOnline && generatedSessionTitle) {
+        if (backendOnline && userId && generatedSessionTitle) {
           try {
             await apiRenameSession(responseSessionId, generatedSessionTitle);
           } catch (err) {
@@ -552,6 +686,8 @@ export default function App() {
             return s;
           })
         );
+        // Cập nhật số câu khách còn lại theo bộ đếm của server.
+        if (!userId) refreshAuth();
         return true;
       } catch (err) {
         if (err?.isCanceled) {
@@ -576,6 +712,10 @@ export default function App() {
             setActiveSessionId(null);
           }
           return false;
+        }
+        // Danh tính/hạn mức thay đổi phía server (hết lượt khách, phiên hết hạn): đồng bộ lại.
+        if (['guest_limit_reached', 'guest_session_required', 'login_required'].includes(err?.code)) {
+          refreshAuth();
         }
         if (selectionAtSubmit !== selectionSequence.current) return false;
         setError(err?.message || 'Backend không thể xử lý yêu cầu. Vui lòng thử lại.');
@@ -611,7 +751,7 @@ export default function App() {
         requestInFlight.current = false;
       }
     },
-    [activeSessionId, sessions, isLoading, backendOnline]
+    [activeSessionId, sessions, isLoading, backendOnline, userId, guestLimitReached, refreshAuth]
   );
 
   const handleCancelRequest = useCallback(() => {
@@ -662,6 +802,9 @@ export default function App() {
         onShowHistory={handleShowHistory}
         onDeleteAllSessions={handleDeleteAllSessions}
         onToggleSidebar={handleToggleSidebar}
+        auth={auth}
+        onLogin={handleLogin}
+        onOpenProfile={() => setProfileOpen(true)}
       />
       <ChatWindow
         chatHistory={chatHistory}
@@ -681,7 +824,19 @@ export default function App() {
         modelConfig={modelConfig}
         onModelConfigChange={setModelConfig}
         backendOnline={backendOnline}
+        guestLimitReached={guestLimitReached}
+        loginAvailable={auth.loginAvailable}
+        onLogin={handleLogin}
       />
+      <ConnectionStatus connectionState={resolveConnectionState(connectionStatus, backendOnline)} />
+      {profileOpen && auth.user && (
+        <ProfileDialog
+          user={auth.user}
+          onClose={() => setProfileOpen(false)}
+          onSave={handleSaveDisplayName}
+          onLogout={handleLogout}
+        />
+      )}
     </div>
   );
 }

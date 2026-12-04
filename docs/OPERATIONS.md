@@ -24,6 +24,11 @@ Only on a genuinely new, empty PostgreSQL installation, initialize SQL explicitl
 .\.venv\Scripts\python.exe scripts\init_chat_schema.py
 ```
 
+`init_chat_schema.py` is idempotent and also creates the auth tables (`app_users`,
+`auth_sessions`, `guest_visitors`, `guest_ip_usage`) and `chat_sessions.owner_user_id`.
+Run it once after upgrading an existing database. Legacy chats without an owner
+stay hidden until assigned with `--assign-legacy-to <email>` (see `docs/AUTH.md`).
+
 ## Docker Full Stack
 
 The canonical Compose project remains `acne-agent-system`. It manages six services
@@ -404,11 +409,10 @@ remain local-only. Never print secrets or use destructive global Docker cleanup.
 ## Local Trust Boundary
 
 Keep FastAPI, Qdrant, PostgreSQL, Neo4j, Redis, and the frontend bound to
-`127.0.0.1`/`localhost`. The current application has no end-user authentication
-or tenant authorization, and chat-history endpoints can read or mutate local
-history. Do not expose this development stack directly to an untrusted network.
-Production deployment requires TLS, authentication, authorization, rate
-limiting, restrictive CORS, tenant isolation, and managed secret storage.
+`127.0.0.1`/`localhost`. Users authenticate with Google and chat history is
+scoped per account (`docs/AUTH.md`); guests have a server-side question quota.
+Production deployment still requires TLS, a real OAuth redirect domain,
+restrictive CORS/`AUTH_PUBLIC_ORIGINS`, and managed secret storage.
 
 ## AI Observability
 

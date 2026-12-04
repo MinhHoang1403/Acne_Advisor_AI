@@ -12,6 +12,7 @@ export default function ChatInput({
   modelConfig: externalModelConfig = null,
   onModelConfigChange: externalOnModelConfigChange = null,
   backendOnline = true,
+  disabled = false,
 }) {
   const textareaRef = useRef(null);
   const [internalModelConfig, setInternalModelConfig] = useState(null);
@@ -60,9 +61,13 @@ export default function ChatInput({
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder={isLoading ? 'Đang xử lý câu hỏi hiện tại...' : 'Hỏi về tình trạng mụn của bạn...'}
+              placeholder={
+                disabled
+                  ? 'Đăng nhập để tiếp tục đặt câu hỏi...'
+                  : isLoading ? 'Đang xử lý câu hỏi hiện tại...' : 'Hỏi về tình trạng mụn của bạn...'
+              }
               aria-label="Nhập câu hỏi về tình trạng mụn"
-              disabled={isLoading}
+              disabled={isLoading || disabled}
               className={`chat-textarea ${isOverLimit ? 'chat-textarea-error' : ''}`}
               rows="1"
             />
@@ -93,7 +98,7 @@ export default function ChatInput({
               ) : (
                 <button
                   type="submit"
-                  disabled={isLoading || isInvalid}
+                  disabled={isLoading || isInvalid || disabled}
                   className={`chat-send-btn ${!isInvalid && !isLoading ? 'chat-send-btn-active' : ''}`}
                   aria-label="Gửi câu hỏi"
                   title="Gửi câu hỏi"

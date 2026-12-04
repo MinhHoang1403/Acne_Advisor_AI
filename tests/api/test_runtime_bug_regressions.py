@@ -1,8 +1,6 @@
 from __future__ import annotations
 
 import json
-from types import SimpleNamespace
-from unittest.mock import AsyncMock
 
 import pytest
 
@@ -16,7 +14,6 @@ from src.agent.nodes.cache import _resolve_cache_model_key, cache_lookup_node
 from src.agent.nodes.respond import finalize_response_node
 from src.agent.requested_structure import parse_requested_structure
 from src.agent.source_presentation import is_pure_source_request
-from src.api import app as api_app
 from src.ingestion.build import BUILD_MANIFEST_SCHEMA
 from src.ingestion.manifest import load_build_manifest
 from src.quality.answer_verifier import verify_answer_quality
@@ -238,101 +235,6 @@ def test_load_build_manifest_caches_by_stat_and_isolates_mutations(tmp_path):
     manifest_path.write_text(json.dumps(payload), encoding="utf-8")
     third = load_build_manifest(manifest_path)
     assert third["counts"]["sources"] == 42
-
-
-@pytest.mark.asyncio
-async def test_delete_app_redis_cache_keys_fails_open_on_redis_error(monkeypatch):
-    class BrokenRedis:
-        async def scan(self, **_kwargs):
-            raise ConnectionError("redis down")
-
-    monkeypatch.setattr(
-        "src.cache.redis_cache.get_redis",
-        AsyncMock(return_value=BrokenRedis()),
-    )
-
-    deleted, patterns = await api_app._delete_app_redis_cache_keys()
-    assert deleted == 0
-    assert patterns == ["cache:answer:*"]
-
-
-@pytest.mark.asyncio
-async def test_sync_sessions_isolates_per_session_savepoints(monkeypatch):
-    class FakeSavepoint:
-        def __init__(self, session):
-            self._session = session
-
-        async def __aenter__(self):
-            self._session.events.append("savepoint_enter")
-            return self
-
-        async def __aexit__(self, exc_type, exc, tb):
-            self._session.events.append(
-                "savepoint_rollback" if exc_type is not None else "savepoint_release"
-            )
-            return False
-
-    class FakeTx:
-        def __init__(self, session):
-            self._session = session
-
-        async def __aenter__(self):
-            self._session.events.append("tx_begin")
-            return self
-
-        async def __aexit__(self, exc_type, exc, tb):
-            self._session.events.append(
-                "tx_rollback" if exc_type is not None else "tx_commit"
-            )
-            return False
-
-    class FakeDBSession:
-        def __init__(self):
-            self.events: list[str] = []
-            self.closed = False
-
-        def begin(self):
-            return FakeTx(self)
-
-        def begin_nested(self):
-            return FakeSavepoint(self)
-
-        async def close(self):
-            self.closed = True
-
-    fake_db = FakeDBSession()
-    monkeypatch.setattr(api_app, "_get_db_session", AsyncMock(return_value=fake_db))
-
-    async def fake_session_exists(*, session_id: str, **_kwargs) -> bool:
-        if session_id == "bad-session":
-            raise RuntimeError("broken constraint")
-        return True
-
-    monkeypatch.setattr(
-        "src.database.repositories.chat_history.session_exists",
-        fake_session_exists,
-    )
-    monkeypatch.setattr(
-        "src.database.repositories.chat_history.get_message_ids_for_session",
-        AsyncMock(return_value=set()),
-    )
-    monkeypatch.setattr(
-        "src.database.repositories.chat_history.save_message",
-        AsyncMock(return_value=None),
-    )
-
-    body = SimpleNamespace(
-        sessions=[
-            SimpleNamespace(id="bad-session", title="Bad", hidden=False, messages=[]),
-            SimpleNamespace(id="good-session", title="Good", hidden=False, messages=[]),
-        ]
-    )
-    response = await api_app.sync_sessions(body)
-    assert response.synced == 1
-    assert response.errors == 1
-    assert fake_db.closed is True
-    assert "savepoint_rollback" in fake_db.events
-    assert "tx_commit" in fake_db.events
 
 
 def test_source_metadata_formats_curated_src_records_with_authority_and_no_raw_hash():

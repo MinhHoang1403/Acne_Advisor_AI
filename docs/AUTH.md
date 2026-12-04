@@ -1,0 +1,153 @@
+# Đăng nhập Google & phân quyền đoạn chat
+
+Tài liệu mô tả cách Acne Advisor AI xác thực người dùng bằng Google (OpenID Connect),
+cách cô lập lịch sử chat theo tài khoản, chế độ khách và các bước cấu hình.
+
+## 1. Hành vi sản phẩm
+
+| Trạng thái | Hành vi |
+| --- | --- |
+| **Khách** (mặc định) | Hỏi tối đa `GUEST_QUESTION_LIMIT` câu (mặc định 3). Đoạn chat chỉ nằm trong bộ nhớ trình duyệt: **reload là mất**, không lưu PostgreSQL. Cuối sidebar có nút **Đăng nhập** và số câu còn lại. |
+| **Khách bấm Đăng nhập** | Chuyển sang Google; đăng nhập xong quay về trang chính. Đoạn chat khách **đang mở** được chuyển vào tài khoản. |
+| **Đã đăng nhập** | Chat không giới hạn; lịch sử riêng lưu PostgreSQL. Cuối sidebar hiện ảnh + tên; bấm vào để đổi tên hiển thị hoặc đăng xuất. |
+
+Giới hạn khách được **kiểm soát ở server**; giao diện chỉ hiển thị. Câu thứ 4 nhận
+HTTP `403` với `detail.code = "guest_limit_reached"`.
+
+## 2. Luồng đăng nhập (Authorization Code + PKCE)
+
+```text
+Trình duyệt ──GET /api/auth/google/login──▶ Backend
+   Backend: sinh state, nonce, PKCE(S256); lưu trong cookie acne_oauth (ký HMAC, 10 phút)
+Trình duyệt ◀──303 accounts.google.com/o/oauth2/v2/auth?...──
+Trình duyệt ──đăng nhập Google──▶ Google ──303 /api/auth/google/callback?code&state──▶ Backend
+   Backend: so state với cookie → đổi code lấy token (kèm code_verifier)
+            → xác minh ID token (chữ ký JWKS, aud, iss, exp) → so nonce
+            → upsert app_users theo `sub` → tạo auth_sessions → (chuyển chat khách)
+Trình duyệt ◀──303 / + Set-Cookie __Host-acne_session──
+```
+
+Căn cứ:
+- Google Identity — *OpenID Connect* (server flow: `state` chống giả mạo, `nonce`, xác minh
+  ID token, dùng `sub` làm định danh ổn định vì email có thể đổi):
+  <https://developers.google.com/identity/openid-connect/openid-connect>
+- Google Identity — *Using OAuth 2.0 for Web Server Applications* (redirect URI phải khớp
+  tuyệt đối; `http://localhost` được phép khi thử nghiệm):
+  <https://developers.google.com/identity/protocols/oauth2/web-server>
+- RFC 7636 (PKCE) và RFC 9700 (OAuth 2.0 Security BCP, khuyến nghị PKCE cho cả client có secret).
+- ID token được xác minh bằng `google.oauth2.id_token.verify_oauth2_token` (thư viện `google-auth`).
+
+## 3. Các lớp bảo mật
+
+| Lớp | Cách làm |
+| --- | --- |
+| Cookie phiên | Token ngẫu nhiên 256 bit; cookie `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, tiền tố `__Host-`. DB chỉ lưu **SHA-256** của token. Hết hạn sau `AUTH_SESSION_TTL_HOURS`. Mỗi lần đăng nhập cấp token mới (chống session fixation); đăng xuất xóa bản ghi phía server. |
+| Chống CSRF đăng nhập | `state` so khớp với cookie ký HMAC của chính trình duyệt; `nonce` chống phát lại ID token. |
+| Chống CSRF API | Mọi `POST/PUT/PATCH/DELETE` phải có header `X-Acne-CSRF: 1` và `Origin` (nếu có) thuộc danh sách cho phép (OWASP *CSRF Prevention Cheat Sheet*: custom request header + verify origin), cộng thêm `SameSite=Lax`. |
+| Phân quyền dữ liệu | `chat_sessions.owner_user_id`; mọi truy vấn đọc/sửa/xóa lọc theo chủ sở hữu ngay trong SQL. Phiên của người khác trả `404` (không lộ việc tồn tại). Phát lại `request_id` của người khác trả `409` mà không lộ nội dung. `user_id` client gửi lên bị bỏ qua. |
+| Secret | Chỉ ở `.env` (bị `.gitignore`); không log token/code/ID token. Thiếu `AUTH_SECRET_KEY` thì backend dùng khóa tạm theo process (chỉ phù hợp local). |
+
+## 4. Chống lách giới hạn khách
+
+1. **Cookie khách do server cấp**: `GET /auth/me` cấp cookie `HttpOnly` ngẫu nhiên; chat
+   bắt buộc có cookie hợp lệ đã đăng ký trong DB (cookie tự bịa bị từ chối `401`).
+2. **Đếm nguyên tử**: `UPDATE ... SET question_count = question_count + 1 WHERE question_count < limit`
+   — gửi song song cũng không vượt hạn mức. Lượt lỗi/hủy được hoàn lại.
+3. **Hạn mức theo IP mỗi ngày** (`GUEST_IP_DAILY_LIMIT`, mặc định 20): xóa cookie để thành
+   "khách mới" vẫn bị chặn khi cùng IP đã dùng hết. IP được băm HMAC trước khi lưu. Backend
+   chỉ tin `X-Real-IP` từ proxy trong `AUTH_TRUSTED_PROXY_CIDRS` (Nginx trong mạng Docker).
+4. **Nginx `limit_req`** cho `/api/auth/` (30 request/phút/IP) chống flood tạo cookie khách
+   hoặc dò luồng OAuth.
+
+Giới hạn còn lại (đã chấp nhận): người đổi IP liên tục (VPN/proxy xoay vòng) kết hợp xóa
+cookie vẫn có thể hỏi thêm. Khi deploy công khai nên bổ sung CAPTCHA (ví dụ Cloudflare
+Turnstile/reCAPTCHA) ở bước cấp cookie khách. Khi chạy local, mọi khách chung một IP nên
+hạn mức IP là tổng cho cả máy.
+
+## 5. Chuyển đoạn chat khách vào tài khoản
+
+Chat của khách **không** lưu PostgreSQL. Để chuyển được mà không cho client tự gửi lên câu
+trả lời giả mạo, server giữ **bản ghi tạm trong Redis** (khóa = cookie khách đã băm + ID đoạn
+chat, TTL `GUEST_TRANSCRIPT_TTL_SECONDS`, mặc định 2 giờ). Khi bấm Đăng nhập, frontend gửi
+ID đoạn chat đang mở (`claim_session`); callback chỉ chuyển bản ghi thuộc đúng cookie khách
+của trình duyệt đó rồi xóa khỏi Redis. Reload trang tạo đoạn chat mới nên bản cũ không còn
+được yêu cầu và tự hết hạn. Redis lỗi thì bỏ qua (chat vẫn chạy, chỉ không chuyển được).
+
+## 6. Hướng dẫn tạo OAuth Client trên Google Cloud Console
+
+1. Mở <https://console.cloud.google.com/> → chọn hoặc tạo project.
+2. **APIs & Services → OAuth consent screen** (Google Auth Platform → Branding/Audience):
+   - User type: **External**; điền tên ứng dụng "Acne Advisor AI", email hỗ trợ, email nhà phát triển.
+   - Scopes: `openid`, `.../auth/userinfo.email`, `.../auth/userinfo.profile` (không cần scope nhạy cảm).
+   - Khi còn ở chế độ **Testing**, thêm tài khoản Google của bạn vào **Test users**.
+3. **APIs & Services → Credentials → Create credentials → OAuth client ID**:
+   - Application type: **Web application**.
+   - **Authorized redirect URIs** (khớp tuyệt đối, kể cả cổng và không có `/` cuối):
+     - Docker Compose: `http://localhost:8088/api/auth/google/callback`
+     - Vite dev (`scripts/start_local_dev.ps1`): `http://localhost:5173/api/auth/google/callback`
+   - Authorized JavaScript origins: không bắt buộc (luồng chạy phía server).
+4. Sao chép **Client ID** và **Client secret** vào `.env` (không commit):
+
+   ```dotenv
+   GOOGLE_OAUTH_CLIENT_ID=xxxxxxxx.apps.googleusercontent.com
+   GOOGLE_OAUTH_CLIENT_SECRET=...
+   GOOGLE_OAUTH_REDIRECT_URI=http://localhost:8088/api/auth/google/callback
+   AUTH_SECRET_KEY=<chuỗi ngẫu nhiên >= 32 ký tự>
+   AUTH_PUBLIC_ORIGINS=http://localhost:8088
+   ```
+
+   Tạo `AUTH_SECRET_KEY`: `python -c "import secrets; print(secrets.token_urlsafe(48))"`.
+   Khi chạy Vite dev, đổi `GOOGLE_OAUTH_REDIRECT_URI` sang URI cổng `5173`.
+5. Mở trang bằng **`http://localhost:...`** (không dùng `127.0.0.1`): cookie và redirect URI
+   gắn với đúng host đã đăng ký.
+6. Khởi tạo schema rồi khởi động lại backend:
+
+   ```powershell
+   .\.venv\Scripts\python.exe scripts\init_chat_schema.py
+   docker compose up -d --build backend frontend
+   ```
+
+7. (Tùy chọn) Gán các đoạn chat cũ (trước khi có đăng nhập, hiện không ai xem được) cho tài
+   khoản của bạn **sau khi đã đăng nhập ít nhất một lần**:
+
+   ```powershell
+   .\.venv\Scripts\python.exe scripts\init_chat_schema.py --assign-legacy-to ban@gmail.com
+   ```
+
+Khi deploy công khai: dùng HTTPS, đổi redirect URI sang domain thật, đặt
+`AUTH_PUBLIC_ORIGINS` và `CORS_ALLOW_ORIGINS` đúng domain, giữ `AUTH_COOKIE_SECURE=true`,
+và đưa ứng dụng OAuth sang trạng thái **In production** trên Google.
+
+## 7. Biến môi trường
+
+| Biến | Mặc định | Ý nghĩa |
+| --- | --- | --- |
+| `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GOOGLE_OAUTH_REDIRECT_URI` | trống | Thông tin OAuth client; thiếu thì nút Đăng nhập bị vô hiệu hóa. |
+| `AUTH_SECRET_KEY` | trống | Khóa HMAC cho cookie OAuth tạm và băm IP (≥ 32 ký tự). |
+| `AUTH_PUBLIC_ORIGINS` | trống | Origin frontend được phép khi kiểm tra `Origin` (cộng thêm `CORS_ALLOW_ORIGINS`). |
+| `AUTH_COOKIE_SECURE` | `true` | Cookie `Secure` + tiền tố `__Host-`. |
+| `AUTH_SESSION_TTL_HOURS` | `168` | Thời hạn phiên đăng nhập. |
+| `AUTH_POST_LOGIN_REDIRECT` | `/` | Đường dẫn tương đối sau đăng nhập (chặn open redirect). |
+| `AUTH_TRUSTED_PROXY_CIDRS` | `172.16.0.0/12` | Proxy được tin header `X-Real-IP`. |
+| `GUEST_QUESTION_LIMIT` | `3` | Số câu tối đa của khách. |
+| `GUEST_IP_DAILY_LIMIT` | `20` | Tổng câu khách mỗi IP mỗi ngày (0 = tắt). |
+| `GUEST_TRANSCRIPT_TTL_SECONDS` | `7200` | Thời gian giữ tạm chat khách trong Redis. |
+
+## 8. Endpoint
+
+| Method | Endpoint | Quyền | Chức năng |
+| --- | --- | --- | --- |
+| `GET` | `/auth/me` | mọi người | Trạng thái người gọi; cấp cookie khách nếu chưa có. |
+| `PATCH` | `/auth/me` | đã đăng nhập | Đổi tên hiển thị (1–60 ký tự). |
+| `POST` | `/auth/logout` | mọi người | Xóa phiên phía server và cookie. |
+| `GET` | `/auth/google/login` | mọi người | Bắt đầu đăng nhập Google (`?claim_session=`). |
+| `GET` | `/auth/google/callback` | Google | Hoàn tất đăng nhập. |
+| `POST` | `/chat`, `/chat/stream` | khách (giới hạn) hoặc đã đăng nhập | Chat; khách không lưu DB. |
+| `GET/PATCH/DELETE` | `/chat/sessions...` | đã đăng nhập | Chỉ trên đoạn chat của chính mình. |
+
+## 9. Kiểm thử
+
+`tests/api/test_auth_and_ownership.py` (Google được mock) kiểm: callback hợp lệ/không hợp lệ
+(sai state, sai nonce, ID token sai, người dùng từ chối, login CSRF), thuộc tính cookie,
+cách ly hai tài khoản trên mọi endpoint, giới hạn 3 câu (kể cả song song), cookie khách
+giả, hạn mức IP, hoàn lượt khi lỗi, chuyển chat khách khi đăng nhập và CSRF.

@@ -176,8 +176,12 @@ if ($SkipFrontend) {
 } else {
     Write-Step "Starting frontend."
     $previousApiUrl = $env:VITE_API_URL
+    $previousDevBackend = $env:VITE_DEV_BACKEND_URL
     try {
-        $env:VITE_API_URL = $backendUrl
+        # Trình duyệt gọi /api cùng origin; Vite proxy chuyển tiếp tới FastAPI để cookie
+        # đăng nhập (HttpOnly, SameSite) hoạt động như khi chạy sau Nginx.
+        $env:VITE_API_URL = "/api"
+        $env:VITE_DEV_BACKEND_URL = $backendUrl
         $frontendProcess = Start-Process `
             -FilePath $nodeCommand.Source `
             -ArgumentList @(('"{0}"' -f $viteCli), "--host", "127.0.0.1", "--port", "$FrontendPort", "--strictPort") `
@@ -205,6 +209,11 @@ if ($SkipFrontend) {
             Remove-Item Env:VITE_API_URL -ErrorAction SilentlyContinue
         } else {
             $env:VITE_API_URL = $previousApiUrl
+        }
+        if ($null -eq $previousDevBackend) {
+            Remove-Item Env:VITE_DEV_BACKEND_URL -ErrorAction SilentlyContinue
+        } else {
+            $env:VITE_DEV_BACKEND_URL = $previousDevBackend
         }
     }
 }

@@ -3,28 +3,19 @@ from __future__ import annotations
 import importlib
 import asyncio
 import uuid
-from datetime import datetime, timezone
 
 import pytest
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy import event, text
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy import text
+
+from tests.api.chat_db import create_test_database
 
 api = importlib.import_module("src.api.app")
 
 
 @pytest.fixture
 async def persisted_api(monkeypatch, tmp_path):
-    engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'chat.sqlite'}")
-
-    @event.listens_for(engine.sync_engine, "connect")
-    def setup(connection, _record):
-        connection.create_function("now", 0, lambda: datetime.now(timezone.utc).isoformat())
-
-    async with engine.begin() as connection:
-        await connection.execute(text("CREATE TABLE chat_sessions (id TEXT PRIMARY KEY, user_id TEXT, title TEXT, hidden BOOLEAN, metadata TEXT, created_at TEXT, updated_at TEXT)"))
-        await connection.execute(text("CREATE TABLE chat_messages (id TEXT PRIMARY KEY, session_id TEXT, role TEXT, content TEXT, sources TEXT, metadata TEXT, created_at TEXT)"))
-    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    engine, sessions = await create_test_database(str(tmp_path / "chat.sqlite"))
 
     async def get_session():
         return sessions()

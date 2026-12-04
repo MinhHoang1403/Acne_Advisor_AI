@@ -22,6 +22,9 @@ export default function ChatWindow({
   modelConfig = null,
   onModelConfigChange = null,
   backendOnline = true,
+  guestLimitReached = false,
+  loginAvailable = false,
+  onLogin,
 }) {
   const scrollAreaRef = useRef(null);
   const isNearBottomRef = useRef(true);
@@ -217,11 +220,22 @@ export default function ChatWindow({
         </button>
       )}
 
+      {/* Hết lượt khách: chỉ là gợi ý hiển thị, server vẫn là nơi chặn thật sự. */}
+      {guestLimitReached && (
+        <div className="guest-limit-banner" role="status">
+          <span>Bạn đã dùng hết số câu hỏi dành cho khách. Đăng nhập bằng Google để tiếp tục trò chuyện và lưu lịch sử.</span>
+          <button type="button" className="guest-limit-login" onClick={onLogin} disabled={!loginAvailable}>
+            Đăng nhập
+          </button>
+        </div>
+      )}
+
       {/* Composer nhận controlled value và submit handler từ App. */}
       <ChatInput
         message={message}
         setMessage={setMessage}
         isLoading={isLoading || isRequestInFlight}
+        disabled={guestLimitReached}
         onSubmit={onSubmit}
         onCancel={onCancel}
         modelConfig={modelConfig}

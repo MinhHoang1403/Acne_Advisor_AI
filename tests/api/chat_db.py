@@ -1,0 +1,37 @@
+"""Schema SQLite dùng trong test, mô phỏng các bảng PostgreSQL của chat và xác thực."""
+
+from __future__ import annotations
+
+from datetime import datetime, timezone
+
+from sqlalchemy import event, text
+from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async_engine
+
+TEST_SCHEMA = (
+    "CREATE TABLE chat_sessions (id TEXT PRIMARY KEY, user_id TEXT, owner_user_id TEXT, title TEXT, "
+    "hidden BOOLEAN DEFAULT 0, metadata TEXT, created_at TEXT, updated_at TEXT)",
+    "CREATE TABLE chat_messages (id TEXT PRIMARY KEY, session_id TEXT, role TEXT, content TEXT, "
+    "sources TEXT, metadata TEXT, created_at TIMESTAMP)",
+    "CREATE TABLE app_users (id TEXT PRIMARY KEY, google_sub TEXT NOT NULL UNIQUE, email TEXT, "
+    "google_name TEXT, display_name TEXT NOT NULL, avatar_url TEXT, created_at TEXT, updated_at TEXT, "
+    "last_login_at TEXT)",
+    "CREATE TABLE auth_sessions (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, created_at TEXT, "
+    "expires_at TEXT NOT NULL)",
+    "CREATE TABLE guest_visitors (id TEXT PRIMARY KEY, question_count INTEGER NOT NULL DEFAULT 0, "
+    "created_at TEXT, updated_at TEXT)",
+    "CREATE TABLE guest_ip_usage (ip_hash TEXT NOT NULL, usage_day TEXT NOT NULL, "
+    "question_count INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (ip_hash, usage_day))",
+)
+
+
+async def create_test_database(path: str) -> tuple[AsyncEngine, async_sessionmaker]:
+    engine = create_async_engine(f"sqlite+aiosqlite:///{path}")
+
+    @event.listens_for(engine.sync_engine, "connect")
+    def setup(connection, _record):
+        connection.create_function("now", 0, lambda: datetime.now(timezone.utc).isoformat())
+
+    async with engine.begin() as connection:
+        for statement in TEST_SCHEMA:
+            await connection.execute(text(statement))
+    return engine, async_sessionmaker(engine, expire_on_commit=False)

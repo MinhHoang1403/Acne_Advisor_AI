@@ -36,15 +36,19 @@ async def _close_client(client) -> None:
     except Exception as exc:
         logger.warning("Error closing Redis: %s", sanitize_fallback_reason(exc))
 
-async def get_redis() -> Optional['redis.Redis']:
-    """Trả async Redis client khi cache được bật và kết nối thành công."""
+async def get_redis(*, require_cache_enabled: bool = True) -> Optional['redis.Redis']:
+    """Trả async Redis client khi kết nối thành công.
+
+    Mặc định chỉ trả client khi answer cache được bật; dữ liệu tạm không phải cache
+    (bản chat khách chờ chuyển sang tài khoản) gọi với ``require_cache_enabled=False``.
+    """
     global _redis_client
     
     if not REDIS_AVAILABLE:
         return None
         
     cache_enabled = os.getenv("CACHE_ENABLED", "true").lower() == "true"
-    if not cache_enabled:
+    if require_cache_enabled and not cache_enabled:
         return None
         
     if _redis_client is None:

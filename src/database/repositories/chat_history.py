@@ -2,7 +2,11 @@
 
 Caller cấp ``AsyncSession`` và sở hữu transaction boundary. Raw SQL được bind
 parameter; message ID làm idempotency key qua ``ON CONFLICT DO NOTHING``. Hide
-chỉ đặt cờ, còn delete toàn bộ là operation tách biệt. Metadata đi qua allow-by-
+chỉ đặt cờ, còn delete là operation tách biệt.
+
+Phân quyền: mọi hàm đọc/sửa theo phiên đều bắt buộc ``owner_user_id`` và lọc
+``chat_sessions.owner_user_id`` ngay trong câu SQL, nên một tài khoản không thể đọc
+hay thao tác đoạn chat của tài khoản khác dù biết ``session_id``. Metadata đi qua allow-by-
 exclusion sanitizer để tránh lưu credential/raw error phổ biến.
 """
 
@@ -24,27 +28,28 @@ async def create_or_update_session(
     session: AsyncSession,
     session_id: str,
     title: str,
-    user_id: Optional[str] = None,
+    owner_user_id: str,
     hidden: bool = False,
     metadata: Optional[dict] = None,
 ) -> dict:
-    """UPSERT chat session và luôn cập nhật ``updated_at``.
+    """UPSERT chat session của ``owner_user_id`` và cập nhật ``updated_at``.
 
-    Khi ``session_id`` đã tồn tại, câu lệnh chỉ bổ sung ``user_id`` còn thiếu;
-    title hiện có không bị ghi đè tại repository boundary này.
+    Khi ``session_id`` đã tồn tại nhưng thuộc người khác, điều kiện ``WHERE`` của
+    ``DO UPDATE`` không khớp nên không có dòng nào trả về (``{}``); caller phải coi
+    đó là truy cập bị từ chối. Title hiện có không bị ghi đè tại đây.
     """
     result = await session.execute(
         text("""
-            INSERT INTO chat_sessions (id, user_id, title, hidden, metadata, created_at, updated_at)
-            VALUES (:id, :user_id, :title, :hidden, :metadata, now(), now())
-            ON CONFLICT (id) DO UPDATE SET
-                updated_at = now(),
-                user_id = COALESCE(chat_sessions.user_id, EXCLUDED.user_id)
-            RETURNING id, user_id, title, created_at, updated_at, hidden
+            INSERT INTO chat_sessions
+                (id, owner_user_id, title, hidden, metadata, created_at, updated_at)
+            VALUES (:id, :owner_user_id, :title, :hidden, :metadata, now(), now())
+            ON CONFLICT (id) DO UPDATE SET updated_at = now()
+                WHERE chat_sessions.owner_user_id = EXCLUDED.owner_user_id
+            RETURNING id, owner_user_id, title, created_at, updated_at, hidden
         """),
         {
             "id": session_id,
-            "user_id": user_id,
+            "owner_user_id": owner_user_id,
             "title": title,
             "hidden": hidden,
             "metadata": json.dumps(metadata, ensure_ascii=False) if metadata else None,
@@ -53,6 +58,15 @@ async def create_or_update_session(
     row = result.mappings().fetchone()
     return dict(row) if row else {}
 
+
+async def get_session_owner(session: AsyncSession, session_id: str) -> tuple[bool, Optional[str]]:
+    """Trả ``(tồn_tại, owner_user_id)`` để API chặn ghi vào phiên của người khác."""
+    result = await session.execute(
+        text("SELECT owner_user_id FROM chat_sessions WHERE id = :id"),
+        {"id": session_id},
+    )
+    row = result.fetchone()
+    return (row is not None, row[0] if row else None)
 
 async def save_message(
     session: AsyncSession,
@@ -102,124 +116,121 @@ async def save_message(
 
 async def get_sessions(
     session: AsyncSession,
-    user_id: Optional[str] = None,
+    owner_user_id: str,
     include_hidden: bool = False,
 ) -> list[dict]:
-    """Đọc chat sessions theo ``updated_at`` giảm dần, mặc định bỏ session ẩn."""
-    conditions = []
-    params: dict[str, Any] = {}
-
-    if not include_hidden:
-        conditions.append("hidden = false")
-
-    if user_id is not None:
-        conditions.append("user_id = :user_id")
-        params["user_id"] = user_id
-
-    where_clause = ("WHERE " + " AND ".join(conditions)) if conditions else ""
-
+    """Đọc chat sessions của một người dùng theo ``updated_at`` giảm dần."""
+    hidden_clause = "" if include_hidden else "AND hidden = false"
     result = await session.execute(
         text(f"""
-            SELECT id, user_id, title, created_at, updated_at, hidden
+            SELECT id, title, created_at, updated_at, hidden
             FROM chat_sessions
-            {where_clause}
+            WHERE owner_user_id = :owner_user_id {hidden_clause}
             ORDER BY updated_at DESC
         """),
-        params,
+        {"owner_user_id": owner_user_id},
     )
     return [dict(row) for row in result.mappings().fetchall()]
-
 
 async def get_messages(
     session: AsyncSession,
     session_id: str,
+    owner_user_id: str,
     limit: int = 50,
     offset: int = 0,
-) -> list[dict]:
-    """Đọc messages của một session theo ``created_at`` tăng dần."""
+) -> Optional[list[dict]]:
+    """Đọc messages theo ``created_at`` tăng dần; ``None`` khi phiên không thuộc owner."""
+    exists, owner = await get_session_owner(session, session_id)
+    if not exists or owner != owner_user_id:
+        return None
     result = await session.execute(
         text("""
-            SELECT id, session_id, role, content, sources, metadata, created_at
-            FROM chat_messages
-            WHERE session_id = :session_id
-            ORDER BY created_at ASC, id ASC
+            SELECT m.id, m.session_id, m.role, m.content, m.sources, m.metadata, m.created_at
+            FROM chat_messages m
+            JOIN chat_sessions s ON s.id = m.session_id
+            WHERE m.session_id = :session_id AND s.owner_user_id = :owner_user_id
+            ORDER BY m.created_at ASC, m.id ASC
             LIMIT :limit
             OFFSET :offset
         """),
-        {"session_id": session_id, "limit": limit, "offset": offset},
+        {"session_id": session_id, "owner_user_id": owner_user_id, "limit": limit, "offset": offset},
     )
     return [dict(row) for row in result.mappings().fetchall()]
 
-
 async def get_request_messages(session: AsyncSession, request_id: str) -> list[dict]:
-    """Read the two immutable message identities for one logical request."""
+    """Read the two immutable message identities for one logical request.
+
+    Kết quả kèm ``owner_user_id`` của phiên để API từ chối phát lại lượt chat của
+    tài khoản khác.
+    """
     identity = uuid.UUID(request_id)
     result = await session.execute(
-        text("SELECT id, session_id, role, content, sources, metadata FROM chat_messages "
-             "WHERE id IN (:user_message_id, :assistant_message_id)"),
+        text("SELECT m.id, m.session_id, m.role, m.content, m.sources, m.metadata, s.owner_user_id "
+             "FROM chat_messages m LEFT JOIN chat_sessions s ON s.id = m.session_id "
+             "WHERE m.id IN (:user_message_id, :assistant_message_id)"),
         {"user_message_id": str(uuid.uuid5(identity, "user")),
          "assistant_message_id": str(uuid.uuid5(identity, "assistant"))},
     )
     return [dict(row) for row in result.mappings().fetchall()]
 
-
 async def get_recent_messages(
     session: AsyncSession,
     session_id: str,
+    owner_user_id: str,
     limit: int = 10,
 ) -> list[dict]:
-    """Chọn latest N messages rồi trả lại theo thứ tự hội thoại tăng dần."""
+    """Chọn latest N messages của phiên thuộc owner rồi trả theo thứ tự tăng dần."""
     result = await session.execute(
         text("""
             SELECT id, session_id, role, content, sources, metadata, created_at
             FROM (
-                SELECT id, session_id, role, content, sources, metadata, created_at
-                FROM chat_messages
-                WHERE session_id = :session_id
-                ORDER BY created_at DESC, id DESC
+                SELECT m.id, m.session_id, m.role, m.content, m.sources, m.metadata, m.created_at
+                FROM chat_messages m
+                JOIN chat_sessions s ON s.id = m.session_id
+                WHERE m.session_id = :session_id AND s.owner_user_id = :owner_user_id
+                ORDER BY m.created_at DESC, m.id DESC
                 LIMIT :limit
             ) AS recent_messages
             ORDER BY created_at ASC, id ASC
         """),
-        {"session_id": session_id, "limit": limit},
+        {"session_id": session_id, "owner_user_id": owner_user_id, "limit": limit},
     )
     return [dict(row) for row in result.mappings().fetchall()]
-
 
 async def rename_session(
     session: AsyncSession,
     session_id: str,
+    owner_user_id: str,
     title: str,
 ) -> bool:
-    """Đổi tên session; trả ``False`` khi không tìm thấy ID."""
+    """Đổi tên session của owner; trả ``False`` khi không tìm thấy hoặc không thuộc owner."""
     result = await session.execute(
         text("""
             UPDATE chat_sessions
             SET title = :title, updated_at = now()
-            WHERE id = :id
+            WHERE id = :id AND owner_user_id = :owner_user_id
             RETURNING id
         """),
-        {"id": session_id, "title": title},
+        {"id": session_id, "owner_user_id": owner_user_id, "title": title},
     )
     return result.fetchone() is not None
-
 
 async def hide_session(
     session: AsyncSession,
     session_id: str,
+    owner_user_id: str,
 ) -> bool:
-    """Đặt ``hidden=true`` mà không xóa dữ liệu; trả ``False`` nếu thiếu ID."""
+    """Đặt ``hidden=true`` mà không xóa dữ liệu; ``False`` nếu thiếu ID hoặc sai owner."""
     result = await session.execute(
         text("""
             UPDATE chat_sessions
             SET hidden = true, updated_at = now()
-            WHERE id = :id
+            WHERE id = :id AND owner_user_id = :owner_user_id
             RETURNING id
         """),
-        {"id": session_id},
+        {"id": session_id, "owner_user_id": owner_user_id},
     )
     return result.fetchone() is not None
-
 
 async def touch_session(
     session: AsyncSession,
@@ -238,47 +249,26 @@ async def touch_session(
     return result.fetchone() is not None
 
 
-async def session_exists(
-    session: AsyncSession,
-    session_id: str,
-) -> bool:
-    """Kiểm tra session ID có tồn tại trong PostgreSQL hay không."""
-    result = await session.execute(
-        text("SELECT 1 FROM chat_sessions WHERE id = :id"),
-        {"id": session_id},
-    )
-    return result.fetchone() is not None
+async def delete_user_chat_history(session: AsyncSession, owner_user_id: str) -> dict[str, int]:
+    """Chỉ xóa lịch sử chat của một người dùng.
 
-
-async def get_message_ids_for_session(
-    session: AsyncSession,
-    session_id: str,
-) -> set[str]:
-    """Đọc toàn bộ message ID để loại trùng khi đồng bộ một session."""
-    result = await session.execute(
-        text("SELECT id FROM chat_messages WHERE session_id = :session_id"),
-        {"session_id": session_id},
-    )
-    return {row[0] for row in result.fetchall()}
-
-
-async def delete_all_chat_history(session: AsyncSession) -> dict[str, int]:
-    """Chỉ xóa lịch sử chat đã persist.
-
-    Hàm xóa rows trong ``chat_messages`` và ``chat_sessions`` nhưng không chạm
-    schema object hay knowledge store đã index.
+    Không chạm schema object, knowledge store hay đoạn chat của tài khoản khác.
     """
     messages_result = await session.execute(
-        text("DELETE FROM chat_messages")
+        text("""
+            DELETE FROM chat_messages
+            WHERE session_id IN (SELECT id FROM chat_sessions WHERE owner_user_id = :owner_user_id)
+        """),
+        {"owner_user_id": owner_user_id},
     )
     sessions_result = await session.execute(
-        text("DELETE FROM chat_sessions")
+        text("DELETE FROM chat_sessions WHERE owner_user_id = :owner_user_id"),
+        {"owner_user_id": owner_user_id},
     )
     return {
         "deleted_messages": int(messages_result.rowcount or 0),
         "deleted_sessions": int(sessions_result.rowcount or 0),
     }
-
 
 # ---------------------------------------------------------------------------
 # Helpers tại SQLAlchemy/asyncpg JSONB boundary.
