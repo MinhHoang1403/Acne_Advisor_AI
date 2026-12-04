@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import Sidebar from './components/Sidebar.jsx';
 import ChatWindow from './components/ChatWindow.jsx';
 import ProfileDialog from './components/ProfileDialog.jsx';
+import ConnectionStatus from './components/ConnectionStatus.jsx';
+import { resolveConnectionState } from './utils/connectionState.js';
 import {
   CONNECTION_STATES,
   HEALTH_TIMING,
@@ -826,6 +828,7 @@ export default function App() {
         loginAvailable={auth.loginAvailable}
         onLogin={handleLogin}
       />
+      <ConnectionStatus connectionState={resolveConnectionState(connectionStatus, backendOnline)} />
       {profileOpen && auth.user && (
         <ProfileDialog
           user={auth.user}

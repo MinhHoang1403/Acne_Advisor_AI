@@ -186,10 +186,12 @@ test('chat history titles are generated from the first user message only', () =>
   assert.doesNotMatch(app, /assistantMsgObj[\s\S]*title:/);
 });
 
-test('main top header is removed and stable status text lives in sidebar', () => {
+test('main top header is removed and stable status lives in the top-right badge', () => {
   const chatWindow = readSource('./ChatWindow.jsx');
   const sidebar = readSource('./Sidebar.jsx');
   const app = readSource('../App.jsx');
+  const statusBadge = readSource('./ConnectionStatus.jsx');
+  const connectionState = readSource('../utils/connectionState.js');
   const styles = readSource('../styles.css');
   const layoutStyles = styles.slice(styles.indexOf('Empty state, brand, fallback popover, and title'));
   const messageStyles = styles.slice(styles.indexOf('Composer focus and message hierarchy'));
@@ -199,12 +201,13 @@ test('main top header is removed and stable status text lives in sidebar', () =>
   assert.doesNotMatch(sidebar, /Hệ thống đang hoạt động ổn định/);
   assert.doesNotMatch(app, /Đang kiểm tra kết nối backend/);
   assert.doesNotMatch(sidebar, /Đang kiểm tra kết nối backend/);
-  assert.match(sidebar, /Đang hoạt động/);
-  assert.match(sidebar, /Đang chờ kết nối/);
-  assert.match(sidebar, /compactConnectionLabel/);
-  assert.match(sidebar, /connectionState === 'connected'\) return 'Đang hoạt động'/);
-  assert.match(sidebar, /return 'Đang chờ kết nối'/);
+  assert.match(connectionState, /connectionState === 'connected'\) return 'Đang hoạt động'/);
+  assert.match(connectionState, /return 'Đang chờ kết nối'/);
+  assert.match(statusBadge, /compactConnectionLabel/);
+  assert.match(app, /<ConnectionStatus connectionState=/);
+  assert.doesNotMatch(sidebar, /sidebar-footer/);
   assert.match(sidebar, /!isConnectionPending/);
+  assert.match(styles, /\.connection-status\s*{[^}]*position: fixed;[^}]*right: 16px;/s);
   assert.match(sidebar, /Acne Advisor AI/);
   assert.doesNotMatch(sidebar, /sidebar-brand-mark/);
   assert.doesNotMatch(sidebar, /Thông tin tham khảo/);
@@ -214,4 +217,13 @@ test('main top header is removed and stable status text lives in sidebar', () =>
   assert.match(styles, /\.sidebar-reopen-btn/);
   assert.match(styles, /\.sidebar-brand-mark,[\s\S]*?display: none;/);
   assert.match(messageStyles, /\.sidebar-offline-banner-checking,[\s\S]*?display: none;/);
+});
+
+test('narrow composer keeps a compact row layout and the guest quota sits under the login button', () => {
+  const styles = readSource('../styles.css');
+  const sidebar = readSource('./Sidebar.jsx');
+
+  assert.doesNotMatch(styles, /\.chat-input-actions\s*{[^}]*flex-direction: column;/s);
+  assert.match(styles, /\.chat-composer-row\s*{[^}]*flex-direction: row;[^}]*flex-wrap: wrap;/s);
+  assert.ok(sidebar.indexOf('sidebar-login-btn') < sidebar.indexOf('sidebar-guest-quota'));
 });

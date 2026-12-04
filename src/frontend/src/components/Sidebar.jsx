@@ -1,15 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
-
-const PENDING_CONNECTION_STATES = new Set(['checking', 'recovering']);
+import {
+  PENDING_CONNECTION_STATES,
+  compactConnectionLabel,
+  resolveConnectionState,
+} from '../utils/connectionState.js';
 
 function initialsOf(name) {
-  const words = String(name || '').trim().split(/s+/).filter(Boolean);
+  const words = String(name || '').trim().split(/\s+/).filter(Boolean);
   if (words.length === 0) return '?';
   const letters = words.length === 1 ? words[0].slice(0, 2) : words[0][0] + words[words.length - 1][0];
   return letters.toUpperCase();
 }
 
-// Khu vực tài khoản cuối sidebar: khách thấy nút "Đăng nhập" kèm số câu còn lại;
+// Khu vực tài khoản cuối sidebar: khách thấy nút "Đăng nhập", bên dưới là số câu còn lại;
 // người đã đăng nhập thấy ảnh đại diện + tên, bấm vào để mở hồ sơ cá nhân.
 function AccountPanel({ auth, onLogin, onOpenProfile }) {
   const [avatarFailed, setAvatarFailed] = useState(false);
@@ -43,11 +46,6 @@ function AccountPanel({ auth, onLogin, onOpenProfile }) {
   const guest = auth.guest;
   return (
     <div className="sidebar-guest">
-      {guest && (
-        <p className="sidebar-guest-quota">
-          Chế độ khách · còn {guest.questions_remaining}/{guest.question_limit} câu hỏi
-        </p>
-      )}
       <button
         type="button"
         className="sidebar-login-btn"
@@ -57,14 +55,13 @@ function AccountPanel({ auth, onLogin, onOpenProfile }) {
       >
         Đăng nhập
       </button>
+      {guest && (
+        <p className="sidebar-guest-quota">
+          Chế độ khách · còn {guest.questions_remaining}/{guest.question_limit} câu hỏi
+        </p>
+      )}
     </div>
   );
-}
-
-function compactConnectionLabel(connectionState) {
-  if (connectionState === 'connected') return 'Đang hoạt động';
-  if (connectionState === 'degraded') return 'Kết nối hạn chế';
-  return 'Đang chờ kết nối';
 }
 
 export default function Sidebar({
@@ -99,7 +96,7 @@ export default function Sidebar({
     .filter((s) => !s.hidden && (!historyHiddenAt || s.createdAt > historyHiddenAt))
     .sort((a, b) => b.updatedAt - a.updatedAt);
   const hasVisibleStoredSessions = sessions.some((s) => !s.hidden);
-  const connectionState = connectionStatus?.state || (backendOnline ? 'connected' : 'disconnected');
+  const connectionState = resolveConnectionState(connectionStatus, backendOnline);
   const isConnectionPending = PENDING_CONNECTION_STATES.has(connectionState);
   const showConnectionBanner = connectionState !== 'connected' && !isConnectionPending;
   const connectionBannerClass = `sidebar-offline-banner sidebar-offline-banner-${connectionState}`;
@@ -399,10 +396,6 @@ export default function Sidebar({
         </div>
       )}
       <AccountPanel auth={auth} onLogin={onLogin} onOpenProfile={onOpenProfile} />
-      <div className="sidebar-footer">
-        <span className={`sidebar-footer-dot sidebar-footer-dot-${connectionState}`} />
-        <span>{compactStatusLabel}</span>
-      </div>
     </aside>
   );
 }
