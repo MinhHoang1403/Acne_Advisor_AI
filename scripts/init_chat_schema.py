@@ -1,12 +1,18 @@
 #!/usr/bin/env python3
-"""Tạo chat tables/indexes trong PostgreSQL theo cách idempotent.
+"""Tạo bảng chat, người dùng và phiên đăng nhập trong PostgreSQL theo cách idempotent.
 
 Mọi statement dùng ``IF NOT EXISTS``; script không drop table hay xóa row. Đây là
 schema initializer có side effect, không phải readiness check read-only.
+
+Đoạn chat cũ (trước khi có đăng nhập) có ``owner_user_id`` NULL nên không ai xem
+được. Sau khi đăng nhập lần đầu, chủ dự án có thể gán chúng cho tài khoản của mình:
+
+    python scripts/init_chat_schema.py --assign-legacy-to email@example.com
 """
 
 from __future__ import annotations
 
+import argparse
 import asyncio
 import logging
 import os
@@ -85,7 +91,86 @@ CREATE INDEX IF NOT EXISTS idx_chat_sessions_hidden
 """
 
 
-async def main() -> int:
+# Người dùng đăng nhập bằng Google; ``google_sub`` là định danh ổn định do Google cấp.
+CREATE_APP_USERS = """
+CREATE TABLE IF NOT EXISTS app_users (
+    id              TEXT        PRIMARY KEY,
+    google_sub      TEXT        NOT NULL UNIQUE,
+    email           TEXT,
+    google_name     TEXT,
+    display_name    TEXT        NOT NULL,
+    avatar_url      TEXT,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    last_login_at   TIMESTAMPTZ
+);
+"""
+
+# Phiên đăng nhập phía server; ``id`` là SHA-256 của token trong cookie.
+CREATE_AUTH_SESSIONS = """
+CREATE TABLE IF NOT EXISTS auth_sessions (
+    id              TEXT        PRIMARY KEY,
+    user_id         TEXT        NOT NULL REFERENCES app_users(id) ON DELETE CASCADE,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    expires_at      TIMESTAMPTZ NOT NULL
+);
+"""
+
+# Khách chỉ có bộ đếm câu hỏi; nội dung chat của khách không lưu PostgreSQL.
+CREATE_GUEST_VISITORS = """
+CREATE TABLE IF NOT EXISTS guest_visitors (
+    id              TEXT        PRIMARY KEY,
+    question_count  INTEGER     NOT NULL DEFAULT 0,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+"""
+
+# Hạn mức câu hỏi khách theo IP (đã băm HMAC) mỗi ngày UTC, chống lách bằng xóa cookie.
+CREATE_GUEST_IP_USAGE = """
+CREATE TABLE IF NOT EXISTS guest_ip_usage (
+    ip_hash         TEXT        NOT NULL,
+    usage_day       TEXT        NOT NULL,
+    question_count  INTEGER     NOT NULL DEFAULT 0,
+    PRIMARY KEY (ip_hash, usage_day)
+);
+"""
+
+ADD_CHAT_SESSION_OWNER = """
+ALTER TABLE chat_sessions
+    ADD COLUMN IF NOT EXISTS owner_user_id TEXT REFERENCES app_users(id) ON DELETE CASCADE;
+"""
+
+CREATE_INDEX_SESSIONS_OWNER = """
+CREATE INDEX IF NOT EXISTS idx_chat_sessions_owner_updated
+    ON chat_sessions (owner_user_id, updated_at DESC);
+"""
+
+CREATE_INDEX_AUTH_SESSIONS_USER = """
+CREATE INDEX IF NOT EXISTS idx_auth_sessions_user_id
+    ON auth_sessions (user_id);
+"""
+
+ASSIGN_LEGACY_SESSIONS = """
+UPDATE chat_sessions
+SET owner_user_id = (SELECT id FROM app_users WHERE lower(email) = lower(:email))
+WHERE owner_user_id IS NULL
+  AND EXISTS (SELECT 1 FROM app_users WHERE lower(email) = lower(:email))
+"""
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument(
+        "--assign-legacy-to",
+        metavar="EMAIL",
+        help="Gán các đoạn chat chưa có chủ cho tài khoản đã đăng nhập với email này.",
+    )
+    return parser.parse_args(argv)
+
+
+async def main(argv: list[str] | None = None) -> int:
+    args = parse_args(argv)
     logger.info("=" * 60)
     logger.info("Chat History Schema Initialisation")
     logger.info("=" * 60)
@@ -117,6 +202,22 @@ async def main() -> int:
             await conn.execute(text(CREATE_INDEX_SESSIONS_UPDATED))
             await conn.execute(text(CREATE_INDEX_SESSIONS_HIDDEN))
             logger.info("✓ Indexes ready.")
+
+            logger.info("Creating auth tables (IF NOT EXISTS)...")
+            await conn.execute(text(CREATE_APP_USERS))
+            await conn.execute(text(CREATE_AUTH_SESSIONS))
+            await conn.execute(text(CREATE_GUEST_VISITORS))
+            await conn.execute(text(CREATE_GUEST_IP_USAGE))
+            await conn.execute(text(ADD_CHAT_SESSION_OWNER))
+            await conn.execute(text(CREATE_INDEX_SESSIONS_OWNER))
+            await conn.execute(text(CREATE_INDEX_AUTH_SESSIONS_USER))
+            logger.info("✓ Auth tables and chat ownership column ready.")
+
+            if args.assign_legacy_to:
+                result = await conn.execute(
+                    text(ASSIGN_LEGACY_SESSIONS), {"email": args.assign_legacy_to.strip()}
+                )
+                logger.info("✓ Assigned %d legacy chat sessions.", result.rowcount or 0)
 
         logger.info("=" * 60)
         logger.info("✅ Chat history schema initialisation completed successfully.")

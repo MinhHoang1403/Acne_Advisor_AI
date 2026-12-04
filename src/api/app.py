@@ -13,11 +13,10 @@ import math
 import os
 import time
 import uuid
-from datetime import datetime, timezone
 from typing import Any, Optional
 
 from dotenv import load_dotenv
-from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Response
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 
@@ -48,8 +47,16 @@ from src.api.schemas import (
     RenameResponse,
     RetrieveResponse,
     SessionResponse,
-    SyncRequest,
-    SyncResponse,
+)
+from src.api.auth_routes import router as auth_router
+from src.auth import guest_transcript
+from src.auth.identity import (
+    Principal,
+    get_chat_principal,
+    release_guest_question,
+    require_user,
+    reserve_guest_question,
+    verify_csrf,
 )
 from src.agent.source_presentation import build_source_metadata, display_names_for_sources
 from src.agent.stream_events import bind_chat_stream_queue, reset_chat_stream_scope
@@ -160,8 +167,11 @@ app = FastAPI(
         "REST API for Acne Advisor AI, a Vietnamese evidence-grounded acne "
         "information and advisory assistant using bounded Agentic RAG"
     ),
-    version="0.1.0"
+    version="0.1.0",
+    # Mọi request thay đổi trạng thái đều qua kiểm tra CSRF (header tùy biến + Origin).
+    dependencies=[Depends(verify_csrf)],
 )
+app.include_router(auth_router)
 
 # CORS middleware
 app.add_middleware(
@@ -333,8 +343,8 @@ def _chat_db_timeout() -> float:
     return min(10.0, max(0.01, value)) if math.isfinite(value) else 2.0
 
 
-async def _load_recent_history_from_db(session_id: str) -> list[dict[str, str]]:
-    """Nạp history gần nhất khi client không gửi history của session."""
+async def _load_recent_history_from_db(session_id: str, owner_user_id: str) -> list[dict[str, str]]:
+    """Nạp history gần nhất của phiên thuộc ``owner_user_id`` khi client không gửi history."""
     if MAX_CONVERSATION_HISTORY_MESSAGES <= 0:
         return []
     from src.database.repositories import chat_history as repo
@@ -348,6 +358,7 @@ async def _load_recent_history_from_db(session_id: str) -> list[dict[str, str]]:
             messages = await repo.get_recent_messages(
                 session=db_session,
                 session_id=session_id,
+                owner_user_id=owner_user_id,
                 limit=MAX_CONVERSATION_HISTORY_MESSAGES,
             )
         return [
@@ -375,8 +386,12 @@ def _request_payload_hash(request: ChatRequest) -> str:
     return hashlib.sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
 
 
-async def _load_completed_request(request: ChatRequest) -> ChatResponse | None:
-    """Replay a persisted logical turn; never generate a different answer for its ID."""
+async def _load_completed_request(request: ChatRequest, owner_user_id: str) -> ChatResponse | None:
+    """Replay a persisted logical turn; never generate a different answer for its ID.
+
+    Chỉ phát lại lượt chat thuộc chính tài khoản đang gọi; ``request_id`` đã được tài
+    khoản khác dùng bị coi là xung đột mà không lộ nội dung.
+    """
     if request.request_id is None:
         return None
     from src.database.repositories import chat_history as repo
@@ -394,6 +409,8 @@ async def _load_completed_request(request: ChatRequest) -> ChatResponse | None:
         await session.close()
     if not messages:
         return None
+    if any(row.get("owner_user_id") != owner_user_id for row in messages):
+        raise HTTPException(409, detail={"code": "request_id_conflict", "message": "Mã yêu cầu đã được sử dụng cho một lượt chat khác."})
     by_role = {row["role"]: row for row in messages}
     user = by_role.get("user") or {}
     assistant = by_role.get("assistant") or {}
@@ -419,39 +436,6 @@ async def _load_completed_request(request: ChatRequest) -> ChatResponse | None:
         source_metadata=metadata.get("source_metadata") or [],
         metadata=ChatMetadata.model_validate({**metadata, "replayed": True}),
     )
-
-
-async def _delete_app_redis_cache_keys() -> tuple[int, list[str]]:
-    """Delete only Acne Advisor AI answer-cache keys; never FLUSHALL."""
-    from src.cache.redis_cache import get_redis
-
-    patterns = ["cache:answer:*"]
-    deleted = 0
-    try:
-        redis = await get_redis()
-        if redis is None:
-            return 0, patterns
-
-        # Xóa cache Redis theo chế độ fail-open vì PostgreSQL đã commit thành công;
-        # nếu Redis lỗi tạm thời cũng không làm mất trạng thái hoặc trả 500 sai lệch.
-        for pattern in patterns:
-            cursor = 0
-            while True:
-                cursor, keys = await redis.scan(
-                    cursor=cursor,
-                    match=pattern,
-                    count=500,
-                )
-                if keys:
-                    deleted += int(await redis.delete(*keys))
-                if cursor == 0:
-                    break
-    except Exception as exc:
-        logger.warning(
-            "Redis cache cleanup failed open: error_type=%s",
-            exc.__class__.__name__,
-        )
-    return deleted, patterns
 
 
 # --- Endpoints ---
@@ -616,8 +600,12 @@ def _display_name_for_model(model_id: str) -> str:
     }
     return aliases.get(model_id, model_id)
 
-def _acquire_chat_turn_lock(request: ChatRequest) -> tuple[str, str]:
-    """Chuẩn hóa đầu vào, kiểm tra giới hạn độ dài và khóa chống gửi trùng phiên/request."""
+def _acquire_chat_turn_lock(request: ChatRequest, principal: Principal) -> tuple[str, str, str]:
+    """Chuẩn hóa đầu vào, kiểm tra giới hạn độ dài và khóa chống gửi trùng phiên/request.
+
+    Khóa phiên gắn với chủ sở hữu nên người khác gửi cùng ``session_id`` không chặn được
+    lượt chat của tài khoản này.
+    """
 
     request_id = str(request.request_id or uuid.uuid4())
     request.message = repair_mojibake(request.message)
@@ -643,7 +631,8 @@ def _acquire_chat_turn_lock(request: ChatRequest) -> tuple[str, str]:
         )
 
     session_id = request.session_id or str(uuid.uuid4())[:12]
-    if session_id in active_requests or request_id in active_request_ids:
+    lock_key = f"{principal.owner_key}:{session_id}"
+    if lock_key in active_requests or request_id in active_request_ids:
         raise HTTPException(
             status_code=409,
             detail={
@@ -652,44 +641,101 @@ def _acquire_chat_turn_lock(request: ChatRequest) -> tuple[str, str]:
             },
         )
 
-    active_requests.add(session_id)
+    active_requests.add(lock_key)
     active_request_ids.add(request_id)
-    return request_id, session_id
+    return request_id, session_id, lock_key
+
+
+async def _authorize_chat_session(principal: Principal, session_id: Optional[str]) -> None:
+    """Chặn tài khoản ghi/đọc tiếp vào phiên của người khác (trả 404, không lộ sự tồn tại).
+
+    Lỗi DB không chặn lượt chat: mọi thao tác DB phía sau đều lọc theo chủ sở hữu.
+    """
+    if principal.kind != "user" or not session_id:
+        return
+    from src.database.repositories import chat_history as repo
+
+    db_session = await _get_db_session()
+    if db_session is None:
+        return
+    try:
+        async with asyncio.timeout(_chat_db_timeout()), db_session.begin():
+            exists, owner = await repo.get_session_owner(db_session, session_id)
+    except Exception as exc:
+        logger.warning("Session ownership check unavailable: error_type=%s", exc.__class__.__name__)
+        return
+    finally:
+        await db_session.close()
+    if exists and owner != principal.user_id:
+        raise HTTPException(status_code=404, detail={"code": "session_not_found", "message": "Không tìm thấy đoạn chat."})
 
 
 @app.post("/chat", response_model=ChatResponse, response_model_exclude_none=True)
-async def chat_endpoint(request: ChatRequest):
+async def chat_endpoint(
+    request: ChatRequest,
+    http_request: Request,
+    principal: Principal = Depends(get_chat_principal),
+):
     """
     Main chat endpoint to interact with the LangGraph Agent.
     After the agent responds, awaits persistence of the user message and
     assistant response to PostgreSQL. Persistence errors remain non-fatal.
+    Khách bị giới hạn số câu ở server; chat của khách không lưu PostgreSQL.
     """
-    request_id, session_id = _acquire_chat_turn_lock(request)
-    return await _execute_locked_chat_turn(
-        request,
-        request_id=request_id,
-        session_id=session_id,
-    )
+    await _authorize_chat_session(principal, request.session_id)
+    request_id, session_id, lock_key = _acquire_chat_turn_lock(request, principal)
+    reservation = None
+    try:
+        reservation = await reserve_guest_question(principal, http_request)
+        response = await _execute_locked_chat_turn(
+            request,
+            principal=principal,
+            request_id=request_id,
+            session_id=session_id,
+            lock_key=lock_key,
+        )
+    except BaseException:
+        await release_guest_question(reservation)
+        active_request_ids.discard(request_id)
+        active_requests.discard(lock_key)
+        raise
+    return response
 
 
 @app.post("/chat/stream")
-async def chat_stream_endpoint(request: ChatRequest, background_tasks: BackgroundTasks):
+async def chat_stream_endpoint(
+    request: ChatRequest,
+    http_request: Request,
+    background_tasks: BackgroundTasks,
+    principal: Principal = Depends(get_chat_principal),
+):
     """SSE endpoint phát trực tiếp tiến độ từng chặng và luồng văn bản sinh thời gian thực.
 
     Vẫn giữ nguyên 100% quy trình hậu kiểm ``answer_verifier``, lưu lịch sử PostgreSQL
     và exact cache Redis trước khi phát sự kiện ``complete`` cuối cùng.
+    Lượt của khách được giữ chỗ trước khi stream và hoàn lại nếu không tạo được câu trả lời.
     """
 
-    request_id, session_id = _acquire_chat_turn_lock(request)
+    await _authorize_chat_session(principal, request.session_id)
+    request_id, session_id, lock_key = _acquire_chat_turn_lock(request, principal)
+    try:
+        reservation = await reserve_guest_question(principal, http_request)
+    except BaseException:
+        active_request_ids.discard(request_id)
+        active_requests.discard(lock_key)
+        raise
     lock_released = False
+    turn_completed = False
 
-    def _release_stream_locks() -> None:
+    async def _release_stream_locks() -> None:
         nonlocal lock_released
         if lock_released:
             return
         lock_released = True
         active_request_ids.discard(request_id)
-        active_requests.discard(session_id)
+        active_requests.discard(lock_key)
+        if not turn_completed:
+            await release_guest_question(reservation)
 
     # Đảm bảo nhả khóa an toàn ngay cả khi client ngắt kết nối trước khi ASGI bắt đầu duyệt generator.
     background_tasks.add_task(_release_stream_locks)
@@ -698,15 +744,20 @@ async def chat_stream_endpoint(request: ChatRequest, background_tasks: Backgroun
         return f"event: {event_name}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
 
     async def _run_stream_worker(stream_queue: asyncio.Queue[dict[str, Any]]) -> ChatResponse:
+        nonlocal turn_completed
         # Gắn và khôi phục ContextVar hoàn toàn bên trong coroutine thường (không vắt qua yield).
         stream_token = bind_chat_stream_queue(stream_queue)
         try:
-            return await _execute_locked_chat_turn(
+            response = await _execute_locked_chat_turn(
                 request,
+                principal=principal,
                 request_id=request_id,
                 session_id=session_id,
+                lock_key=lock_key,
                 release_locks=False,
             )
+            turn_completed = True
+            return response
         finally:
             reset_chat_stream_scope(stream_token)
 
@@ -770,7 +821,7 @@ async def chat_stream_endpoint(request: ChatRequest, background_tasks: Backgroun
             if not worker_task.done():
                 worker_task.cancel()
                 await asyncio.gather(worker_task, return_exceptions=True)
-            _release_stream_locks()
+            await _release_stream_locks()
 
     return StreamingResponse(
         _event_stream(),
@@ -787,8 +838,10 @@ async def chat_stream_endpoint(request: ChatRequest, background_tasks: Backgroun
 async def _execute_locked_chat_turn(
     request: ChatRequest,
     *,
+    principal: Principal,
     request_id: str,
     session_id: str,
+    lock_key: str,
     release_locks: bool = True,
 ) -> ChatResponse:
     request_started = time.perf_counter()
@@ -797,7 +850,9 @@ async def _execute_locked_chat_turn(
 
     try:
         langfuse_handle = begin_langfuse_request(request_id)
-        replay = await _load_completed_request(request)
+        # Khách không có lịch sử trong PostgreSQL nên không phát lại hay nạp history từ DB.
+        is_user = principal.kind == "user"
+        replay = await _load_completed_request(request, principal.user_id) if is_user else None
         if replay is not None:
             return replay
         history = []
@@ -807,8 +862,8 @@ async def _execute_locked_chat_turn(
                     {"role": msg.role, "content": msg.content[:MAX_HISTORY_MESSAGE_CHARS]}
                     for msg in request.conversation_history[-MAX_CONVERSATION_HISTORY_MESSAGES:]
                 ]
-            elif request.session_id:
-                history = await _load_recent_history_from_db(session_id)
+            elif request.session_id and is_user:
+                history = await _load_recent_history_from_db(session_id, principal.user_id)
         logger.info(
             "Received chat request for session=%s, user_id_present=%s, message_chars=%d",
             session_id,
@@ -982,19 +1037,31 @@ async def _execute_locked_chat_turn(
         persistence_error_type = None
         persistence_started = time.perf_counter()
         try:
-            logger.debug("Persisting chat exchange for session %s", session_id)
-            # Persistence được await nhưng lỗi DB bị giữ ở nhánh best-effort,
-            # nên response Agent vẫn trả được khi PostgreSQL tạm thời lỗi.
-            await _persist_chat_to_db(
-                request_id=request_id,
-                session_id=session_id,
-                user_id=request.user_id,
-                user_message=request.message,
-                assistant_answer=answer_text,
-                sources=sources_list,
-                db_metadata=safe_db_metadata,
-            )
-            logger.debug("Chat exchange persisted for session %s", session_id)
+            if is_user:
+                logger.debug("Persisting chat exchange for session %s", session_id)
+                # Persistence được await nhưng lỗi DB bị giữ ở nhánh best-effort,
+                # nên response Agent vẫn trả được khi PostgreSQL tạm thời lỗi.
+                await _persist_chat_to_db(
+                    request_id=request_id,
+                    session_id=session_id,
+                    owner_user_id=principal.user_id,
+                    user_message=request.message,
+                    assistant_answer=answer_text,
+                    sources=sources_list,
+                    db_metadata=safe_db_metadata,
+                )
+                logger.debug("Chat exchange persisted for session %s", session_id)
+            else:
+                # Chat khách chỉ được giữ tạm (TTL ngắn) để chuyển vào tài khoản khi đăng nhập.
+                await guest_transcript.append_turn(
+                    guest_hash=principal.guest_hash,
+                    session_id=session_id,
+                    request_id=request_id,
+                    user_message=request.message,
+                    assistant_answer=answer_text,
+                    sources=sources_list,
+                    metadata=safe_db_metadata,
+                )
         except Exception as db_err:
             persistence_error_type = db_err.__class__.__name__
             logger.warning(
@@ -1129,13 +1196,13 @@ async def _execute_locked_chat_turn(
             langfuse_handle.close()
         if release_locks:
             active_request_ids.discard(request_id)
-            active_requests.discard(session_id)
+            active_requests.discard(lock_key)
 
 
 async def _persist_chat_to_db(
     request_id: str,
     session_id: str,
-    user_id: Optional[str],
+    owner_user_id: str,
     user_message: str,
     assistant_answer: str,
     sources: list,
@@ -1159,13 +1226,15 @@ async def _persist_chat_to_db(
             # Create title from first 40 chars of user message
             title = user_message[:40] + ("..." if len(user_message) > 40 else "")
             
-            # Upsert session
-            await repo.create_or_update_session(
+            # Upsert session; phiên đã thuộc tài khoản khác thì từ chối ghi.
+            owned = await repo.create_or_update_session(
                 session=db_session,
                 session_id=session_id,
                 title=title,
-                user_id=user_id,
+                owner_user_id=owner_user_id,
             )
+            if not owned:
+                raise PermissionError("chat session belongs to another account")
             
             # Save user message
             await repo.save_message(
@@ -1203,34 +1272,41 @@ async def _persist_chat_to_db(
 
 
 # --- Chat History Endpoints ---
+# Mọi endpoint lịch sử bắt buộc đăng nhập và chỉ thao tác trên phiên của chính
+# người gọi; phiên của người khác được báo 404 như thể không tồn tại.
+
+
+def _session_not_found() -> HTTPException:
+    return HTTPException(status_code=404, detail={"code": "session_not_found", "message": "Không tìm thấy đoạn chat."})
+
 
 @app.get("/chat/sessions", response_model=list[SessionResponse])
 async def get_chat_sessions(
-    user_id: Optional[str] = None,
     include_hidden: bool = False,
+    principal: Principal = Depends(require_user),
 ):
-    """Get all chat sessions, sorted by updated_at DESC."""
+    """Danh sách đoạn chat của người đang đăng nhập, sorted by updated_at DESC."""
     from src.database.repositories import chat_history as repo
-    
+
     db_session = await _get_db_session()
     if db_session is None:
         raise HTTPException(status_code=503, detail="Database unavailable.")
-    
+
     try:
         async with db_session.begin():
             sessions = await repo.get_sessions(
                 session=db_session,
-                user_id=user_id,
+                owner_user_id=principal.user_id,
                 include_hidden=include_hidden,
             )
-        
+
         return [
             SessionResponse(
                 id=s["id"],
                 title=s["title"],
-                created_at=s["created_at"].isoformat() if s.get("created_at") else "",
-                updated_at=s["updated_at"].isoformat() if s.get("updated_at") else "",
-                hidden=s.get("hidden", False),
+                created_at=s["created_at"].isoformat() if hasattr(s.get("created_at"), "isoformat") else str(s.get("created_at") or ""),
+                updated_at=s["updated_at"].isoformat() if hasattr(s.get("updated_at"), "isoformat") else str(s.get("updated_at") or ""),
+                hidden=bool(s.get("hidden", False)),
             )
             for s in sessions
         ]
@@ -1242,17 +1318,18 @@ async def get_chat_sessions(
 
 
 @app.delete("/chat/sessions", response_model=ClearChatHistoryResponse)
-async def delete_all_chat_sessions():
+async def delete_all_chat_sessions(principal: Principal = Depends(require_user)):
     """
-    Delete all persisted chat history and app-owned Redis answer cache.
+    Xóa toàn bộ lịch sử chat của người đang đăng nhập.
 
     Safety:
-    - Deletes chat_messages and chat_sessions rows only.
+    - Chỉ xóa chat_messages/chat_sessions của chính tài khoản này.
     - Does not drop tables.
     - Does not touch Qdrant, Neo4j, ingestion data, or indexed knowledge stores.
-    - Deletes Redis keys only under the app answer-cache prefix.
+    - Không xóa answer cache Redis dùng chung (cache không chứa danh tính người dùng).
     """
-    if active_requests:
+    owner_prefix = f"{principal.owner_key}:"
+    if any(key.startswith(owner_prefix) for key in active_requests):
         raise HTTPException(409, detail={"code": "request_in_progress", "message": "Vui lòng chờ lượt chat đang xử lý hoàn tất trước khi xóa lịch sử."})
     from src.database.repositories import chat_history as repo
 
@@ -1262,16 +1339,12 @@ async def delete_all_chat_sessions():
 
     try:
         async with db_session.begin():
-            counts = await repo.delete_all_chat_history(session=db_session)
-
-        deleted_redis_keys, patterns = await _delete_app_redis_cache_keys()
+            counts = await repo.delete_user_chat_history(session=db_session, owner_user_id=principal.user_id)
 
         return ClearChatHistoryResponse(
             ok=True,
             deleted_sessions=counts["deleted_sessions"],
             deleted_messages=counts["deleted_messages"],
-            deleted_redis_keys=deleted_redis_keys,
-            redis_key_patterns=patterns,
         )
     except Exception as exc:
         _log_error_type("Failed to delete chat history:", exc)
@@ -1285,34 +1358,40 @@ async def get_chat_messages(
     session_id: str,
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
+    principal: Principal = Depends(require_user),
 ):
-    """Get messages for a specific chat session."""
+    """Get messages for a specific chat session của chính người gọi."""
     from src.database.repositories import chat_history as repo
-    
+
     db_session = await _get_db_session()
     if db_session is None:
         raise HTTPException(status_code=503, detail="Database unavailable.")
-    
+
     try:
         async with db_session.begin():
             messages = await repo.get_messages(
                 session=db_session,
                 session_id=session_id,
+                owner_user_id=principal.user_id,
                 limit=limit,
                 offset=offset,
             )
-        
+        if messages is None:
+            raise _session_not_found()
+
         return [
             MessageResponse(
                 id=m.get("id"),
                 role=m["role"],
                 content=m["content"],
-                sources=m.get("sources"),
-                metadata=m.get("metadata"),
-                created_at=m["created_at"].isoformat() if m.get("created_at") else None,
+                sources=_decode_json_field(m.get("sources")),
+                metadata=_decode_json_field(m.get("metadata")),
+                created_at=m["created_at"].isoformat() if hasattr(m.get("created_at"), "isoformat") else m.get("created_at"),
             )
             for m in messages
         ]
+    except HTTPException:
+        raise
     except Exception as e:
         _log_error_type("Error fetching messages:", e)
         raise HTTPException(status_code=500, detail="Failed to fetch messages.")
@@ -1320,31 +1399,46 @@ async def get_chat_messages(
         await db_session.close()
 
 
+def _decode_json_field(value: Any) -> Any:
+    """PostgreSQL JSONB trả dict/list; SQLite (test) trả chuỗi JSON."""
+    if isinstance(value, str):
+        try:
+            return json.loads(value)
+        except ValueError:
+            return None
+    return value
+
+
 @app.patch("/chat/sessions/{session_id}/rename", response_model=RenameResponse)
-async def rename_chat_session(session_id: str, body: RenameRequest):
-    """Rename a chat session."""
+async def rename_chat_session(
+    session_id: str,
+    body: RenameRequest,
+    principal: Principal = Depends(require_user),
+):
+    """Rename a chat session của chính người gọi."""
     from src.database.repositories import chat_history as repo
-    
+
     body.title = repair_mojibake(body.title)
 
     if not body.title or not body.title.strip():
         raise HTTPException(status_code=400, detail="Title cannot be empty.")
-    
+
     db_session = await _get_db_session()
     if db_session is None:
         raise HTTPException(status_code=503, detail="Database unavailable.")
-    
+
     try:
         async with db_session.begin():
             updated = await repo.rename_session(
                 session=db_session,
                 session_id=session_id,
+                owner_user_id=principal.user_id,
                 title=body.title.strip(),
             )
-        
+
         if not updated:
-            raise HTTPException(status_code=404, detail="Session not found.")
-        
+            raise _session_not_found()
+
         return {"status": "ok", "session_id": session_id, "title": body.title.strip()}
     except HTTPException:
         raise
@@ -1356,130 +1450,33 @@ async def rename_chat_session(session_id: str, body: RenameRequest):
 
 
 @app.patch("/chat/sessions/{session_id}/hide", response_model=HideResponse)
-async def hide_chat_session(session_id: str):
+async def hide_chat_session(session_id: str, principal: Principal = Depends(require_user)):
     """
-    Hide a chat session by setting hidden=true.
+    Hide a chat session của chính người gọi by setting hidden=true.
     Does NOT delete any data from the database.
     """
     from src.database.repositories import chat_history as repo
-    
+
     db_session = await _get_db_session()
     if db_session is None:
         raise HTTPException(status_code=503, detail="Database unavailable.")
-    
+
     try:
         async with db_session.begin():
             updated = await repo.hide_session(
                 session=db_session,
                 session_id=session_id,
+                owner_user_id=principal.user_id,
             )
-        
+
         if not updated:
-            raise HTTPException(status_code=404, detail="Session not found.")
-        
+            raise _session_not_found()
+
         return {"status": "ok", "session_id": session_id, "hidden": True}
     except HTTPException:
         raise
     except Exception as e:
         _log_error_type("Error hiding session:", e)
         raise HTTPException(status_code=500, detail="Failed to hide session.")
-    finally:
-        await db_session.close()
-
-
-@app.post("/chat/sessions/sync", response_model=SyncResponse)
-async def sync_sessions(body: SyncRequest):
-    """
-    Bulk import sessions + messages from localStorage to PostgreSQL.
-    
-    Safety:
-    - Only imports sessions that don't already exist in DB.
-    - For sessions that already exist, merges NEW messages (dedup by message ID).
-    - Does NOT overwrite newer DB data with older localStorage data.
-    - Does NOT delete localStorage on the client side.
-    """
-    from src.database.repositories import chat_history as repo
-    
-    db_session = await _get_db_session()
-    if db_session is None:
-        raise HTTPException(status_code=503, detail="Database unavailable.")
-    
-    synced = 0
-    skipped = 0
-    errors = 0
-    
-    try:
-        async with db_session.begin():
-            for s_payload in body.sessions:
-                try:
-                    # Dùng savepoint riêng cho từng session để lỗi ở một session
-                    # chỉ rollback phần đó, không làm hỏng cả transaction sync.
-                    async with db_session.begin_nested():
-                        s_payload.title = repair_mojibake(s_payload.title)
-                        exists = await repo.session_exists(
-                            session=db_session,
-                            session_id=s_payload.id,
-                        )
-                        
-                        if not exists:
-                            # New session — create it
-                            await repo.create_or_update_session(
-                                session=db_session,
-                                session_id=s_payload.id,
-                                title=s_payload.title,
-                                hidden=s_payload.hidden,
-                            )
-                        
-                        # Get existing message IDs to avoid duplicates
-                        existing_msg_ids = await repo.get_message_ids_for_session(
-                            session=db_session,
-                            session_id=s_payload.id,
-                        )
-                        
-                        for idx, msg in enumerate(s_payload.messages):
-                            msg.content = repair_mojibake(msg.content)
-                            # Generate deterministic message ID from session+index
-                            # to avoid duplicates across multiple syncs
-                            msg_id = msg.id or f"{s_payload.id}_msg_{idx}"
-                            
-                            if msg_id in existing_msg_ids:
-                                continue  # Already exists, skip
-                            
-                            # Convert JS timestamp (ms) to datetime
-                            created_at = None
-                            if msg.created_at:
-                                try:
-                                    created_at = datetime.fromtimestamp(
-                                        msg.created_at / 1000, tz=timezone.utc
-                                    )
-                                except (ValueError, OSError):
-                                    created_at = None
-                            
-                            await repo.save_message(
-                                session=db_session,
-                                session_id=s_payload.id,
-                                role=msg.role,
-                                content=msg.content,
-                                message_id=msg_id,
-                                sources=msg.sources,
-                                metadata=msg.metadata,
-                                created_at=created_at,
-                            )
-                        
-                    synced += 1
-                    
-                except Exception as e:
-                    logger.warning(
-                        "Error syncing session %s: error_type=%s",
-                        s_payload.id,
-                        e.__class__.__name__,
-                    )
-                    errors += 1
-        
-        return SyncResponse(synced=synced, skipped=skipped, errors=errors)
-    
-    except Exception as e:
-        _log_error_type("Sync failed:", e)
-        raise HTTPException(status_code=500, detail="Sync failed.")
     finally:
         await db_session.close()

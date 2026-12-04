@@ -12,6 +12,19 @@ const STATUS_MESSAGES = {
 };
 
 const API_TIMEOUT_MS = 10000;
+const UNSAFE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+
+// Header chống CSRF: backend từ chối mọi request thay đổi trạng thái thiếu header này.
+// Trang web khác origin không thể tự gắn header tùy biến khi CORS không cho phép.
+export const CSRF_HEADER = 'X-Acne-CSRF';
+
+export function withAuthOptions(options = {}) {
+  const method = String(options.method || 'GET').toUpperCase();
+  const headers = new Headers(options.headers || {});
+  if (UNSAFE_METHODS.has(method)) headers.set(CSRF_HEADER, '1');
+  // Cookie phiên HttpOnly chỉ đi kèm request cùng origin (Nginx/Vite proxy `/api`).
+  return { ...options, method, headers, credentials: 'same-origin' };
+}
 const CHAT_TIMEOUT_MS = 225000;
 
 async function fetchWithTimeout(url, options = {}, timeoutMs = API_TIMEOUT_MS, consume = (response) => response) {
@@ -27,7 +40,7 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = API_TIMEOUT_MS, c
   }
 
   try {
-    const response = await fetch(url, { ...options, signal: controller.signal });
+    const response = await fetch(url, { ...withAuthOptions(options), signal: controller.signal });
     return await consume(response);
   } catch (error) {
     if (controller.signal.aborted && !parentSignal?.aborted) {
@@ -42,7 +55,10 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = API_TIMEOUT_MS, c
   }
 }
 
-async function fetchJson(url, options = {}, timeoutMs = API_TIMEOUT_MS) {
+// Các mã lỗi mà thông điệp tiếng Việt từ backend an toàn để hiển thị nguyên văn.
+const BACKEND_MESSAGE_STATUSES = new Set([400, 401, 403, 404, 409, 422]);
+
+export async function fetchJson(url, options = {}, timeoutMs = API_TIMEOUT_MS) {
   return fetchWithTimeout(url, options, timeoutMs, async (response) => {
     if (!response.ok) throw await parseApiError(response);
     try {
@@ -69,7 +85,7 @@ export async function parseApiError(response, fallbackPrefix = 'Lỗi server') {
 
   const backendMessage = typeof detail === 'object' && detail?.message ? detail.message : null;
   let message = STATUS_MESSAGES[response.status] || `${fallbackPrefix}: ${response.status}`;
-  if ((response.status === 400 || response.status === 409 || response.status === 422) && backendMessage) {
+  if (BACKEND_MESSAGE_STATUSES.has(response.status) && backendMessage) {
     message = backendMessage;
   } else if (response.status === 409) {
     message = 'Yêu cầu trước đang được xử lý hoặc xung đột trạng thái. Vui lòng thử lại sau giây lát.';
@@ -249,7 +265,7 @@ export async function streamChatMessage({
             const status = Number(frame.data?.status) || 500;
             const detailMsg = frame.data?.detail?.message;
             const err = new Error(
-              (status === 400 || status === 409 || status === 422) && detailMsg
+              BACKEND_MESSAGE_STATUSES.has(status) && detailMsg
                 ? detailMsg
                 : STATUS_MESSAGES[status] || detailMsg || 'Backend không thể xử lý yêu cầu. Vui lòng thử lại.',
             );
@@ -373,21 +389,6 @@ export async function fetchModels() {
 }
 
 /**
- * Lấy chat session summaries từ backend.
- * @param {string|null} userId
- * @param {boolean} includeHidden
- * @returns {Promise<Array>}
- */
-export async function fetchSessions(userId = null, includeHidden = false) {
-  const params = new URLSearchParams();
-  if (userId) params.set('user_id', userId);
-  if (includeHidden) params.set('include_hidden', 'true');
-
-  const data = await fetchJson(buildApiUrl(`/chat/sessions?${params.toString()}`));
-  return normalizeListResponse(data);
-}
-
-/**
  * Lấy messages của một session cụ thể.
  * @param {string} sessionId
  * @returns {Promise<Array>}
@@ -396,7 +397,7 @@ export async function fetchMessages(sessionId) {
   const messages = [];
   const pageSize = 200;
   while (true) {
-    const data = await fetchJson(buildApiUrl(`/chat/sessions/${sessionId}/messages?limit=${pageSize}&offset=${messages.length}`));
+    const data = await fetchJson(buildApiUrl(`/chat/sessions/${encodeURIComponent(sessionId)}/messages?limit=${pageSize}&offset=${messages.length}`));
     const page = normalizeListResponse(data);
     messages.push(...page);
     if (page.length < pageSize) return messages;
@@ -410,7 +411,7 @@ export async function fetchMessages(sessionId) {
  * @returns {Promise<Object>}
  */
 export async function renameSession(sessionId, title) {
-  return fetchJson(buildApiUrl(`/chat/sessions/${sessionId}/rename`), {
+  return fetchJson(buildApiUrl(`/chat/sessions/${encodeURIComponent(sessionId)}/rename`), {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ title }),
@@ -423,13 +424,13 @@ export async function renameSession(sessionId, title) {
  * @returns {Promise<Object>}
  */
 export async function hideSession(sessionId) {
-  return fetchJson(buildApiUrl(`/chat/sessions/${sessionId}/hide`), {
+  return fetchJson(buildApiUrl(`/chat/sessions/${encodeURIComponent(sessionId)}/hide`), {
     method: 'PATCH',
   });
 }
 
 /**
- * Xóa chat history persisted và answer cache do ứng dụng sở hữu.
+ * Xóa toàn bộ lịch sử chat của tài khoản đang đăng nhập (không đụng tài khoản khác).
  * @returns {Promise<Object>} deletion counts
  */
 export async function deleteAllChatSessions() {
@@ -437,3 +438,17 @@ export async function deleteAllChatSessions() {
     method: 'DELETE',
   });
 }
+/**
+ * Lấy danh sách đoạn chat của người đang đăng nhập (backend tự lọc theo cookie phiên).
+ * @param {boolean} includeHidden
+ * @returns {Promise<Array>}
+ */
+export async function fetchSessions(includeHidden = false) {
+  const params = new URLSearchParams();
+  if (includeHidden) params.set('include_hidden', 'true');
+
+  const data = await fetchJson(buildApiUrl(`/chat/sessions?${params.toString()}`));
+  return normalizeListResponse(data);
+}
+
+

@@ -2889,3 +2889,237 @@ summary:focus-visible {
     scroll-behavior: auto !important;
   }
 }
+
+/* --- Tài khoản & chế độ khách ------------------------------------------------ */
+.sidebar-account,
+.sidebar-guest {
+  width: var(--sidebar-width);
+  flex-shrink: 0;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 10px 12px 0;
+}
+
+.sidebar-account {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 12px 0;
+  width: calc(var(--sidebar-width) - 24px);
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text-main);
+  text-align: left;
+  cursor: pointer;
+}
+
+.sidebar-account:hover {
+  background: var(--panel-muted);
+  border-color: var(--border-subtle);
+}
+
+.sidebar-account-avatar {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  object-fit: cover;
+}
+
+.sidebar-account-initials {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.sidebar-account-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.sidebar-account-name,
+.sidebar-account-email {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.sidebar-account-name {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.sidebar-account-email {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.sidebar-guest-quota {
+  margin: 0 4px 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.sidebar-login-btn,
+.guest-limit-login {
+  border: 0;
+  border-radius: 10px;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sidebar-login-btn {
+  width: 100%;
+  padding: 10px 14px;
+}
+
+.sidebar-login-btn:disabled,
+.guest-limit-login:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.guest-limit-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: min(var(--chat-width), calc(100% - 32px));
+  margin: 0 auto 8px;
+  padding: 10px 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--text-main);
+  font-size: 13px;
+  box-sizing: border-box;
+}
+
+.guest-limit-login {
+  flex-shrink: 0;
+  padding: 8px 14px;
+}
+
+.profile-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(15, 23, 42, 0.35);
+}
+
+.profile-dialog {
+  width: min(420px, 100%);
+  padding: 20px;
+  border-radius: 16px;
+  background: var(--panel-bg);
+  box-shadow: var(--shadow-soft);
+}
+
+.profile-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.profile-avatar {
+  width: 48px;
+  height: 48px;
+  border-radius: 999px;
+  object-fit: cover;
+}
+
+.profile-title {
+  margin: 0;
+  font-size: 17px;
+}
+
+.profile-email {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.profile-close {
+  margin-left: auto;
+  align-self: flex-start;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.profile-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.profile-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.profile-input {
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  font: inherit;
+}
+
+.profile-hint,
+.profile-status {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.profile-status-error {
+  color: var(--danger);
+}
+
+.profile-actions {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 12px;
+}
+
+.profile-save,
+.profile-logout {
+  padding: 9px 16px;
+  border-radius: 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.profile-save {
+  border: 0;
+  background: var(--accent);
+  color: #fff;
+}
+
+.profile-save:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.profile-logout {
+  border: 1px solid var(--border-strong);
+  background: transparent;
+  color: var(--danger);
+}

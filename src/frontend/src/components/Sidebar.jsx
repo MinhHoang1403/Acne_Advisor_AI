@@ -2,6 +2,65 @@ import { useEffect, useRef, useState } from 'react';
 
 const PENDING_CONNECTION_STATES = new Set(['checking', 'recovering']);
 
+function initialsOf(name) {
+  const words = String(name || '').trim().split(/s+/).filter(Boolean);
+  if (words.length === 0) return '?';
+  const letters = words.length === 1 ? words[0].slice(0, 2) : words[0][0] + words[words.length - 1][0];
+  return letters.toUpperCase();
+}
+
+// Khu vực tài khoản cuối sidebar: khách thấy nút "Đăng nhập" kèm số câu còn lại;
+// người đã đăng nhập thấy ảnh đại diện + tên, bấm vào để mở hồ sơ cá nhân.
+function AccountPanel({ auth, onLogin, onOpenProfile }) {
+  const [avatarFailed, setAvatarFailed] = useState(false);
+  if (!auth || auth.status === 'loading') return null;
+
+  if (auth.user) {
+    const name = auth.user.display_name;
+    return (
+      <button type="button" className="sidebar-account" onClick={onOpenProfile} title="Thông tin cá nhân">
+        {auth.user.avatar_url && !avatarFailed ? (
+          <img
+            className="sidebar-account-avatar"
+            src={auth.user.avatar_url}
+            alt=""
+            referrerPolicy="no-referrer"
+            onError={() => setAvatarFailed(true)}
+          />
+        ) : (
+          <span className="sidebar-account-avatar sidebar-account-initials" aria-hidden="true">
+            {initialsOf(name)}
+          </span>
+        )}
+        <span className="sidebar-account-text">
+          <span className="sidebar-account-name">{name}</span>
+          {auth.user.email && <span className="sidebar-account-email">{auth.user.email}</span>}
+        </span>
+      </button>
+    );
+  }
+
+  const guest = auth.guest;
+  return (
+    <div className="sidebar-guest">
+      {guest && (
+        <p className="sidebar-guest-quota">
+          Chế độ khách · còn {guest.questions_remaining}/{guest.question_limit} câu hỏi
+        </p>
+      )}
+      <button
+        type="button"
+        className="sidebar-login-btn"
+        onClick={onLogin}
+        disabled={!auth.loginAvailable}
+        title={auth.loginAvailable ? 'Đăng nhập bằng tài khoản Google' : 'Đăng nhập Google chưa được cấu hình'}
+      >
+        Đăng nhập
+      </button>
+    </div>
+  );
+}
+
 function compactConnectionLabel(connectionState) {
   if (connectionState === 'connected') return 'Đang hoạt động';
   if (connectionState === 'degraded') return 'Kết nối hạn chế';
@@ -25,6 +84,9 @@ export default function Sidebar({
   onShowHistory,
   onDeleteAllSessions,
   onToggleSidebar,
+  auth = null,
+  onLogin,
+  onOpenProfile,
 }) {
   const [menuOpenForId, setMenuOpenForId] = useState(null);
   const [renamingId, setRenamingId] = useState(null);
@@ -336,6 +398,7 @@ export default function Sidebar({
           )}
         </div>
       )}
+      <AccountPanel auth={auth} onLogin={onLogin} onOpenProfile={onOpenProfile} />
       <div className="sidebar-footer">
         <span className={`sidebar-footer-dot sidebar-footer-dot-${connectionState}`} />
         <span>{compactStatusLabel}</span>
