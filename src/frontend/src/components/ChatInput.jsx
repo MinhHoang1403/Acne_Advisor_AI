@@ -15,6 +15,7 @@ export default function ChatInput({
   disabled = false,
 }) {
   const textareaRef = useRef(null);
+  const wasBusyRef = useRef(false);
   const [internalModelConfig, setInternalModelConfig] = useState(null);
   const modelConfig = externalModelConfig ?? internalModelConfig;
   const handleModelConfigChange = externalOnModelConfigChange || setInternalModelConfig;
@@ -30,6 +31,16 @@ export default function ChatInput({
     el.style.height = 'auto';
     el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
   }, [message]);
+
+  // Ô nhập bị khoá khi đang xử lý nên mất focus; trả focus khi xong để gõ tiếp câu sau.
+  // Chỉ làm với chuột/trackpad để không bật bàn phím ảo trên điện thoại.
+  useEffect(() => {
+    const busy = isLoading || disabled;
+    if (wasBusyRef.current && !busy && window.matchMedia?.('(pointer: fine)').matches) {
+      textareaRef.current?.focus();
+    }
+    wasBusyRef.current = busy;
+  }, [isLoading, disabled]);
 
   const handleKeyDown = (e) => {
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -99,7 +110,7 @@ export default function ChatInput({
                 <button
                   type="submit"
                   disabled={isLoading || isInvalid || disabled}
-                  className={`chat-send-btn ${!isInvalid && !isLoading ? 'chat-send-btn-active' : ''}`}
+                  className={`chat-send-btn ${!isInvalid && !isLoading && !disabled ? 'chat-send-btn-active' : ''}`}
                   aria-label="Gửi câu hỏi"
                   title="Gửi câu hỏi"
                 >

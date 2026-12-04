@@ -718,7 +718,10 @@ export default function App() {
           refreshAuth();
         }
         if (selectionAtSubmit !== selectionSequence.current) return false;
-        setError(err?.message || 'Backend không thể xử lý yêu cầu. Vui lòng thử lại.');
+        // Hết lượt khách đã có banner riêng phía trên ô nhập; không lặp lại thành hộp lỗi.
+        if (err?.code !== 'guest_limit_reached') {
+          setError(err?.message || 'Backend không thể xử lý yêu cầu. Vui lòng thử lại.');
+        }
 
         if (shouldTreatChatErrorAsDisconnected(err)) {
           const health = await checkBackendHealth({ timeoutMs: HEALTH_TIMING.timeoutMs });
