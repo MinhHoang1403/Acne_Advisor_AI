@@ -27,19 +27,7 @@ INFRA_FAILURE_REASONS = {"provider_unavailable", "retrieval_unavailable", "gener
 # Số ca liên tiếp lỗi hạ tầng (sau khi đã thử lại) thì dừng hẳn: thường là hết quota ngày
 # hoặc dịch vụ sập; chạy tiếp chỉ đốt thời gian và ghi ra bản ghi vô giá trị.
 MAX_CONSECUTIVE_INFRA_FAILURES = 3
-# "retry exhausted": lớp resilience của provider đã tự thử lại hết lượt (thường do 429/503)
-# và ném RetryExhaustedError không kèm mã HTTP; vẫn là lỗi tạm thời, cần thử lại cả ca.
-_TRANSIENT_MARKERS = (
-    "429", "500", "502", "503", "504", "resource_exhausted", "unavailable", "timeout", "retry exhausted",
-)
-
-
-def is_transient_failure(result: dict[str, Any], error: str | None) -> bool:
-    """Lỗi hạ tầng tạm thời (quota, quá tải, hết lượt thử) đáng thử lại cả ca."""
-
-    if result.get("fallback_reason_code") in INFRA_FAILURE_REASONS:
-        return True
-    return error is not None and any(marker in error.lower() for marker in _TRANSIENT_MARKERS)
+_TRANSIENT_MARKERS = ("429", "500", "502", "503", "504", "resource_exhausted", "unavailable", "timeout")
 
 
 def runtime_code_hash() -> str:
@@ -106,11 +94,11 @@ def context_texts(result: dict[str, Any]) -> list[str]:
     return texts
 
 
-def first_attempt_query(result: dict[str, Any], field: str) -> str | None:
-    """Truy vấn agent thực sự dùng ở lượt truy hồi đầu tiên (thu thập hoặc rerank)."""
+def first_acquisition_query(result: dict[str, Any]) -> str | None:
+    """Câu truy vấn song ngữ mà agent thực sự dùng ở lượt truy hồi đầu tiên."""
 
     for trace in result.get("retrieval_attempt_traces") or []:
-        query = str((trace or {}).get(field) or "").strip()
+        query = str((trace or {}).get("acquisition_query") or "").strip()
         if query:
             return query
     return None
@@ -135,8 +123,7 @@ def build_record(case: EvaluationCase, result: dict[str, Any], **extra: Any) -> 
         "retrieved_contexts": context_texts(result),
         "retrieval_context_ids": retrieval_ids,
         "generation_context_ids": generation_ids,
-        "acquisition_query": first_attempt_query(result, "acquisition_query"),
-        "rerank_query": first_attempt_query(result, "overall_rerank_query"),
+        "acquisition_query": first_acquisition_query(result),
         "retrieval_attempts": int(result.get("retrieval_attempt") or 0),
         "action": str(decision.get("action") or ""),
         "reason_code": str(decision.get("reason_code") or ""),
@@ -215,7 +202,10 @@ async def collect_records(
                 error = f"{type(exc).__name__}: {exc}"
             # Mọi lần thử (kể cả lần lỗi) đều đã gọi LLM nên phải tính vào cửa sổ RPM.
             calls.extend([time.perf_counter()] * (llm_call_count(result) if error is None else MAX_CALLS_PER_CASE))
-            if not is_transient_failure(result, error) or attempt == max_retries:
+            transient = result.get("fallback_reason_code") in INFRA_FAILURE_REASONS or (
+                error is not None and any(m in error.lower() for m in _TRANSIENT_MARKERS)
+            )
+            if not transient or attempt == max_retries:
                 break
             if verbose:
                 print(f"[collect] {case.case_id}: lỗi tạm thời, thử lại sau {retry_delay_seconds:.0f}s", flush=True)

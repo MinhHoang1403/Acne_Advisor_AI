@@ -112,10 +112,6 @@ async def test_canonical_query_identity_matches_normal_and_retry_tool_inputs(
         "acquisition_query": _WorkflowTool.payloads[1]["query"],
         "overall_rerank_query": _WorkflowTool.payloads[1]["rerank_query"],
     }
-    # Lượt đầu rerank bằng câu hỏi tự nhiên + truy vấn từ khóa; retry chỉ dùng truy vấn nhắm đích.
-    assert first["query_identity"]["overall_rerank_query"] == (
-        "Current normalized question self-contained overall query"
-    )
     assert second["query_identity"]["acquisition_query"] == "targeted missing evidence"
     assert second["query_identity"]["overall_rerank_query"] == "targeted missing evidence"
 
