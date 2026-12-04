@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import asyncio
 import hmac
+import logging
 from typing import Any
 from urllib.parse import urlencode
 
@@ -28,6 +29,12 @@ GOOGLE_AUTHORIZATION_ENDPOINT = "https://accounts.google.com/o/oauth2/v2/auth"
 GOOGLE_TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token"
 GOOGLE_SCOPES = "openid email profile"
 TOKEN_EXCHANGE_TIMEOUT_SECONDS = 10.0
+# google-auth mặc định không cho lệch giờ (0 s): đồng hồ container chậm hơn Google chỉ
+# vài trăm mili giây là ID token vừa cấp bị coi là "used too early" và đăng nhập thất bại.
+# Chỉ nới ``iat``/``exp``; chữ ký, ``aud``, ``iss`` và ``nonce`` vẫn kiểm nghiêm ngặt.
+ID_TOKEN_CLOCK_SKEW_SECONDS = 60
+
+logger = logging.getLogger(__name__)
 
 
 class GoogleAuthError(Exception):
@@ -83,13 +90,38 @@ async def exchange_code_for_tokens(settings: AuthSettings, *, code: str, code_ve
 def _verify_signature_and_claims(raw_id_token: str, client_id: str) -> dict[str, Any]:
     # verify_oauth2_token kiểm chữ ký (JWKS của Google), aud == client_id, exp và
     # iss thuộc {accounts.google.com, https://accounts.google.com}.
-    return google_id_token.verify_oauth2_token(raw_id_token, google_requests.Request(), client_id)
+    return google_id_token.verify_oauth2_token(
+        raw_id_token,
+        google_requests.Request(),
+        client_id,
+        clock_skew_in_seconds=ID_TOKEN_CLOCK_SKEW_SECONDS,
+    )
+
+
+def _verification_failure_category(exc: Exception) -> str:
+    message = str(exc).lower()
+    for marker, category in (
+        ("too early", "clock_early"),
+        ("expired", "expired"),
+        ("audience", "audience"),
+        ("issuer", "issuer"),
+        ("signature", "signature"),
+    ):
+        if marker in message:
+            return category
+    return "other"
 
 
 async def verify_id_token(settings: AuthSettings, raw_id_token: str, *, expected_nonce: str) -> dict[str, Any]:
     try:
         claims = await asyncio.to_thread(_verify_signature_and_claims, raw_id_token, settings.google_client_id)
     except Exception as exc:
+        # Thông điệp gốc của google-auth có thể chứa nguyên token, nên chỉ ghi nhóm lỗi.
+        logger.warning(
+            "ID token verification failed: error_type=%s category=%s",
+            exc.__class__.__name__,
+            _verification_failure_category(exc),
+        )
         raise GoogleAuthError("invalid_id_token") from exc
     nonce = str(claims.get("nonce") or "")
     if not nonce or not hmac.compare_digest(nonce, expected_nonce):
