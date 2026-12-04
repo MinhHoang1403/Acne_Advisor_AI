@@ -17,7 +17,7 @@ và phải ghi lý do bỏ trong evaluation/README.md.
 diện bốc, để bộ mới không trùng đoạn chuẩn với bộ cũ (bộ cũ dùng làm bộ dev khi sửa lỗi).
 
 Chạy (cần Qdrant đang chạy đúng build của bộ benchmark):
-    python -m evaluation.benchmark_sampler --seed 20261204 --exclude evaluation/dev_dataset.json --output seeds.json
+    python -m evaluation.benchmark_sampler --seed 20261204 --exclude evaluation/dataset.json --output seeds.json
 """
 
 from __future__ import annotations
