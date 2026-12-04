@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import Sidebar from './components/Sidebar.jsx';
 import ChatWindow from './components/ChatWindow.jsx';
 import ProfileDialog from './components/ProfileDialog.jsx';
+import ConfirmDialog from './components/ConfirmDialog.jsx';
 import ConnectionStatus from './components/ConnectionStatus.jsx';
 import { resolveConnectionState } from './utils/connectionState.js';
 import {
@@ -64,16 +65,24 @@ function consumeLoginRedirectError() {
 // Component con chỉ nhận dữ liệu/handler để render; HTTP contract thuộc chatApi/authApi.
 // Khách: chat chỉ nằm trong bộ nhớ (reload là mất), giới hạn câu hỏi do server kiểm soát.
 // Đã đăng nhập: lịch sử lấy từ PostgreSQL theo tài khoản, cache cục bộ tách theo user.
+// Khớp breakpoint `@media (max-width: 768px)` trong styles.css, nơi sidebar thành lớp phủ.
+function isOverlaySidebarViewport() {
+  return typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches;
+}
+
 export default function App() {
   // State dùng chung của shell chat.
   const [auth, setAuth] = useState({ status: 'loading', user: null, guest: null, loginAvailable: false });
   const [profileOpen, setProfileOpen] = useState(false);
+  // Hộp xác nhận cho thao tác xoá: { title, message, confirmLabel, onConfirm }.
+  const [confirmRequest, setConfirmRequest] = useState(null);
   const [sessions, setSessions] = useState([]);
   const [activeSessionId, setActiveSessionId] = useState(null);
   const [message, setMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  // Trên màn hình hẹp sidebar là lớp phủ che khung chat, nên mặc định đóng.
+  const [sidebarOpen, setSidebarOpen] = useState(() => !isOverlaySidebarViewport());
   const [connectionStatus, setConnectionStatus] = useState({
     state: CONNECTION_STATES.CHECKING,
     message: 'Đang chờ kết nối',
@@ -351,6 +360,7 @@ export default function App() {
     setActiveSessionId(null);
     setError(null);
     setMessage('');
+    if (isOverlaySidebarViewport()) setSidebarOpen(false);
   }, []);
 
   const handleSelectSession = useCallback(
@@ -358,7 +368,7 @@ export default function App() {
       selectionSequence.current++;
       setActiveSessionId(id);
       setError(null);
-      if (window.innerWidth < 768) {
+      if (isOverlaySidebarViewport()) {
         setSidebarOpen(false);
       }
 
@@ -454,6 +464,21 @@ export default function App() {
     [activeSessionId, sessions, backendOnline, userId, _loadMessagesFromBackend]
   );
 
+  const closeConfirm = useCallback(() => setConfirmRequest(null), []);
+
+  const requestDeleteSession = useCallback(
+    (id) => {
+      const title = sessions.find((s) => s.id === id)?.title || 'Đoạn chat mới';
+      setConfirmRequest({
+        title: 'Xoá đoạn chat?',
+        message: `"${title}" và toàn bộ tin nhắn sẽ bị xoá vĩnh viễn, không thể khôi phục.`,
+        confirmLabel: 'Xoá đoạn chat',
+        onConfirm: () => handleDeleteSession(id),
+      });
+    },
+    [sessions, handleDeleteSession]
+  );
+
   const handleClearLocalHistory = useCallback(() => {
     selectionSequence.current++;
     chatAbortRef.current?.abort();
@@ -475,13 +500,6 @@ export default function App() {
   }, []);
 
   const handleDeleteAllSessions = useCallback(async () => {
-    const confirmed = window.confirm(
-      userId
-        ? 'Bạn có chắc muốn xoá toàn bộ lịch sử chat của tài khoản này? Dữ liệu trong PostgreSQL sẽ bị xoá và không thể hoàn tác.'
-        : 'Bạn có chắc muốn xoá các đoạn chat khách đang hiển thị?'
-    );
-    if (!confirmed) return;
-
     selectionSequence.current++;
     chatAbortRef.current?.abort();
     if (!userId) {
@@ -517,6 +535,17 @@ export default function App() {
       setError(`Không xoá được lịch sử chat${detail}. Hãy kiểm tra backend rồi thử lại.`);
     }
   }, [backendOnline, userId]);
+
+  const requestDeleteAllSessions = useCallback(() => {
+    setConfirmRequest({
+      title: userId ? 'Xoá toàn bộ lịch sử chat?' : 'Xoá các đoạn chat khách?',
+      message: userId
+        ? 'Mọi đoạn chat của tài khoản này sẽ bị xoá vĩnh viễn khỏi máy chủ, không thể khôi phục.'
+        : 'Các đoạn chat khách đang hiển thị trên máy này sẽ bị xoá.',
+      confirmLabel: 'Xoá tất cả',
+      onConfirm: handleDeleteAllSessions,
+    });
+  }, [userId, handleDeleteAllSessions]);
 
   // Đăng nhập: chuyển cả trang sang backend → Google. Đoạn chat khách đang mở được
   // ghi nhớ (chỉ ID) để server chuyển nội dung nó giữ tạm vào tài khoản sau đăng nhập.
@@ -830,13 +859,13 @@ export default function App() {
         onSelectSession={handleSelectSession}
         onRenameSession={handleRenameSession}
         onHideSession={handleHideSession}
-        onDeleteSession={handleDeleteSession}
+        onDeleteSession={requestDeleteSession}
         onClearLocalHistory={handleClearLocalHistory}
         historyHidden={historyHiddenAt !== null}
         historyHiddenAt={historyHiddenAt}
         onHideAllSessions={handleHideAllSessions}
         onShowHistory={handleShowHistory}
-        onDeleteAllSessions={handleDeleteAllSessions}
+        onDeleteAllSessions={requestDeleteAllSessions}
         onToggleSidebar={handleToggleSidebar}
         auth={auth}
         onLogin={handleLogin}
@@ -867,6 +896,18 @@ export default function App() {
         onLogin={handleLogin}
       />
       <ConnectionStatus connectionState={resolveConnectionState(connectionStatus, backendOnline)} />
+      {confirmRequest && (
+        <ConfirmDialog
+          title={confirmRequest.title}
+          message={confirmRequest.message}
+          confirmLabel={confirmRequest.confirmLabel}
+          onCancel={closeConfirm}
+          onConfirm={() => {
+            closeConfirm();
+            confirmRequest.onConfirm();
+          }}
+        />
+      )}
       {profileOpen && auth.user && (
         <ProfileDialog
           user={auth.user}

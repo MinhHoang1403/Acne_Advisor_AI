@@ -303,6 +303,13 @@ body {
   color: #dc2626;
 }
 
+.session-dropdown-up {
+  top: auto;
+  bottom: 100%;
+  margin-top: 0;
+  margin-bottom: 4px;
+}
+
 .dropdown-divider {
   height: 1px;
   margin: 4px 8px;
@@ -3520,5 +3527,99 @@ summary:focus-visible {
     width: 44px;
     height: 44px;
     margin: -11px -8px -11px 0;
+  }
+}
+
+/* Khung app theo chiều cao nhìn thấy thật trên mobile (thanh địa chỉ co giãn không che
+   ô nhập); trình duyệt cũ không hiểu dvh thì dùng 100vh ở luật gốc. */
+.app-layout {
+  height: 100dvh;
+}
+
+/* Nút 3 chấm chỉ hiện khi rê chuột thì thiết bị cảm ứng không thấy; luôn hiện trên màn hình
+   cảm ứng và khi được focus bằng bàn phím. */
+@media (hover: none) {
+  .session-menu-btn {
+    opacity: 1;
+  }
+}
+
+.session-menu-btn:focus-visible {
+  opacity: 1;
+  outline: 2px solid #9ca3af;
+  outline-offset: 1px;
+}
+
+/* Hộp xác nhận xoá: cùng nền, bo góc và nút với hộp Thông tin cá nhân. */
+.confirm-dialog {
+  width: min(400px, 100%);
+  padding: 22px 22px 18px;
+  border-radius: 16px;
+  background: var(--panel-bg);
+  box-shadow: 0 24px 64px rgba(15, 23, 42, 0.22);
+}
+
+.confirm-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  margin-bottom: 14px;
+  border-radius: 999px;
+  background: #fef3f2;
+  color: var(--danger);
+}
+
+.confirm-title {
+  margin: 0 0 6px;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.confirm-message {
+  margin: 0;
+  color: #4b5563;
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+.confirm-danger {
+  min-height: 38px;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--danger);
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.confirm-danger:hover {
+  background: #912018;
+}
+
+.profile-cancel:focus-visible,
+.profile-save:focus-visible,
+.confirm-danger:focus-visible,
+.profile-close:focus-visible {
+  outline: 2px solid #9ca3af;
+  outline-offset: 2px;
+}
+
+@media (max-width: 480px) {
+  .confirm-actions > button {
+    flex: 1;
   }
 }
