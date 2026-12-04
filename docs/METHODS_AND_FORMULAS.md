@@ -81,7 +81,7 @@ channel scores never modify RRF.
 After RRF, the enabled runtime sends the rerank query and fused candidate text
 to a locally available `BAAI/bge-reranker-v2-m3` cross-encoder. On the first attempt
 the rerank query is the user's natural (standalone) question followed by the LLM
-keyword acquisition query (a retry keeps only its targeted gap query): on the 80-case dev set this raised Recall@5 from 0.725 to 0.825 versus the
+keyword acquisition query (a retry keeps only its targeted gap query): on the 80 answer cases of `evaluation/dataset.json` this raised Recall@5 from 0.725 to 0.825 versus the
 keyword query alone, while the natural question alone was worse (0.7125). When the graph
 channel resolves a brand to its active ingredients, those ingredient names are
 appended to the rerank query (for example `Epiduo` -> `adapalene, benzoyl
@@ -104,7 +104,7 @@ the first two changed nothing and tail pruning lowered Recall@Pack from 0.775 to
 the deterministic fallback order), deduplicates only by stable item identity,
 retains provenance, and enforces finite item/character budgets. The runtime
 defaults are 9 packed items and 16000 characters from an initial candidate pool
-of 16. A dev-set sweep (80 answer cases) showed that 10000 characters held only
+of 16. A sweep over the 80 answer cases of `evaluation/dataset.json` showed that 10000 characters held only
 7.1 of 9 items on average and dropped gold chunks ranked 5-9 (Recall@Pack 0.85);
 16000 characters holds 8.98 of 9 items (Recall@Pack 0.90), so the item cap is the
 binding limit and the character budget only guards unusually long chunks
@@ -309,7 +309,7 @@ overlap as optimal.
 | channel weights (Dense / BM25 / Graph) | 1.0 / 1.0 / 1.0 | RRF paper default |
 | graph channel order | distinct direct anchors, then expansions | rank-only input to RRF; no weights |
 | retrieval candidates | default 16 | runtime resource policy |
-| context items/chars | defaults 9 / 16000 | items from the packing comparison; chars from the dev-set sweep 10000 vs 16000 |
+| context items/chars | defaults 9 / 16000 | items from the packing comparison; chars from the dataset sweep 10000 vs 16000 |
 | retrieval attempts | maximum 2 | bounded safety/latency policy |
 | decision evidence visibility | all normally packed items; compatibility path at most 8 contexts | runtime engineering policy |
 | agent action schema | 4 semantic actions | implemented research method + engineering contract |
@@ -370,7 +370,7 @@ nghĩa phương pháp đã tối ưu hoặc được xác nhận hiệu quả l�
 | Neo4j Graph channel | `src/retrieval/graph_retriever.py`, `src/knowledge/lexical_graph.py` | `cormack_clarke_buettcher_rrf_2009` (chỉ thứ hạng vào RRF) | `ENGINEERING_POLICY` | Kênh fail-open thứ 3, xếp theo số điểm neo khớp trực tiếp rồi số đường mở rộng, không dùng trọng số tự đặt. Truy vấn đo được khoảng 9-25 ms. |
 | Đóng gói sau rerank | `src/retrieval/service.py` | `bge_reranker_v2_m3_model_card` (điểm không hiệu chỉnh) | `EMPIRICAL_PROJECT_DECISION` | Đóng gói thẳng theo thứ tự cross-encoder. Đã gỡ `NEXT_CHUNK`, sắp theo độ phủ điểm neo (không đổi kết quả) và lọc đuôi theo điểm rerank (làm Recall@Pack giảm 0.775 -> 0.750). |
 | Local cross-encoder | `src/retrieval/reranker.py`, `src/retrieval/service.py` | `bge_reranker_v2_m3_model_card`, `sentence_transformers_cross_encoder_api_2026` | `OFFICIAL_PROVIDER_CONTRACT` + `ENGINEERING_POLICY` + `EMPIRICAL_PROJECT_DECISION` | API chính thức hỗ trợ `device`, `local_files_only` và `model_kwargs.torch_dtype`. Project dùng BF16 chỉ trên CUDA có hỗ trợ, full candidate union (benchmark đo ở batch 4; cấu hình hiện tại dùng batch 16, chưa đo lại) và fallback FP32 có telemetry trung thực. Model card/API không chứng minh chất lượng BF16 cho miền mụn. |
-| Whole-chunk packing | `src/retrieval/context_packer.py` | `lost_in_the_middle_2024` chỉ là related context | `EMPIRICAL_PROJECT_DECISION` | Giữ nguyên chunk và provenance, tối đa 9 item; nghiên cứu packing chọn 7000 ký tự; runtime dùng 16000 ký tự theo phép quét trên bộ dev (Recall@Pack 0,85 -> 0,90 so với 10000). Không tuyên bố semantic sufficiency hoặc optimality. |
+| Whole-chunk packing | `src/retrieval/context_packer.py` | `lost_in_the_middle_2024` chỉ là related context | `EMPIRICAL_PROJECT_DECISION` | Giữ nguyên chunk và provenance, tối đa 9 item; nghiên cứu packing chọn 7000 ký tự; runtime dùng 16000 ký tự theo phép quét trên evaluation/dataset.json (Recall@Pack 0,85 -> 0,90 so với 10000). Không tuyên bố semantic sufficiency hoặc optimality. |
 | Bounded Agent actions | `src/agent/action_decision.py`, `src/agent/nodes/workflow.py` | `yao_react_2023`, `jiang_active_rag_2023`, `jeong_adaptive_rag_2024` | `ENGINEERING_POLICY` | Bốn action `retrieve/retry/generate/abstain`, tối đa hai lần retrieval. Project không tái hiện prompt, classifier hoặc strategy set của các paper. |
 | Purposeful evidence retry | `src/agent/action_decision.py`, `src/agent/nodes/workflow.py`, `src/retrieval/service.py` | `rewrite_retrieve_read_2023`, `conqrr_2022`, `itercqr_2024` là related literature; project empirical result `b6e1fd6` | `ENGINEERING_POLICY` | Một retry khi có evidence gap cụ thể; dùng targeted retry query cho acquisition và rerank trên full retained+acquired union, rồi dedupe/repack bounded. Fixed-input study cải thiện packed reviewed evidence từ 0/6 lên 1/6 mà không giảm per-case reviewed metric; không có dedicated query rewriter. |
 | Structure-aware chunking | `src/ingestion/chunking.py`, `src/ingestion/parser.py` | `wang_segmentation_2025` | `RELATED_LITERATURE` + `ENGINEERING_POLICY` | Block, list lead-in và table row; cap 2400 Unicode chars, overlap 0. Không triển khai PIC và không tuyên bố cap tối ưu. |
