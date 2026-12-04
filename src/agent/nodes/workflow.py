@@ -195,7 +195,7 @@ async def retrieve_node(state: ClinicalState) -> dict[str, Any]:
     retry_reason = str(decision.get("reason_code") or "needs_evidence")
     # Truy vấn thu thập là chuỗi từ khóa song ngữ do LLM viết: tốt cho Dense/BM25 nhưng
     # khiến cross-encoder đẩy đoạn tiếng Việt đúng xuống thấp. Ghép câu hỏi tự nhiên vào
-    # truy vấn rerank: trên bộ dev 80 ca, Recall@5 0,725 -> 0,825 và Recall@Pack
+    # truy vấn rerank: trên 80 ca trả lời của evaluation/dataset.json, Recall@5 0,725 -> 0,825 và Recall@Pack
     # 0,7875 -> 0,85 (cùng ngân sách 10000); chỉ dùng câu hỏi tự nhiên thì kém hơn (0,775).
     # Lượt retry giữ nguyên truy vấn nhắm vào phần bằng chứng còn thiếu.
     natural_question = str(

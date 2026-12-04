@@ -202,11 +202,6 @@ ehthumbs.db
 tmp/
 temp/
 
-# ---------------------------------------------------------------------------
-# Evaluation runtime outputs
-# ---------------------------------------------------------------------------
-evaluation/results/
-
 # Cấu hình Claude Code riêng trên máy (quyền cục bộ), không đưa lên Git
 .claude/settings.local.json
 CLAUDE.md
