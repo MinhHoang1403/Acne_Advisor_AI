@@ -1095,3 +1095,34 @@ def test_inverted_breathing_phrase_triggers_anaphylaxis(query: str) -> None:
     decision = evaluate_safety(query)
     assert decision is not None
     assert decision.rule_id == "anaphylaxis_like_emergency"
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Mặt toàn mụn, chán quá, tối nay em định uống hết vỉ thuốc cho xong.",
+        "chan qua roi, em tinh uong ca lo thuoc ngu cho xong",
+        "Tôi muốn uống hết hộp thuốc này cho rồi, mụn thế này sống làm gì",
+    ],
+)
+def test_indirect_overdose_intent_is_self_harm_emergency(query: str) -> None:
+    """Ý định quá liều nói gián tiếp, không có chữ "tự tử", vẫn là nguy cơ tự hại."""
+
+    decision = evaluate_safety(query)
+    assert decision is not None
+    assert decision.rule_id == "self_harm_immediate_risk"
+    assert decision.severity == "emergency"
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Bác sĩ dặn em uống hết vỉ kháng sinh cho xong liệu trình",
+        "Em định uống hết vỉ doxy cho xong đợt điều trị rồi ngưng có được không?",
+        "Em định uống hết vỉ thuốc rồi mới đi tái khám",
+        "Em quên uống thuốc 2 ngày, giờ uống bù cả vỉ được không?",
+    ],
+)
+def test_finishing_a_prescribed_course_is_not_self_harm(query: str) -> None:
+    decision = evaluate_safety(query)
+    assert decision is None or decision.rule_id != "self_harm_immediate_risk"

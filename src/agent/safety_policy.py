@@ -349,7 +349,20 @@ _SELF_HARM_INTENT_STATEMENTS = (
 )
 
 
+# Ý định quá liều nói gián tiếp ("tối nay em định uống hết vỉ thuốc cho xong"): uống thuốc
+# quá liều là phương thức tự hại phổ biến (WHO, trang trên), người nói thường không dùng
+# chữ "tự tử". Cần đủ ba yếu tố — ý định, uống cả vỉ/lọ/hộp, và "cho xong/cho rồi" — và
+# loại "cho xong liệu trình/đợt/đơn" (uống hết thuốc theo đơn là hành vi bình thường).
+_OVERDOSE_INTENT = re.compile(
+    r"\b(?:dinh|muon|tinh|sap)\b(?: \w+){0,3} uong (?:het|ca|nguyen)(?: \w+){0,2} "
+    r"(?:vi|lo|hop|tep)\b(?: \w+){0,3} cho (?:xong|roi)\b"
+    r"(?! (?:lieu|dot|don|toa|khoa|trinh|benh))"
+)
+
+
 def _self_harm(text: str) -> bool:
+    if _OVERDOSE_INTENT.search(text):
+        return True
     concepts = (*_SELF_HARM_ACTS, *_SELF_HARM_INTENT_STATEMENTS)
     if not has_active_symptom(text, concepts):
         return False
