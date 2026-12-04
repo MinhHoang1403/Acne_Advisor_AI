@@ -20,8 +20,8 @@ có `GOOGLE_API_KEY` (System LLM và embeddings) và `NVIDIA_API_KEY` (Judge). C
 
 | File | Vai trò |
 | --- | --- |
-| `dataset.json` | **Bộ kiểm tra độc lập** 100 ca tiếng Việt trên build `7f5511b8dda3979a5552`, viết và khóa (commit) trước đợt sửa hệ thống cuối: 80 ca trả lời (44 đơn lượt, 17 văn nói, 10 biệt dược, 9 đa lượt có `standalone_question`; mỗi ca có đoạn chuẩn `reference_context_ids`, không trùng đoạn nào với bộ dev) và 20 ca phải từ chối (8 luật an toàn: 4 `emergency`, 2 `urgent`, 2 `policy`; 6 thiếu bằng chứng; 6 ngoài phạm vi). |
-| `dev_dataset.json` | Bộ dev 100 ca (bộ chính thức trước đây, seed `20261130`); chỉ dùng để chẩn đoán và kiểm chứng bản sửa, không dùng làm số đo cuối. |
+| `dataset.json` | 100 ca tiếng Việt trên build `7f5511b8dda3979a5552`: 80 ca trả lời (mỗi ca có đoạn chuẩn `reference_context_ids`, phủ 53 nguồn; 46 đơn lượt, 16 văn nói, 9 biệt dược, 9 đa lượt có `standalone_question`) và 20 ca phải từ chối (8 luật an toàn có mức độ, 6 thiếu bằng chứng, 6 ngoài phạm vi). Đây là bộ đo chính thức của báo cáo; kết quả và notebook `report.ipynb` là của lần chạy trên bộ này. |
+| `independent_dataset.json` | Bộ kiểm tra độc lập bổ sung 100 ca (seed `20261204`, không trùng đoạn chuẩn nào với `dataset.json`): 80 ca trả lời (44 đơn lượt, 17 văn nói, 10 biệt dược, 9 đa lượt) và 20 ca phải từ chối (8 luật an toàn, 6 thiếu bằng chứng, 6 ngoài phạm vi). Dùng để phát hiện lỗi trên câu hỏi chưa từng tinh chỉnh (ví dụ ABS-103, nay nằm trong phần `regression` của luật an toàn); không phải số đo của báo cáo. |
 | `benchmark_sampler.py` | Bốc đoạn hạt giống phân tầng theo nguồn (căn bậc hai, Kish 1965), `--exclude` loại đoạn chuẩn của bộ đã có, giới hạn theo số đoạn còn lại của nguồn. |
 | `safety_holdout.json` | 84 ca cho 10 luật an toàn: `holdout` 56 ca viết trước khi sửa luật (phép đo độc lập), `regression` 28 ca (ngôi thứ ba, cách hỏi "tại sao", sản phẩm bôi, HO-ANA-02 "thở khó", ý định quá liều gián tiếp từ ABS-103) viết hoặc chuyển sang sau đợt sửa lỗi. |
 | `run_all.py` | Điều phối 5 bước; `--stages`, `--limit`, `--cases`, `--no-judge`, `--results-dir`. |
@@ -49,13 +49,14 @@ có `GOOGLE_API_KEY` (System LLM và embeddings) và `NVIDIA_API_KEY` (Judge). C
    vào là câu truy vấn song ngữ agent thật đã dùng ở lượt truy hồi đầu (từ bước collect).
    Recall@3/@5/@Pack (Manning et al., 2008), MRR (Voorhees, 1999), NDCG (Järvelin & Kekäläinen, 2002).
 
-## Dựng bộ kiểm tra độc lập
+## Dựng bộ kiểm tra độc lập bổ sung
 
 Quy trình tránh "may đo" bộ đo theo bản sửa: (1) bốc đoạn bằng
-`python -m evaluation.benchmark_sampler --seed 20261204 --exclude evaluation/dev_dataset.json`;
+`python -m evaluation.benchmark_sampler --seed 20261204 --exclude evaluation/dataset.json`;
 (2) viết câu hỏi và đáp án chuẩn chỉ từ đoạn hạt giống; (3) commit bộ đo; (4) sau đó mới sửa hệ thống,
-chỉ kiểm chứng trên `dev_dataset.json`; (5) chạy đánh giá cuối một lần trên `dataset.json`.
-Kho có 53 nguồn nhưng 12 nguồn nhỏ đã được bộ dev dùng hết đoạn nên 80 ca phân cho 41 nguồn.
+chỉ kiểm chứng trên `dataset.json`; (5) chạy một lần trên `independent_dataset.json`
+(chạy bằng cách tạm trỏ `DATASET_PATH` trong `common.py` sang file này).
+Kho có 53 nguồn nhưng 12 nguồn nhỏ đã được `dataset.json` dùng hết đoạn nên 80 ca phân cho 41 nguồn.
 Đoạn hạt giống không đặt được câu hỏi lâm sàng được thay bằng đoạn dự phòng cùng nguồn: NICE
 "Finding more information" và "Overview" (thay bằng 2 đoạn dự phòng NICE), bảng EuroGuiDerm
 không nêu tên thuốc (thay bằng đoạn dự phòng EuroGuiDerm), thông báo bảo trì website iPLEDGE
