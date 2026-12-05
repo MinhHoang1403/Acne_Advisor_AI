@@ -13,6 +13,7 @@ export default function ChatInput({
   onModelConfigChange: externalOnModelConfigChange = null,
   backendOnline = true,
   disabled = false,
+  footnote = null,
 }) {
   const textareaRef = useRef(null);
   const wasBusyRef = useRef(false);
@@ -132,6 +133,9 @@ export default function ChatInput({
             </div>
           )}
         </form>
+        {footnote && (
+          <p className="chat-input-footnote" aria-live="polite">{footnote}</p>
+        )}
       </div>
     </div>
   );

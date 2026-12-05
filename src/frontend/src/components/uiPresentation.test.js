@@ -221,13 +221,21 @@ test('main top header is removed and stable status lives in the top-right badge'
   assert.match(messageStyles, /\.sidebar-offline-banner-checking,[\s\S]*?display: none;/);
 });
 
-test('narrow composer keeps a compact row layout and the guest quota sits under the login button', () => {
+test('narrow composer keeps a compact row layout and the guest quota sits under the composer', () => {
   const styles = readSource('../styles.css');
   const sidebar = readSource('./Sidebar.jsx');
+  const chatInput = readSource('./ChatInput.jsx');
+  const chatWindow = readSource('./ChatWindow.jsx');
 
   assert.doesNotMatch(styles, /\.chat-input-actions\s*{[^}]*flex-direction: column;/s);
   assert.match(styles, /\.chat-composer-row\s*{[^}]*flex-direction: row;[^}]*flex-wrap: wrap;/s);
-  assert.ok(sidebar.indexOf('sidebar-login-btn') < sidebar.indexOf('sidebar-guest-quota'));
+  // Số lượt khách là ghi chú gọn dưới ô nhập, không còn nằm trong sidebar.
+  assert.doesNotMatch(sidebar, /sidebar-guest-quota|Chế độ khách/);
+  assert.match(chatWindow, /`Còn \$\{guestQuota\.questions_remaining\}\/\$\{guestQuota\.question_limit\} lượt`/);
+  assert.ok(chatInput.indexOf('</form>') < chatInput.indexOf('chat-input-footnote'));
+  // Nút đăng nhập cùng lề ngang 14px và chiều cao 42px với nút "Đoạn chat mới".
+  assert.match(styles, /\.sidebar-guest\s*{\s*padding: 12px 14px 14px;/);
+  assert.match(styles, /\.sidebar-login-btn\s*{[^}]*min-height: 42px;/s);
 });
 
 test('chat column shrinks with the sidebar and ordered lists keep their numbers', () => {

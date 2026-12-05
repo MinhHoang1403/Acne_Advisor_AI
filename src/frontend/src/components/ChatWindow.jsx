@@ -25,6 +25,7 @@ export default function ChatWindow({
   onModelConfigChange = null,
   backendOnline = true,
   guestLimitReached = false,
+  guestQuota = null,
   loginAvailable = false,
   onLogin,
 }) {
@@ -214,6 +215,7 @@ export default function ChatWindow({
         modelConfig={modelConfig}
         onModelConfigChange={onModelConfigChange}
         backendOnline={backendOnline}
+        footnote={guestQuota ? `Còn ${guestQuota.questions_remaining}/${guestQuota.question_limit} lượt` : null}
       />
     </div>
   );
