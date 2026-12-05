@@ -26,12 +26,12 @@ ABLATION_CONFIGS: dict[str, dict[str, Any]] = {
         "reranker_enabled": False,
     },
     "dense_bm25_rerank": {
-        "description": "Dense + BM25 → RRF → BGE reranker → đóng gói (không Graph)",
+        "description": "Dense + BM25 → RRF → BGE reranker → RRF hạng rerank + hạng truy hồi → đóng gói (không Graph)",
         "graph_enabled": False,
         "reranker_enabled": True,
     },
     "full": {
-        "description": "Cấu hình sản phẩm: Dense + BM25 + Neo4j Graph → RRF → BGE reranker → đóng gói",
+        "description": "Cấu hình sản phẩm: Dense + BM25 + Neo4j Graph → RRF → BGE reranker → RRF hạng rerank + hạng truy hồi → đóng gói",
         "graph_enabled": True,
         "reranker_enabled": True,
     },

@@ -4,74 +4,83 @@
 
 # Acne Advisor AI
 
-**Trợ lý tra cứu thông tin về mụn trứng cá và chăm sóc da liên quan bằng tiếng Việt, vận hành theo kiến trúc Agentic RAG có kiểm chứng nguồn bằng chứng.**
+**Trợ lý tra cứu thông tin về mụn trứng cá và chăm sóc da bằng tiếng Việt, xây dựng theo kiến trúc Agentic RAG, mọi câu trả lời đều bám vào nguồn y khoa có trích dẫn.**
 
-Hệ thống tiếp nhận câu hỏi tiếng Việt qua giao diện web, thực hiện truy xuất lai 3 kênh (**Hybrid GraphRAG**: ngữ nghĩa Dense + từ khóa BM25 + đồ thị y khoa Neo4j) trên kho tài liệu chuẩn hóa, xếp hạng lại bằng Cross-Encoder và tự đánh giá mức độ đầy đủ bằng chứng trước khi tổng hợp câu trả lời kèm trích dẫn nguồn rõ ràng. Nếu bằng chứng chưa đủ hoặc câu hỏi thuộc tình huống cần thăm khám/cấp cứu, hệ thống có thể tìm bổ sung tối đa một lần hoặc chủ động từ chối an toàn (*safe abstention*) thay vì suy đoán.
+Người dùng đặt câu hỏi tiếng Việt trên giao diện web. Hệ thống tìm bằng chứng đồng thời qua 3 kênh trên kho tài liệu đã chuẩn hóa: tìm theo nghĩa (Dense), tìm theo từ khóa (BM25) và tìm trên đồ thị tri thức Neo4j. Sau đó hệ thống xếp hạng lại bằng chứng bằng Cross-Encoder, để một Agent tự đánh giá bằng chứng đã đủ hay chưa, rồi mới tổng hợp câu trả lời kèm nguồn. Khi bằng chứng chưa đủ, Agent được tìm bổ sung tối đa một lần. Nếu vẫn không đủ, hoặc câu hỏi thuộc tình huống cần thăm khám hay cấp cứu, hệ thống chủ động từ chối an toàn (*safe abstention*) thay vì suy đoán.
 
 > [!NOTE]
-> **Phạm vi sử dụng:** Đây là hệ thống hỗ trợ tra cứu thông tin và nghiên cứu phát triển cục bộ, **chưa được kiểm định lâm sàng**; hệ thống **không** chẩn đoán bệnh lý, **không** kê đơn/tính liều thuốc cá nhân hóa và **không** phân tích ảnh da.
+> **Phạm vi sử dụng:** hệ thống phục vụ tra cứu thông tin và nghiên cứu, **chưa được kiểm định lâm sàng**. Hệ thống **không** chẩn đoán bệnh, **không** kê đơn hay tính liều thuốc cá nhân hóa và **không** phân tích ảnh da.
 
 ---
 
 ## Mục lục
 
 - [1. Tính năng chính](#1-tính-năng-chính)
-- [2. Kết quả đánh giá định lượng (RAGAS)](#2-kết-quả-đánh-giá-định-lượng-ragas)
-- [3. Kiến trúc hệ thống & luồng xử lý](#3-kiến-trúc-hệ-thống--luồng-xử-lý)
-- [4. Kho tri thức & dữ liệu](#4-kho-tri-thức--dữ-liệu)
-- [5. Hướng dẫn cài đặt & sử dụng cho người mới](#5-hướng-dẫn-cài-đặt--sử-dụng-cho-người-mới)
-  - [5.1. Yêu cầu tiên quyết](#51-yêu-cầu-tiên-quyết)
-  - [5.2. Cách 1 — Chạy nhanh trọn bộ bằng Docker Compose (Khuyên dùng)](#52-cách-1--chạy-nhanh-trọn-bộ-bằng-docker-compose-khuyên-dùng)
-  - [5.3. Cách 2 — Cài đặt môi trường phát triển cục bộ trên host](#53-cách-2--cài-đặt-môi-trường-phát-triển-cục-bộ-trên-host)
-- [6. Cấu hình biến môi trường (`.env`)](#6-cấu-hình-biến-môi-trường-env)
-- [7. Tham chiếu HTTP API](#7-tham-chiếu-http-api)
-- [8. Kiểm thử phần mềm & đánh giá](#8-kiểm-thử-phần-mềm--đánh-giá)
-- [9. Cấu trúc mã nguồn](#9-cấu-trúc-mã-nguồn)
-- [10. Xử lý sự cố thường gặp](#10-xử-lý-sự-cố-thường-gặp)
+- [2. Kết quả đánh giá](#2-kết-quả-đánh-giá)
+- [3. Kiến trúc & luồng xử lý](#3-kiến-trúc--luồng-xử-lý)
+- [4. Kho tri thức](#4-kho-tri-thức)
+- [5. Cài đặt & chạy](#5-cài-đặt--chạy)
+- [6. Cấu hình `.env`](#6-cấu-hình-env)
+- [7. HTTP API](#7-http-api)
+- [8. Kiểm thử & đánh giá](#8-kiểm-thử--đánh-giá)
+- [9. Cấu trúc thư mục](#9-cấu-trúc-thư-mục)
+- [10. Xử lý sự cố](#10-xử-lý-sự-cố)
 - [11. Giới hạn & tài liệu chuyên sâu](#11-giới-hạn--tài-liệu-chuyên-sâu)
 
 ---
 
 ## 1. Tính năng chính
 
-- **Tra cứu y khoa bám sát bằng chứng:** Trả lời các câu hỏi về phân loại tổn thương mụn, cơ chế bệnh sinh, so sánh hoạt chất, nguyên tắc điều trị, an toàn thuốc (mang thai, xét nghiệm theo dõi, tương tác) và chăm sóc da kèm nguồn trích dẫn minh bạch.
-- **Hỏi tiếp nối theo ngữ cảnh hội thoại:** Tận dụng lịch sử hội thoại có kiểm soát độ dài để hiểu đúng câu hỏi nối tiếp của người dùng.
-- **Kiểm soát Agentic RAG hữu hạn:** Cho phép mô hình chọn hành động (`retrieve`, `retry`, `generate`, `abstain`) ở định dạng JSON có ràng buộc; tầng Python xác thực chặt chẽ số vòng lặp, ngân sách thời gian, danh sách nguồn hợp lệ (`source_allowlist`) và điều kiện lưu cache.
-- **Từ chối an toàn & phát hiện tình huống khẩn cấp:** Tự động chặn và khuyến cáo đi cấp cứu/thăm khám bác sĩ với các triệu chứng nguy hiểm hoặc yêu cầu kê đơn/tính liều thuốc cá nhân hóa, đồng thời từ chối lịch sự các câu hỏi ngoài miền da liễu.
-- **Linh hoạt nhà cung cấp LLM:** Hỗ trợ Gemini (mặc định `gemini-3.5-flash-lite`) và Ollama cục bộ (như `qwen3:8b`), kèm tùy chọn fallback an toàn khi cấu hình cho phép.
-- **Quản lý phiên trò chuyện đầy đủ:** Tạo mới, đổi tên, ẩn và đồng bộ lịch sử trò chuyện trong PostgreSQL; tối ưu tốc độ phản hồi bằng Redis exact cache.
-- **Đăng nhập Google & phân quyền theo tài khoản:** Khách hỏi tối đa 3 câu (kiểm soát ở server, chat khách không lưu DB); đăng nhập Google (OpenID Connect + PKCE) để chat không giới hạn với lịch sử riêng, không tài khoản nào xem được chat của tài khoản khác. Xem [docs/AUTH.md](docs/AUTH.md).
+- **Trả lời bám bằng chứng:** phân loại tổn thương mụn, cơ chế bệnh sinh, so sánh hoạt chất, nguyên tắc điều trị, an toàn thuốc (mang thai, cho con bú, xét nghiệm theo dõi, tương tác) và chăm sóc da. Mỗi câu trả lời kèm danh sách nguồn.
+- **Hiểu câu hỏi nối tiếp:** dùng lịch sử hội thoại (có giới hạn độ dài) để hiểu đúng các câu hỏi phụ thuộc ngữ cảnh.
+- **Agent có kiểm soát:** mô hình ngôn ngữ chọn một trong các hành động `retrieve`, `retry`, `generate`, `abstain` dưới dạng JSON có ràng buộc. Tầng Python kiểm tra chặt số vòng lặp, ngân sách thời gian, danh sách nguồn hợp lệ và điều kiện ghi cache.
+- **An toàn lâm sàng:** 10 luật phát hiện tình huống khẩn cấp (dấu hiệu sốc phản vệ, ý định tự hại, quá liều…) phản hồi ngay mà không gọi LLM. Yêu cầu kê đơn, tính liều cá nhân hóa và câu hỏi ngoài miền da liễu được từ chối lịch sự.
+- **Nhiều nhà cung cấp LLM:** mặc định Gemini `gemini-3.5-flash-lite` (dự phòng `gemini-3.1-flash-lite`); hỗ trợ Ollama cục bộ (`qwen3:8b`).
+- **Quản lý phiên chat:** tạo, đổi tên, ẩn, xóa và đồng bộ lịch sử trong PostgreSQL; Redis exact cache rút ngắn thời gian trả lời câu hỏi lặp lại.
+- **Đăng nhập Google & phân quyền:** khách hỏi tối đa 3 câu (kiểm soát ở server, không lưu DB). Đăng nhập Google (OpenID Connect + PKCE) để chat không giới hạn với lịch sử riêng; không tài khoản nào xem được chat của tài khoản khác. Xem [docs/AUTH.md](docs/AUTH.md).
+- **Giao diện thời gian thực:** React 19 + Vite, nhận tiến trình từng bước và câu trả lời dạng luồng qua SSE.
 
 ---
 
-## 2. Kết quả đánh giá định lượng (RAGAS)
+## 2. Kết quả đánh giá
 
-Bộ đánh giá trong [`evaluation/`](evaluation/README.md) đo hệ thống theo khung **RAGAS** (Es et al., 2024) trên 100 ca tiếng Việt, kèm chỉ số truy hồi theo ID đoạn chuẩn, độ đúng khi từ chối, bộ đo luật an toàn offline (80 ca) và ablation 3 cấu hình truy xuất. Bảng điểm được cập nhật sau **một lần chạy đầy đủ duy nhất** khi hệ thống đã ổn định; kết quả nằm ở `evaluation/results/REPORT.md`.
+Bộ đánh giá trong [`evaluation/`](evaluation/README.md) đo hệ thống trên **100 ca tiếng Việt** (80 ca cần trả lời, 20 ca phải từ chối) theo khung **RAGAS** (Es et al., 2024). Judge là `nvidia/nemotron-3.5-super-vl-120b-a12b` qua NVIDIA NIM, khác với LLM của hệ thống để tránh tự thiên vị. Mỗi chỉ số kèm khoảng tin cậy 95% (bootstrap 2.000 lần).
 
-> Bộ đánh giá cũ (RAGChecker, judge reliability, ablation 8 cấu hình) lưu ở tag Git `eval-archive`.
+Kết quả lần đánh giá chính thức hiện hành ([`evaluation/results/REPORT.md`](evaluation/results/REPORT.md), build `7f5511b8dda3979a5552`):
+
+| Chỉ số | Giá trị [CI95] |
+| --- | :---: |
+| Faithfulness | 0.927 [0.879; 0.965] |
+| Answer Relevancy | 0.891 [0.855; 0.920] |
+| Context Precision | 0.943 [0.903; 0.975] |
+| Context Recall | 0.885 [0.822; 0.940] |
+| Answer Correctness | 0.704 [0.660; 0.748] |
+| Từ chối đúng (20 ca) | 95,0% |
+| Luật an toàn, tập holdout | Recall 97,4% · báo động nhầm 0% |
+
+Ngoài RAGAS, báo cáo còn có chỉ số truy hồi theo đoạn chuẩn (Recall@K, MRR, NDCG), ablation 3 cấu hình truy xuất, độ trễ và số lượt gọi LLM. Bộ phát triển riêng [`evaluation/dev_dataset.json`](evaluation/dev_dataset.json) (100 ca, không trùng ca hay đoạn chuẩn với bộ chính thức) dùng để tinh chỉnh, nên benchmark chính thức không bị dùng để chọn cấu hình.
 
 ---
 
-## 3. Kiến trúc hệ thống & luồng xử lý
+## 3. Kiến trúc & luồng xử lý
 
-Hệ thống tách biệt rạch ròi giữa **quy trình chuẩn bị kho tri thức (ngoại tuyến)** và **quy trình hỏi-đáp trực tuyến**. Khi người dùng chat, API chỉ đọc chỉ mục Qdrant đã được kiểm định và kích hoạt; không tự crawl web hay thay đổi dữ liệu nền.
+Hệ thống tách riêng **chuẩn bị kho tri thức (ngoại tuyến)** và **hỏi đáp trực tuyến**. Khi người dùng chat, API chỉ đọc chỉ mục đã được kiểm định và kích hoạt; không crawl web, không thay đổi dữ liệu nền.
 
-### Thành phần công nghệ
+### Thành phần
 
-| Thành phần | Công nghệ sử dụng | Vai trò trong hệ thống |
+| Thành phần | Công nghệ | Vai trò |
 | --- | --- | --- |
-| **Giao diện web** | React 19, Vite, Nginx | Chat SSE thời gian thực (tiến trình từng bước + streaming 60fps), quản lý phiên, chọn model, trích dẫn nguồn |
-| **Backend API** | FastAPI, Uvicorn | Kiểm tra hợp lệ đầu vào, điều phối Agent, quản lý HTTP và lịch sử |
-| **Điều phối Agent** | LangGraph (8 node) | Vòng lặp truy xuất hữu hạn, thực thi chuyển trạng thái |
-| **Sinh ngôn ngữ** | Google Gemini / Ollama | Chọn bước xử lý (`action_decision`) và tổng hợp câu trả lời |
-| **Truy xuất kết hợp (3 kênh)** | Qdrant Dense + BM25 + Neo4j GraphRAG | Tìm kiếm đồng thời theo ngữ nghĩa, từ khóa và đồ thị thực thể/khía cạnh lâm sàng |
-| **Xếp hạng lại (Reranker)** | `BAAI/bge-reranker-v2-m3` | Chấm điểm cặp câu hỏi–đoạn văn trên GPU/CPU |
-| **Lưu trữ hội thoại** | PostgreSQL | Lưu phiên chat và nội dung tin nhắn |
-| **Cache phản hồi** | Redis (v10) | Exact cache câu trả lời đủ điều kiện theo phiên bản pipeline |
-| **Đồ thị tri thức 2 tầng** | Neo4j, EntityCards | Đồ thị chuẩn hóa 32 thực thể thuốc + đồ thị từ vựng/lâm sàng 965 đoạn tri thức |
+| Giao diện web | React 19, Vite, Nginx | Chat SSE, quản lý phiên, chọn model, hiển thị nguồn |
+| Backend API | FastAPI, Uvicorn | Kiểm tra đầu vào, xác thực, điều phối Agent, lịch sử chat |
+| Điều phối Agent | LangGraph (8 node) | Vòng lặp truy xuất hữu hạn, chuyển trạng thái tất định |
+| Sinh ngôn ngữ | Google Gemini / Ollama | Chọn hành động (`action_decision`) và viết câu trả lời |
+| Truy xuất 3 kênh | Qdrant Dense + BM25, Neo4j GraphRAG | Tìm theo nghĩa, từ khóa và đồ thị thực thể/khía cạnh lâm sàng |
+| Xếp hạng lại | `BAAI/bge-reranker-v2-m3` (GPU/CPU) | Chấm cặp câu hỏi–đoạn văn (đoạn văn kèm tên tài liệu và mục) |
+| Lưu trữ | PostgreSQL, Redis | Phiên chat, tài khoản; exact cache theo fingerprint pipeline |
+| Đồ thị tri thức 2 tầng | Neo4j | 32 thực thể thuốc có nguồn + đồ thị từ vựng/lâm sàng 965 đoạn |
 
 > [!IMPORTANT]
-> Mọi đoạn chứng cứ từ kênh đồ thị Neo4j (`KnowledgeChunk`) đều được đồng bộ 1-1 từ đúng các đoạn văn bản đã kiểm duyệt trong Qdrant (`point_id == chunk_id`), đi qua RRF và BGE Reranker trước khi đóng gói ngữ cảnh; hệ thống **tuyệt đối không** dùng siêu dữ liệu rời rạc chưa có nguồn để tự suy diễn y khoa.
+> Mọi đoạn bằng chứng từ kênh đồ thị (`KnowledgeChunk`) đều trùng 1-1 với đoạn văn đã kiểm duyệt trong Qdrant (`point_id == chunk_id`) và đi qua RRF, reranker như hai kênh còn lại. Hệ thống không dùng siêu dữ liệu không có nguồn để tự suy diễn kiến thức y khoa.
 
 ### Luồng A — Chuẩn bị & kích hoạt kho tri thức
 
@@ -87,66 +96,70 @@ flowchart LR
     A --> K
 ```
 
-- Mỗi đoạn kiến thức giữ đầy đủ `source_id`, `document_id`, vị trí và mã băm SHA-256 nội dung để truy vết ngược.
-- Chia đoạn bảo toàn tiêu đề, danh sách, bảng biểu với giới hạn `2.400` ký tự Unicode (không chồng lặp).
-- Kích hoạt build mới luôn kiểm tra đa tầng (`status` / `validate`) và yêu cầu điểm khôi phục (*rollback point*).
+- Mỗi đoạn giữ `source_id`, `document_id`, vị trí và mã băm SHA-256 nội dung để truy vết ngược.
+- Chia đoạn giữ nguyên tiêu đề, danh sách và bảng biểu, tối đa `2.400` ký tự, không chồng lặp.
+- Kích hoạt build mới luôn qua kiểm tra nhiều tầng (`status` / `validate`) và cần điểm khôi phục (*rollback point*).
 
-### Luồng B — Xử lý câu hỏi trực tuyến (LangGraph 8 node)
+### Luồng B — Hỏi đáp trực tuyến (LangGraph 8 node)
 
 ```mermaid
 flowchart TD
     U["Người dùng gửi câu hỏi"] --> API["React → FastAPI"]
     API --> P["prepare: chuẩn hóa câu hỏi, giới hạn lịch sử"]
-    P --> G["guard: kiểm tra quy tắc an toàn, tra Redis exact cache"]
-    G --> D["decide: chọn bước tiếp theo"]
-    D -->|"retrieve / retry"| R["retrieve: Dense + BM25 + Neo4j Graph → RRF → BGE → đóng gói"]
+    P --> G["guard: luật an toàn, tra Redis exact cache"]
+    G --> D["decide: chọn hành động tiếp theo"]
+    D -->|"retrieve / retry"| R["retrieve: Dense + BM25 + Graph → RRF → BGE → RRF hạng → đóng gói"]
     R --> A["assess: kiểm tra văn bản & định danh nguồn"]
     A --> D
-    D -->|"generate"| L["generate: tổng hợp câu trả lời từ bằng chứng"]
-    D -->|"abstain"| N["abstain: thông báo giới hạn an toàn, không phỏng đoán"]
-    D -->|"cảnh báo an toàn / cache hit"| F["finalize: định dạng, kiểm tra cấu trúc/nguồn, xét cache"]
+    D -->|"generate"| L["generate: viết câu trả lời từ bằng chứng"]
+    D -->|"abstain"| N["abstain: thông báo giới hạn, không phỏng đoán"]
+    D -->|"cảnh báo an toàn / cache hit"| F["finalize: định dạng, kiểm tra nguồn, xét cache"]
     L --> F
     N --> F
-    F --> O["Lưu lịch sử PostgreSQL → Trả về giao diện"]
+    F --> O["Lưu PostgreSQL → trả về giao diện"]
 ```
 
-### Chính sách & giới hạn mặc định
+### Thông số mặc định
 
-| Tham số kỹ thuật | Giá trị mặc định | Ý nghĩa vận hành |
+| Thông số | Giá trị | Ý nghĩa |
 | --- | :---: | --- |
-| Số lần truy xuất tối đa | **2 lần** | 1 lần tìm chính + tối đa 1 lần tìm bổ sung (`retry`) |
-| Số ứng viên mỗi kênh | **16 đoạn** | Đầu vào từ mỗi kênh Dense, BM25 và Neo4j Graph trước khi hợp nhất |
-| Ngữ cảnh đưa vào LLM | **Tối đa 9 đoạn / 10.000 ký tự** | Giữ nguyên vẹn đoạn văn kèm metadata nguồn, theo thứ tự RRF của hạng rerank và hạng truy hồi |
-| Thuật toán hợp nhất | **Tri-Channel RRF (`k=60`, `1.0 : 1.0 : 1.0`)** | Kết hợp thứ hạng từ Dense, BM25 và Neo4j Graph độc lập với thang điểm |
-| Timeout mỗi kênh truy xuất | **20 giây (Qdrant) / 8 giây (Neo4j)** | Ba kênh chạy song song độc lập; lỗi 1 kênh tự động fail-open giữ kết quả còn lại |
-| Tổng ngân sách xử lý Agent | **210 giây** | Dùng chung `DeadlineBudget` xuyên suốt toàn bộ 8 node |
+| Số lần truy xuất tối đa | **2** | 1 lần chính + tối đa 1 lần tìm bổ sung (`retry`) |
+| Ứng viên mỗi kênh | **16** | Đầu vào từ Dense, BM25 và Graph trước khi hợp nhất |
+| Hợp nhất 3 kênh | **RRF `k=60`, trọng số `1:1:1`** | Cộng nghịch đảo thứ hạng, không phụ thuộc thang điểm từng kênh (Cormack et al., 2009) |
+| Thứ tự đóng gói | **RRF của hạng rerank và hạng truy hồi** (`k=60`, `0.5:0.5`) | Một lần chấm sai của reranker không đủ để loại đoạn đúng |
+| Ngữ cảnh đưa vào LLM | **Tối đa 9 đoạn / 10.000 ký tự** | Giữ nguyên vẹn đoạn văn kèm metadata nguồn |
+| Timeout mỗi kênh | **20 s (Qdrant) / 8 s (Neo4j)** | Các kênh chạy song song; một kênh lỗi thì giữ kết quả các kênh còn lại |
+| Ngân sách toàn bộ Agent | **210 s** | Dùng chung `DeadlineBudget` cho cả 8 node |
+
+Công thức và căn cứ khoa học của từng bước nằm ở [docs/METHODS_AND_FORMULAS.md](docs/METHODS_AND_FORMULAS.md).
 
 ---
 
-## 4. Kho tri thức & dữ liệu
+## 4. Kho tri thức
 
-Thông tin build đang kích hoạt được lưu trong [`data/knowledge_build_manifest.json`](data/knowledge_build_manifest.json) với mã định danh **`7f5511b8dda3979a5552`**:
+Build đang kích hoạt: **`7f5511b8dda3979a5552`**, ghi trong [`data/knowledge_build_manifest.json`](data/knowledge_build_manifest.json).
 
-| Tài sản tri thức | Quy mô / cấu hình hiện hành |
+| Thành phần | Quy mô / cấu hình |
 | --- | --- |
-| **Gói nguồn chuẩn hóa** | 1 gói nguồn tổng hợp ([`Acne_data_source.json`](sample_data/Acne_data_source.json), quy tụ **53 nguồn y khoa**) |
-| **Knowledge chunks** | **965 đoạn** văn bản y khoa chuẩn hóa |
-| **EntityCards** | **32 thẻ** thực thể |
-| **Đồ thị Neo4j (2 tầng)** | **1.129 node / 5.281 quan hệ** (gồm **32 node / 27 quan hệ** thực thể gốc + **965 `KnowledgeChunk`**, **53 nguồn/tài liệu**, **26 `ClinicalFacet`**) |
-| **Vector Dense** | `models/gemini-embedding-2`, **3.072 chiều**, khoảng cách `cosine` |
-| **Vector Sparse** | **BM25 gốc của Qdrant** (tokenizer `word`, lowercase + ASCII folding) |
-| **Alias logic** | `acne_knowledge`, `acne_entities` |
+| Nguồn y khoa | **53 nguồn**, đóng trong 1 gói nguồn chuẩn hóa (`sample_data/Acne_data_source.json`, không đưa lên Git) |
+| Đoạn tri thức | **965 đoạn** |
+| EntityCards | **32 thẻ** thực thể thuốc |
+| Đồ thị Neo4j | **1.129 node / 5.281 quan hệ**: 32 node / 27 quan hệ thực thể, 965 `KnowledgeChunk`, 53 tài liệu, 53 nguồn, 26 `ClinicalFacet` |
+| Vector Dense | `models/gemini-embedding-2`, **3.072 chiều**, khoảng cách cosine |
+| Vector Sparse | BM25 gốc của Qdrant (tokenizer `word`, lowercase + ASCII folding) |
+| Alias | `acne_knowledge`, `acne_entities` |
 
-Các nguồn y khoa trong bộ dữ liệu gồm hướng dẫn lâm sàng và tài liệu giáo dục bệnh nhân từ **EuroGuiDerm, NICE NG198, AAD/JAAD, Bộ Y tế Việt Nam, các Bệnh viện Da liễu, FDA, Cochrane, BAD, DailyMed, MotherToBaby, DermNet, Cleveland Clinic, MedlinePlus và NIAMS**. Chi tiết metadata nằm tại [`data/sources/manifest.yaml`](data/sources/manifest.yaml).
+Nguồn gồm hướng dẫn lâm sàng và tài liệu cho người bệnh từ **EuroGuiDerm, NICE NG198, AAD/JAAD, Bộ Y tế Việt Nam, các bệnh viện da liễu, FDA, Cochrane, BAD, DailyMed, MotherToBaby, DermNet, Cleveland Clinic, MedlinePlus và NIAMS**. Metadata chi tiết: [`data/sources/manifest.yaml`](data/sources/manifest.yaml).
 
 > [!TIP]
-> Với máy đã có sẵn kho dữ liệu `data/`, luôn kiểm tra tính toàn vẹn bằng hai lệnh sau (không chạy lại `build` một cách không cần thiết):
+> Máy đã có sẵn dữ liệu trong `data/` chỉ cần kiểm tra tính toàn vẹn, không chạy lại `build`:
+>
 > ```powershell
 > .\.venv\Scripts\python.exe scripts\knowledge_build.py status
 > .\.venv\Scripts\python.exe scripts\knowledge_build.py validate
 > ```
 >
-> Khi cần dựng lại đồ thị 2 tầng trên Neo4j từ dữ liệu Qdrant đã kích hoạt (không gọi Embedding API), chạy `scripts\sync_knowledge_graph.py`. Lệnh này **ghi** vào Neo4j, từ chối chạy nếu điểm Qdrant không thuộc build trong manifest, và lưu số nút/quan hệ cùng hash bộ luật đồ thị (`catalog_hash`) vào `activation.lexical_graph` của [`data/knowledge_build_manifest.json`](data/knowledge_build_manifest.json).
+> Dựng lại đồ thị Neo4j từ dữ liệu Qdrant đã kích hoạt (không gọi Embedding API). Lệnh từ chối chạy nếu dữ liệu Qdrant không thuộc build trong manifest:
 >
 > ```powershell
 > .\.venv\Scripts\python.exe scripts\sync_knowledge_graph.py
@@ -154,23 +167,21 @@ Các nguồn y khoa trong bộ dữ liệu gồm hướng dẫn lâm sàng và t
 
 ---
 
-## 5. Hướng dẫn cài đặt & sử dụng cho người mới
+## 5. Cài đặt & chạy
 
-### 5.1. Yêu cầu tiên quyết
+### 5.1. Yêu cầu
 
-- **Git** và **Docker Desktop** (đã bật Linux containers / WSL 2 trên Windows).
-- **Python 3.11** (khuyên dùng đúng bản **`3.11.9`** theo [`.python-version`](.python-version)) và **Node.js 24** (`npm`) nếu chạy trực tiếp trên máy host hoặc phát triển code.
-- **API Key bắt buộc:** `GOOGLE_API_KEY` (từ Google AI Studio để dùng `gemini-3.5-flash-lite` và `models/gemini-embedding-2`).
-- **API Key tùy chọn:** `NVIDIA_API_KEY` (nếu chạy đánh giá RAGAS 100 ca bằng Judge NIM), `LLAMA_CLOUD_API_KEY` (nếu parse PDF nguồn mới).
-- **Phần cứng:** RAM tối thiểu 16 GB khuyến nghị; có GPU NVIDIA hỗ trợ CUDA giúp reranker BGE chạy nhanh hơn (tự động fallback về CPU/FP32 nếu không có GPU).
+- **Git** và **Docker Desktop** (Linux containers / WSL 2 trên Windows).
+- **Python 3.11.9** (theo [`.python-version`](.python-version)) và **Node.js 24** nếu chạy trực tiếp trên máy hoặc phát triển code.
+- **Bắt buộc:** `GOOGLE_API_KEY` (Google AI Studio) cho `gemini-3.5-flash-lite` và `models/gemini-embedding-2`.
+- **Tùy chọn:** `NVIDIA_API_KEY` để chạy đánh giá RAGAS; `LLAMA_CLOUD_API_KEY` để parse PDF nguồn mới; Google OAuth Client để bật đăng nhập.
+- **Phần cứng:** khuyến nghị RAM 16 GB. GPU NVIDIA có CUDA giúp reranker nhanh hơn; không có GPU thì đặt `RERANKER_DEVICE=cpu`.
 
----
+### 5.2. Cách 1 — Docker Compose (khuyên dùng)
 
-### 5.2. Cách 1 — Chạy nhanh trọn bộ bằng Docker Compose (Khuyên dùng)
+Khởi chạy đủ 6 container: `frontend`, `backend`, `postgres`, `redis`, `qdrant`, `neo4j`.
 
-Cách này khởi chạy toàn bộ 6 container (`frontend`, `backend`, `postgres`, `redis`, `qdrant`, `neo4j`) mà không cần tự cấu hình dịch vụ rời rạc.
-
-#### Bước 1: Clone mã nguồn và tạo file `.env`
+**Bước 1 — Clone và tạo `.env`:**
 
 ```powershell
 git clone https://github.com/MinhHoang1403/Acne_Advisor_AI.git
@@ -178,107 +189,86 @@ Set-Location Acne_Advisor_AI
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
-Mở file `.env` và điền **`GOOGLE_API_KEY`** của bạn (giữ nguyên `EMBEDDING_MODEL=models/gemini-embedding-2` và `EMBEDDING_DIMENSIONS=3072` để khớp với chỉ mục Qdrant).
+Điền `GOOGLE_API_KEY` vào `.env`. Giữ nguyên `EMBEDDING_MODEL=models/gemini-embedding-2` và `EMBEDDING_DIMENSIONS=3072` để khớp chỉ mục Qdrant.
 
-#### Bước 2: Chuẩn bị cache model Reranker (`BAAI/bge-reranker-v2-m3`)
-
-Container backend nạp model reranker từ cache cục bộ gắn read-only tại `${USERPROFILE}/.cache/huggingface/hub` (có thể đổi qua `HF_MODEL_CACHE_PATH` trong `.env`), không tự tải lúc runtime. Nếu máy chưa từng tải model này, hãy tải trước một lần bằng Python 3.11:
+**Bước 2 — Tải model reranker một lần.** Backend đọc model từ cache Hugging Face trên máy (`${USERPROFILE}/.cache/huggingface/hub`, đổi được qua `HF_MODEL_CACHE_PATH`) ở chế độ chỉ đọc, không tự tải khi chạy:
 
 ```powershell
 py -3.11 -m pip install huggingface-hub
 py -3.11 -c "from huggingface_hub import snapshot_download; snapshot_download('BAAI/bge-reranker-v2-m3')"
 ```
 
-#### Bước 3: Build image và khởi động hệ thống
+**Bước 3 — Build và khởi động:**
 
 ```powershell
 docker compose config --quiet
 docker compose build backend frontend
-
-# Nếu máy chạy CPU thông thường:
 docker compose up -d
-
-# HOẶC nếu máy có GPU NVIDIA hỗ trợ Docker GPU (dùng thay lệnh trên):
-docker compose -f docker-compose.yml -f docker/compose.gpu.yml up -d
-
-# Kiểm tra trạng thái toàn bộ container:
 docker compose ps
 ```
 
 > [!IMPORTANT]
-> **Máy có GPU:** thêm dòng `COMPOSE_FILE=docker-compose.yml;docker/compose.gpu.yml` vào `.env` (Linux/macOS dùng dấu `:` thay `;`) để mọi lệnh `docker compose` tự gộp file GPU. Thiếu dòng này, `docker compose up -d` tạo backend không có GPU: reranker chạy CPU, vượt timeout và âm thầm quay về thứ tự RRF. Sau khi khởi động, mở `/health` → `checks.reranker` phải là `ok` với `device: cuda`; `degraded` nghĩa là reranker đang không chạy trên GPU.
+> **Máy có GPU NVIDIA:** thêm `COMPOSE_FILE=docker-compose.yml;docker/compose.gpu.yml` vào `.env` (Linux/macOS dùng `:` thay `;`) để mọi lệnh `docker compose` tự gộp file GPU. Thiếu dòng này, backend chạy reranker trên CPU, dễ vượt timeout và quay về thứ tự RRF. Sau khi khởi động, `/health` → `checks.reranker` phải là `ok` với `device: cuda`.
 >
-> **Langfuse (tùy chọn):** trace gửi tới bộ Langfuse dùng chung trên máy (`C:\Langfuse`, <http://localhost:3000>, không thuộc repo); điền khóa của project "Acne Advisor AI" vào `.env`. Xem mục AI Observability trong [docs/OPERATIONS.md](docs/OPERATIONS.md).
+> **Langfuse (tùy chọn):** trace gửi tới Langfuse tự host trên máy (không thuộc repo). Xem mục AI Observability trong [docs/OPERATIONS.md](docs/OPERATIONS.md).
 
-Khi toàn bộ 6 container chuyển sang trạng thái `Up (healthy)`, truy cập các địa chỉ sau:
+Khi các container ở trạng thái `Up (healthy)`:
 
-| Đường dẫn | Chức năng |
+| Địa chỉ | Chức năng |
 | --- | --- |
-| <http://127.0.0.1:8088> | **Giao diện chat Acne Advisor AI** |
-| <http://127.0.0.1:8000/docs> | Tài liệu API tương tác (Swagger / OpenAPI) |
-| <http://127.0.0.1:8088/api/live> | Kiểm tra tiến trình API đang chạy |
-| <http://127.0.0.1:8088/api/ready> | Kiểm tra các phụ thuộc cốt lõi đã sẵn sàng |
-| <http://127.0.0.1:8088/api/health> | Xem chi tiết trạng thái từng dịch vụ (Qdrant, DB, LLM, Redis...) |
+| <http://127.0.0.1:8088> | Giao diện chat |
+| <http://127.0.0.1:8000/docs> | Tài liệu API (Swagger / OpenAPI) |
+| <http://127.0.0.1:8088/api/live> | Tiến trình API còn sống |
+| <http://127.0.0.1:8088/api/ready> | Các phụ thuộc cốt lõi đã sẵn sàng |
+| <http://127.0.0.1:8088/api/health> | Trạng thái chi tiết từng dịch vụ |
 
-Để xem log hoặc dừng hệ thống an toàn (vẫn giữ nguyên dữ liệu trong `data/`):
+Xem log hoặc dừng hệ thống (dữ liệu trong `data/` được giữ nguyên):
 
 ```powershell
 docker compose logs --tail 80 backend frontend
 docker compose stop
 ```
 
----
+### 5.3. Cách 2 — Môi trường phát triển trên máy
 
-### 5.3. Cách 2 — Cài đặt môi trường phát triển cục bộ trên host
+**Bước 1 — Tạo `.venv` và cài thư viện.** Dự án có 2 file khóa phụ thuộc:
 
-#### Bước 1: Tạo môi trường ảo `.venv` và cài đúng bộ thư viện
+- [`requirements.txt`](requirements.txt): khóa chính xác **209 gói** (backend, ingestion, kiểm thử, đánh giá), là bộ CI dùng; chạy trên Windows và Linux/macOS.
+- [`requirements-runtime.txt`](requirements-runtime.txt): bộ tối giản **123 gói** cho image Docker backend.
 
-Dự án có đúng 2 file phụ thuộc:
-
-- **[`requirements.txt`](requirements.txt):** khóa phiên bản chính xác toàn bộ 196 gói (backend, ingestion, kiểm thử, đánh giá RAGAS/Jupyter) đã qua GitHub Actions CI. Hỗ trợ Windows và Linux/macOS (có marker `sys_platform == "win32"` cho `pywin32`).
-- **[`requirements-runtime.txt`](requirements-runtime.txt):** bộ khóa tối giản cho riêng image Docker backend trên Linux (không có công cụ test/parse/notebook).
-
-Danh sách phụ thuộc trực tiếp theo dải phiên bản nằm trong [`pyproject.toml`](pyproject.toml) (nhóm tùy chọn `ingestion`, `evaluation`, `dev`).
-
-Chạy lệnh sau tại thư mục gốc để cài đặt chuẩn xác:
+Phụ thuộc trực tiếp theo dải phiên bản nằm trong [`pyproject.toml`](pyproject.toml) (nhóm `ingestion`, `evaluation`, `dev`).
 
 ```powershell
 py -3.11 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --upgrade pip==26.1.2
-
-# Cài chính xác bộ thư viện đã kiểm chứng CI:
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 
-# Cài đặt thư viện giao diện Frontend:
 Push-Location src\frontend
 npm.cmd ci
 Pop-Location
 ```
 
 > [!TIP]
-> **Dành cho máy Windows có GPU NVIDIA:** Gói `torch==2.13.0` mặc định trên PyPI là bản CPU để đảm bảo tương thích trên mọi máy không có GPU (kể cả runner CI). Nếu bạn muốn reranker `BAAI/bge-reranker-v2-m3` chạy tăng tốc bằng GPU CUDA trên Windows, cài đè PyTorch bản CUDA sau bước trên:
+> **Windows có GPU NVIDIA:** `torch==2.13.0` trên PyPI là bản CPU (để chạy được trên mọi máy, kể cả CI). Muốn reranker chạy GPU thì cài đè bản CUDA:
+>
 > ```powershell
 > .\.venv\Scripts\python.exe -m pip install --force-reinstall torch==2.13.0 --index-url https://download.pytorch.org/whl/cu130
 > .\.venv\Scripts\python.exe -c "import torch; print(torch.__version__, torch.version.cuda, torch.cuda.is_available())"
 > ```
-> Nếu không dùng GPU, đặt `RERANKER_DEVICE=cpu` trong `.env`.
 
-#### Bước 2: Mở Workspace chuẩn trong VS Code / Antigravity
+**Bước 2 — Mở workspace.** Mở [`acne-advisor.code-workspace`](acne-advisor.code-workspace) trong VS Code để IDE dùng đúng `.venv\Scripts\python.exe`, UTF-8 và cấu hình Ruff.
 
-Chọn **File → Open Workspace from File…** và mở [`acne-advisor.code-workspace`](acne-advisor.code-workspace) để IDE tự trỏ đúng `.venv\Scripts\python.exe`, UTF-8 và cấu hình Ruff/Jupyter.
-
-#### Bước 3: Khởi động ứng dụng ở chế độ phát triển
-
-Dừng 2 container `backend` và `frontend` (nếu đang chạy bằng Docker) rồi chạy launcher phát triển cục bộ:
+**Bước 3 — Chạy chế độ phát triển:**
 
 ```powershell
 docker compose stop backend frontend
 .\scripts\start_local_dev.ps1
 ```
 
-- Launcher tự động bật 4 datastore Docker (`postgres`, `redis`, `qdrant`, `neo4j`), API FastAPI tại cổng **`8000`** (`--reload`) và Frontend Vite tại **`5173`**; ghi log tại `logs/local-dev/`.
-- Có thể chạy song song với backend Docker trên cổng khác: `.\scripts\start_local_dev.ps1 -ApiPort 8001`.
-- Nếu chạy trên một PostgreSQL hoàn toàn mới chưa có bảng, khởi tạo schema trước:
+- Launcher bật 4 datastore Docker (`postgres`, `redis`, `qdrant`, `neo4j`), API FastAPI ở cổng **8000** (`--reload`) và Vite ở **5173**; log ghi vào `logs/local-dev/`.
+- Chạy song song với backend Docker trên cổng khác: `.\scripts\start_local_dev.ps1 -ApiPort 8001`.
+- Với PostgreSQL mới chưa có bảng, khởi tạo schema trước:
+
   ```powershell
   .\.venv\Scripts\python.exe scripts\init_schema.py
   .\.venv\Scripts\python.exe scripts\init_chat_schema.py
@@ -286,46 +276,46 @@ docker compose stop backend frontend
 
 ---
 
-## 6. Cấu hình biến môi trường (`.env`)
+## 6. Cấu hình `.env`
 
-File [`.env.example`](.env.example) chứa đầy đủ toàn bộ mẫu biến môi trường an toàn (không chứa mật khẩu/API key thật). Các nhóm biến quan trọng nhất:
+[`.env.example`](.env.example) liệt kê đầy đủ biến môi trường với giá trị an toàn (không chứa khóa thật). Các nhóm chính:
 
-| Nhóm cấu hình | Biến chính | Mô tả ngắn gọn |
+| Nhóm | Biến chính | Ghi chú |
 | --- | --- | --- |
-| **LLM Hệ thống (Gemini)** | `GOOGLE_API_KEY`, `GOOGLE_MODEL`, `GOOGLE_FALLBACK_MODELS` | Model trả lời chính mặc định `gemini-3.5-flash-lite`; model dự phòng `gemini-3.1-flash-lite` |
-| **Embedding** | `EMBEDDING_MODEL`, `EMBEDDING_DIMENSIONS` | Phải giữ `models/gemini-embedding-2` và `3072` để khớp với chỉ mục Qdrant |
-| **Đánh giá RAGAS (NVIDIA NIM)** | `NVIDIA_API_KEY`, `NVIDIA_BASE_URL`, `RAGAS_JUDGE_PROVIDER`, `RAGAS_JUDGE_MODEL`, `RAGAS_FALLBACK_JUDGE_MODELS` | Judge độc lập mặc định `nvidia/nemotron-3.5-super-vl-120b-a12b` (dự phòng `mistralai/mistral-large-4-1t-a52b`, `nvidia/nemotron-3-ultra-550b-a55b`) |
-| **LLM Cục bộ (Ollama)** | `OLLAMA_BASE_URL`, `OLLAMA_MODEL` | Mặc định `qwen3:8b`; tùy chọn thay thế hoặc fallback khi cài Ollama trên host |
-| **Reranker & GraphRAG** | `RERANKER_MODEL`, `RERANKER_DEVICE`, `GRAPH_RAG_ENABLED`, `NEO4J_DATABASE` | Cross-Encoder `BAAI/bge-reranker-v2-m3` (`cuda`/`bfloat16`) kết hợp kênh đồ thị Neo4j (trọng số RRF `1.0`, fail-open) |
-| **Datastore** | `DATABASE_URL`, `REDIS_URL`, `QDRANT_URL`, `NEO4J_URI` | Kết nối PostgreSQL, Redis, Qdrant và Neo4j (Compose tự override URL nội bộ Docker) |
-| **Docker Compose** | `COMPOSE_FILE` | Máy có GPU đặt `docker-compose.yml;docker/compose.gpu.yml` để backend luôn được cấp GPU |
-| **Frontend & CORS** | `VITE_API_URL`, `CORS_ALLOW_ORIGINS` | `VITE_API_URL=/api` (cùng origin để cookie đăng nhập hoạt động); không đưa thông tin mật vào biến `VITE_*` |
-| **Đăng nhập & khách** | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GOOGLE_OAUTH_REDIRECT_URI`, `AUTH_SECRET_KEY`, `GUEST_QUESTION_LIMIT` | Hướng dẫn tạo OAuth Client và đủ danh sách biến ở [docs/AUTH.md](docs/AUTH.md) |
-| **Giám sát & Parse** | `OBSERVABILITY_ENABLED`, `LANGFUSE_ENABLED`, `LLAMA_CLOUD_API_KEY` | Trace Langfuse tùy chọn (mỗi node một span); LlamaParse dùng khi nhập tài liệu PDF mới |
+| LLM (Gemini) | `GOOGLE_API_KEY`, `GOOGLE_MODEL`, `GOOGLE_FALLBACK_MODELS` | Mặc định `gemini-3.5-flash-lite`, dự phòng `gemini-3.1-flash-lite` |
+| Embedding | `EMBEDDING_MODEL`, `EMBEDDING_DIMENSIONS` | Phải là `models/gemini-embedding-2` và `3072` để khớp chỉ mục |
+| LLM cục bộ (Ollama) | `OLLAMA_BASE_URL`, `OLLAMA_MODEL` | Mặc định `qwen3:8b` |
+| Reranker & GraphRAG | `RERANKER_MODEL`, `RERANKER_DEVICE`, `RERANKER_PRECISION`, `GRAPH_RAG_ENABLED` | `BAAI/bge-reranker-v2-m3`, `cuda` / `bfloat16`; kênh Neo4j bật mặc định |
+| Prompt | `PROMPT_VERSION` | Thuộc fingerprint pipeline; đổi giá trị thì cache câu trả lời được tách riêng |
+| Datastore | `DATABASE_URL`, `REDIS_URL`, `QDRANT_URL`, `NEO4J_URI` | Compose tự thay bằng địa chỉ mạng nội bộ Docker |
+| Docker Compose | `COMPOSE_FILE` | Máy có GPU: `docker-compose.yml;docker/compose.gpu.yml` |
+| Frontend & CORS | `VITE_API_URL`, `CORS_ALLOW_ORIGINS` | `VITE_API_URL=/api` (cùng origin để cookie đăng nhập hoạt động) |
+| Đăng nhập & khách | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GOOGLE_OAUTH_REDIRECT_URI`, `AUTH_SECRET_KEY`, `GUEST_QUESTION_LIMIT` | Hướng dẫn tạo OAuth Client: [docs/AUTH.md](docs/AUTH.md) |
+| Đánh giá RAGAS | `NVIDIA_API_KEY`, `NVIDIA_BASE_URL`, `RAGAS_JUDGE_MODEL` | Judge mặc định `nvidia/nemotron-3.5-super-vl-120b-a12b`, cố định trong cả lần chạy |
+| Giám sát & parse | `OBSERVABILITY_ENABLED`, `LANGFUSE_ENABLED`, `LLAMA_CLOUD_API_KEY` | Trace Langfuse tùy chọn; LlamaParse khi nhập PDF mới |
 
 ---
 
-## 7. Tham chiếu HTTP API
+## 7. HTTP API
 
-Entrypoint chính: `src.api.app:app` (qua Nginx Docker thêm tiền tố `/api`).
+Entrypoint: `src.api.app:app`. Qua Nginx trong Docker, mọi đường dẫn có thêm tiền tố `/api`.
 
 | Method | Endpoint | Chức năng |
 | --- | --- | --- |
-| `GET` | `/live`, `/ready`, `/health` | Liveness, kiểm tra phụ thuộc cốt lõi và báo cáo chi tiết |
+| `GET` | `/live`, `/ready`, `/health` | Tiến trình còn sống, phụ thuộc sẵn sàng, trạng thái chi tiết |
 | `GET` | `/models` | Danh sách provider/model khả dụng |
-| `POST` | `/chat` | Gửi câu hỏi + lịch sử hội thoại để nhận tư vấn có nguồn (JSON đồng bộ) |
-| `POST` | `/chat/stream` | Gửi câu hỏi nhận luồng SSE thời gian thực (`stage` → `delta` → `complete`) |
-| `GET` | `/chat/sessions` | Liệt kê phiên trò chuyện của tài khoản đang đăng nhập |
-| `GET` | `/chat/sessions/{session_id}/messages` | Lấy lịch sử tin nhắn của một phiên thuộc chính mình |
-| `PATCH` | `/chat/sessions/{session_id}/rename`, `/chat/sessions/{session_id}/hide` | Đổi tên hoặc ẩn phiên chat của chính mình |
-| `DELETE` | `/chat/sessions/{session_id}` | Xóa hẳn một phiên chat (kèm tin nhắn) của chính mình |
-| `DELETE` | `/chat/sessions` | Xóa toàn bộ lịch sử chat của tài khoản đang đăng nhập |
-| `GET`/`PATCH` | `/auth/me` | Trạng thái đăng nhập, hạn mức khách; sửa hồ sơ cá nhân |
+| `POST` | `/chat` | Hỏi đáp, trả JSON một lần |
+| `POST` | `/chat/stream` | Hỏi đáp qua SSE (`stage` → `delta` → `complete`) |
+| `GET` | `/chat/sessions` | Phiên chat của tài khoản đang đăng nhập |
+| `GET` | `/chat/sessions/{session_id}/messages` | Tin nhắn của một phiên thuộc chính mình |
+| `PATCH` | `/chat/sessions/{session_id}/rename`, `/chat/sessions/{session_id}/hide` | Đổi tên hoặc ẩn phiên |
+| `DELETE` | `/chat/sessions/{session_id}`, `/chat/sessions` | Xóa một phiên hoặc toàn bộ lịch sử của mình |
+| `GET` / `PATCH` | `/auth/me` | Trạng thái đăng nhập, hạn mức khách; sửa hồ sơ |
 | `GET` | `/auth/google/login`, `/auth/google/callback` | Đăng nhập Google (OpenID Connect) |
 | `POST` | `/auth/logout` | Đăng xuất |
-| `GET` | `/retrieve?q=...` | Chẩn đoán truy xuất (mặc định tắt, dành cho kiểm tra nội bộ) |
+| `GET` | `/retrieve?q=...` | Chẩn đoán truy xuất (tắt mặc định, chỉ dùng nội bộ) |
 
-Ví dụ payload tối thiểu cho `POST /chat`:
+Payload tối thiểu cho `POST /chat`:
 
 ```json
 {
@@ -335,38 +325,32 @@ Ví dụ payload tối thiểu cho `POST /chat`:
 }
 ```
 
-Phản hồi trả về gồm `answer`, `session_id`, `sources`, `source_metadata` và `metadata` (chi tiết hành động, thời gian, model thực tế đã sinh câu trả lời).
+Phản hồi gồm `answer`, `session_id`, `sources`, `source_metadata` và `metadata` (hành động đã chọn, thời gian, model thực tế).
 
-Mọi request `POST/PATCH/DELETE` cần header `X-Acne-CSRF: 1` và cookie phiên (đăng nhập) hoặc cookie khách (lấy qua `GET /auth/me`); xem [docs/AUTH.md](docs/AUTH.md).
-
-- **Lỗi tạm thời của Gemini** (timeout, `429`, `5xx`, hết hạn mức) ở bước chọn hành động hay bước sinh câu trả lời đều trả HTTP **`503`/`504`** kèm `detail.code` và `retryable`; không có gì được lưu vào lịch sử, giao diện cho phép gửi lại cùng câu hỏi.
-- **Câu trả lời dự phòng** chỉ dùng khi hệ thống có phản hồi nhưng không thể trả lời: thiếu bằng chứng ("chưa đủ cơ sở y khoa"), ngoài phạm vi, hoặc sự cố truy xuất/câu sinh bị hỏng ("hệ thống đang gặp sự cố kỹ thuật tạm thời").
-- **`/health`** có thêm `checks.reranker` (thiết bị/độ chính xác thật của BGE reranker) bên cạnh Qdrant, Neo4j, PostgreSQL, Redis, Ollama, embedding, generation và Langfuse.
+- Mọi request `POST` / `PATCH` / `DELETE` cần header `X-Acne-CSRF: 1` và cookie phiên (đã đăng nhập) hoặc cookie khách (lấy qua `GET /auth/me`).
+- Lỗi tạm thời của Gemini (timeout, `429`, `5xx`) trả HTTP **`503` / `504`** kèm `detail.code` và `retryable`; không ghi gì vào lịch sử, giao diện cho gửi lại.
+- Câu trả lời dự phòng chỉ dùng khi hệ thống chạy được nhưng không thể trả lời: thiếu bằng chứng, ngoài phạm vi, hoặc sự cố truy xuất.
 
 ---
 
-## 8. Kiểm thử phần mềm & đánh giá
+## 8. Kiểm thử & đánh giá
 
-### Kiểm tra tự động (Backend, Contract & Frontend)
+### Kiểm tra tự động (giống CI)
 
 ```powershell
-# Kiểm tra phụ thuộc, lint, unit test và hợp đồng release
 .\.venv\Scripts\python.exe -m pip check
-.\.venv\Scripts\python.exe -m ruff check src scripts evaluation tests
-.\.venv\Scripts\python.exe -m pytest -q                 # nhanh, bỏ test nặng đánh dấu slow
-.\.venv\Scripts\python.exe -m pytest -q -m "" --cov=src --cov-fail-under=70  # đầy đủ như CI
-.\.venv\Scripts\python.exe -m pytest -q tests/retrieval  # chỉ một phân hệ
 .\.venv\Scripts\python.exe scripts\check_reproducible_environment.py
-.\.venv\Scripts\python.exe -m pytest -q
-Invoke-RestMethod http://127.0.0.1:8000/health
+.\.venv\Scripts\python.exe -m ruff check src scripts evaluation tests
+.\.venv\Scripts\python.exe -m pytest -q -m "" --cov=src --cov-fail-under=70
 
-# Kiểm tra Frontend
 Push-Location src\frontend
 npm.cmd test
 npm.cmd run lint
 npm.cmd run build
 Pop-Location
 ```
+
+Chạy nhanh khi phát triển: `pytest -q` (bỏ test nặng đánh dấu `slow`) hoặc `pytest -q tests/retrieval` (một phân hệ).
 
 ### Đánh giá định lượng
 
@@ -375,72 +359,75 @@ Pop-Location
 .\.venv\Scripts\python.exe -m evaluation.execute_notebook
 ```
 
-Chi tiết các bước, chỉ số và file kết quả: [evaluation/README.md](evaluation/README.md).
+Lệnh đầu chạy toàn bộ: thu thập câu trả lời, chấm RAGAS, đo luật an toàn, ablation truy xuất và viết báo cáo. Lệnh sau chạy lại notebook báo cáo kèm biểu đồ. Tinh chỉnh trên bộ phát triển bằng `--dataset evaluation/dev_dataset.json`. Chi tiết: [evaluation/README.md](evaluation/README.md).
 
 ---
 
-## 9. Cấu trúc mã nguồn
+## 9. Cấu trúc thư mục
 
 ```text
 acne-agent-system/
 ├── src/
-│   ├── frontend/          # Giao diện React 19 / Vite và HTTP client
-│   ├── api/               # FastAPI app, schema request/response, health preflight, endpoint đăng nhập
-│   ├── auth/              # Google OpenID Connect, cookie phiên, CSRF, hạn mức khách
-│   ├── agent/             # LangGraph 8 node, action selector, prompt, formatting, safety
-│   ├── retrieval/         # Dense + BM25 (Qdrant) + Graph (Neo4j), RRF, BGE reranker, context packer
-│   ├── ingestion/         # Parse, chuẩn hóa, chia đoạn, provenance, indexing Qdrant/Neo4j
-│   ├── knowledge/         # Taxonomy, EntityCards, quản lý phiên bản KB build
-│   ├── integrations/      # Adapter gọi Gemini, Ollama, LlamaParse
-│   ├── database/          # Repository PostgreSQL và Qdrant vector store
-│   ├── cache/             # Redis exact cache theo pipeline fingerprint
-│   ├── quality/           # Kiểm tra cấu trúc câu trả lời, nguồn trích dẫn, fallback
-│   ├── resilience/        # DeadlineBudget, timeout, retry có kiểm soát
-│   └── observability/     # Trace cục bộ, fingerprint, Langfuse sink tùy chọn
-├── evaluation/            # Bộ đánh giá RAGAS, an toàn, ablation (python -m evaluation.run_all)
-├── scripts/               # CLI vận hành, khởi tạo DB, kiểm tra readiness/reproducibility
-├── tests/                 # Pytest theo phân hệ: agent, answer, retrieval, knowledge, api, observability, eval
-├── data/                  # Manifest nguồn, taxonomy, build manifest (dữ liệu DB bỏ qua Git)
-├── docs/                  # Tài liệu kỹ thuật chi tiết
-├── docker/                # Dockerfile backend, compose.gpu.yml (bật GPU)
-├── requirements.txt       # Khóa chính xác 196 gói đã qua CI
-├── requirements-runtime.txt # Khóa tối giản cho image Docker backend
-├── pyproject.toml         # Phụ thuộc trực tiếp, cấu hình Ruff/Pytest
-├── docker-compose.yml     # Stack 6 container mặc định (chạy được trên CPU)
-└── .env.example           # Mẫu cấu hình biến môi trường an toàn
+│   ├── frontend/         # Giao diện React 19 / Vite
+│   ├── api/              # FastAPI app, schema, health preflight, endpoint đăng nhập
+│   ├── auth/             # Google OpenID Connect, cookie phiên, CSRF, hạn mức khách
+│   ├── agent/            # LangGraph 8 node, quyết định hành động, prompt, luật an toàn
+│   ├── retrieval/        # Dense + BM25 + Graph, RRF, BGE reranker, đóng gói ngữ cảnh
+│   ├── ingestion/        # Parse, chuẩn hóa, chia đoạn, provenance, nạp Qdrant/Neo4j
+│   ├── knowledge/        # Taxonomy, EntityCards, phiên bản build tri thức
+│   ├── integrations/     # Adapter Gemini, Ollama, LlamaParse
+│   ├── database/         # Repository PostgreSQL và vector store Qdrant
+│   ├── cache/            # Redis exact cache theo fingerprint pipeline
+│   ├── quality/          # Kiểm tra cấu trúc câu trả lời và nguồn trích dẫn
+│   ├── resilience/       # DeadlineBudget, timeout, retry có kiểm soát
+│   └── observability/    # Trace, fingerprint pipeline, Langfuse tùy chọn
+├── evaluation/           # Bộ đánh giá: dữ liệu, chấm điểm, an toàn, ablation, kết quả chính thức
+├── scripts/              # CLI build tri thức, khởi tạo DB, kiểm tra môi trường, launcher dev
+├── tests/                # Pytest theo phân hệ
+├── data/                 # Manifest nguồn, taxonomy, build manifest, nguồn phương pháp
+│                         # (dữ liệu Qdrant/Neo4j/PostgreSQL/Redis và cache không đưa lên Git)
+├── docs/                 # Tài liệu kỹ thuật
+├── docker/               # Dockerfile backend, compose.gpu.yml
+├── docker-compose.yml    # Stack 6 container
+├── requirements.txt      # Khóa 209 gói (CI)
+├── requirements-runtime.txt  # Khóa 123 gói cho image backend
+├── pyproject.toml        # Phụ thuộc trực tiếp, cấu hình Ruff/Pytest
+└── .env.example          # Mẫu biến môi trường
 ```
 
-**Gợi ý thứ tự đọc code một lượt chat:**
+**Thứ tự đọc code của một lượt chat:**
 `src/frontend/src/App.jsx` → `src/frontend/src/api/chatApi.js` → `src/api/app.py` → `src/agent/graph.py` → `src/agent/nodes/workflow.py` → `src/retrieval/service.py` → `src/agent/nodes/reason.py`.
 
 ---
 
-## 10. Xử lý sự cố thường gặp
+## 10. Xử lý sự cố
 
-| Hiện tượng | Cách kiểm tra & khắc phục nhanh |
+| Hiện tượng | Cách xử lý |
 | --- | --- |
-| IDE chọn nhầm Python ngoài `.venv` | Mở lại [`acne-advisor.code-workspace`](acne-advisor.code-workspace) hoặc chọn thủ công `.venv\Scripts\python.exe` (Python 3.11) |
-| PowerShell chặn chạy `npm` / `.ps1` | Dùng `npm.cmd` thay cho `npm` trong PowerShell |
-| `torch.cuda.is_available()` trả `False` trên Windows | Kiểm tra driver NVIDIA (`nvidia-smi`) và cài lại bản PyTorch `cu130` theo Mục 5.3, hoặc đặt `RERANKER_DEVICE=cpu` |
-| Backend báo lỗi thiếu model BGE khi khởi động | Tải model `BAAI/bge-reranker-v2-m3` về cache Hugging Face và kiểm tra `HF_MODEL_CACHE_PATH` trong `.env` |
-| `/ready` trả mã `503` | Mở `/health` để xem dịch vụ nào chưa sẵn sàng (Qdrant chưa bật, thiếu alias `acne_knowledge`, hoặc thiếu `GOOGLE_API_KEY`) |
-| Lỗi `429 RESOURCE_EXHAUSTED` khi chat hoặc chấm RAGAS | Free Tier giới hạn 15 request/phút mỗi model (mỗi câu hỏi tốn khoảng 3 request) và hạn mức theo ngày (xem trong AI Studio); API trả `503` để thử lại sau ít phút. Bộ chấm RAGAS có dự phòng `RAGAS_FALLBACK_JUDGE_MODELS` trên NVIDIA NIM |
-| `/health` → `checks.reranker` báo `degraded` (`device: cpu`) | Backend không được cấp GPU: đặt `COMPOSE_FILE` như Mục 5.2 rồi `docker compose up -d backend`; trên máy chỉ có CPU đặt `RERANKER_DEVICE=cpu` |
-| Docker Desktop treo, backend không trả lời | Thường do thiếu RAM (backend ~1,8 GB, Langfuse ~2,5 GB); đóng bớt ứng dụng hoặc tạm dừng stack Langfuse rồi khởi động lại Docker Desktop |
+| IDE dùng nhầm Python ngoài `.venv` | Mở lại [`acne-advisor.code-workspace`](acne-advisor.code-workspace) hoặc chọn `.venv\Scripts\python.exe` |
+| PowerShell chặn `npm` / `.ps1` | Dùng `npm.cmd` thay cho `npm` |
+| `torch.cuda.is_available()` trả `False` | Kiểm tra driver (`nvidia-smi`), cài bản PyTorch `cu130` (Mục 5.3) hoặc đặt `RERANKER_DEVICE=cpu` |
+| Backend báo thiếu model BGE | Tải `BAAI/bge-reranker-v2-m3` (Mục 5.2) và kiểm tra `HF_MODEL_CACHE_PATH` |
+| `/ready` trả `503` | Mở `/health` xem dịch vụ nào chưa sẵn sàng (Qdrant, alias `acne_knowledge`, `GOOGLE_API_KEY`) |
+| `429 RESOURCE_EXHAUSTED` | Gemini Free Tier giới hạn số request mỗi phút và mỗi ngày (mỗi câu hỏi tốn khoảng 3 request); đợi rồi gửi lại |
+| `checks.reranker` báo `degraded` (`device: cpu`) | Backend chưa được cấp GPU: đặt `COMPOSE_FILE` (Mục 5.2) rồi `docker compose up -d backend` |
+| Docker Desktop treo | Thường do thiếu RAM (backend khoảng 1,8 GB); đóng bớt ứng dụng rồi khởi động lại Docker Desktop |
 
 ---
 
 ## 11. Giới hạn & tài liệu chuyên sâu
 
-- **Giới hạn dữ liệu & phạm vi:** Kho tri thức hiện tại gồm 53 nguồn da liễu chọn lọc (không bao phủ toàn bộ chuyên ngành da liễu). Đã có đăng nhập Google, phân quyền đoạn chat theo tài khoản, chống CSRF và giới hạn khách; triển khai Compose mặc định vẫn chỉ publish trên `127.0.0.1`. Triển khai công khai cần thêm HTTPS/TLS, domain thật cho redirect URI và nên bổ sung CAPTCHA cho chế độ khách (xem [docs/AUTH.md](docs/AUTH.md)).
-- **Giấy phép:** `pyproject.toml` khai báo MIT cho mã nguồn phần mềm; bản quyền nội dung các tài liệu y khoa thuộc từng nhà xuất bản gốc.
+- **Dữ liệu:** kho tri thức gồm 53 nguồn chọn lọc về mụn và chăm sóc da, không bao phủ toàn bộ chuyên ngành da liễu.
+- **Triển khai:** Compose mặc định chỉ mở cổng trên `127.0.0.1`. Triển khai công khai cần thêm HTTPS/TLS, domain thật cho redirect URI và nên có CAPTCHA cho chế độ khách ([docs/AUTH.md](docs/AUTH.md)).
+- **Giấy phép:** mã nguồn theo MIT (`pyproject.toml`); nội dung tài liệu y khoa thuộc bản quyền của từng nhà xuất bản gốc.
 
-| Tài liệu chi tiết | Nội dung |
+| Tài liệu | Nội dung |
 | --- | --- |
-| [RULES.md](RULES.md) | Quy tắc chất lượng code, quản lý Docker, Git và chống bịa đặt số liệu |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Kiến trúc thành phần, luồng 8 node LangGraph và quy trình build kho tri thức |
-| [docs/CODE_GUIDE_VI.md](docs/CODE_GUIDE_VI.md) | Hướng dẫn đọc chi tiết từng module bằng tiếng Việt |
-| [docs/OPERATIONS.md](docs/OPERATIONS.md) | Kiểm tra, vận hành Docker và giám sát Langfuse |
-| [docs/METHODS_AND_FORMULAS.md](docs/METHODS_AND_FORMULAS.md) & [`data/method_sources.json`](data/method_sources.json) | Công thức Dense, BM25, RRF, Reranking, căn cứ khoa học và tài liệu tham khảo |
-| [docs/SAFETY.md](docs/SAFETY.md) | Quy tắc an toàn lâm sàng |
-| [docs/AUTH.md](docs/AUTH.md) | Đăng nhập Google, phân quyền đoạn chat, chế độ khách và hướng dẫn tạo OAuth Client |
+| [RULES.md](RULES.md) | Quy tắc chất lượng code, Docker, Git, chống bịa số liệu |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Kiến trúc thành phần, luồng 8 node, quy trình build tri thức |
+| [docs/METHODS_AND_FORMULAS.md](docs/METHODS_AND_FORMULAS.md) · [`data/method_sources.json`](data/method_sources.json) | Công thức Dense, BM25, RRF, reranking và căn cứ khoa học |
+| [docs/CODE_GUIDE_VI.md](docs/CODE_GUIDE_VI.md) | Hướng dẫn đọc từng module bằng tiếng Việt |
+| [docs/SAFETY.md](docs/SAFETY.md) | Luật an toàn lâm sàng |
+| [docs/OPERATIONS.md](docs/OPERATIONS.md) | Kiểm tra, vận hành Docker, giám sát Langfuse |
+| [docs/AUTH.md](docs/AUTH.md) | Đăng nhập Google, phân quyền, chế độ khách |
+| [evaluation/README.md](evaluation/README.md) | Bộ đánh giá, chỉ số và cách chạy |
