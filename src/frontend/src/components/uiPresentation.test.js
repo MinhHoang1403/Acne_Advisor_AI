@@ -215,7 +215,7 @@ test('main top header is removed and stable status lives in the top-right badge'
   assert.doesNotMatch(sidebar, /Thông tin tham khảo/);
   assert.match(styles, /\.chat-header\s*{[^}]*display: none;/s);
   assert.match(layoutStyles, /\.sidebar-inline-toggle-btn/);
-  assert.match(layoutStyles, /\.sidebar-title\s*{[^}]*font-size: 20px;[^}]*font-weight: 800;/s);
+  assert.match(layoutStyles, /\.sidebar-title\s*{[^}]*font-size: 20px;[^}]*font-weight: 650;/s);
   assert.match(styles, /\.sidebar-reopen-btn/);
   assert.match(styles, /\.sidebar-brand-mark,[\s\S]*?display: none;/);
   assert.match(messageStyles, /\.sidebar-offline-banner-checking,[\s\S]*?display: none;/);
