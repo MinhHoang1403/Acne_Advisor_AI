@@ -892,6 +892,7 @@ export default function App() {
         onModelConfigChange={setModelConfig}
         backendOnline={backendOnline}
         guestLimitReached={guestLimitReached}
+        guestQuota={isGuest ? auth.guest : null}
         loginAvailable={auth.loginAvailable}
         onLogin={handleLogin}
       />

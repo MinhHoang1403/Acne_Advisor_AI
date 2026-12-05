@@ -3002,12 +3002,6 @@ summary:focus-visible {
   color: var(--text-muted);
 }
 
-.sidebar-guest-quota {
-  margin: 8px 4px 0;
-  font-size: 12px;
-  color: var(--text-muted);
-  text-align: center;
-}
 
 /* Thiết bị cảm ứng: nút điều hướng và nút trong composer đạt vùng chạm tối thiểu 44px. */
 @media (pointer: coarse) {
@@ -3090,8 +3084,42 @@ summary:focus-visible {
 }
 
 .sidebar-login-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   width: 100%;
-  padding: 10px 14px;
+  min-height: 42px;
+  padding: 0 14px;
+  border-radius: 12px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  transition: background-color 0.15s;
+}
+
+.sidebar-login-btn:hover:not(:disabled) {
+  background: var(--accent-strong);
+}
+
+.sidebar-login-btn:focus-visible {
+  outline: 2px solid #9ca3af;
+  outline-offset: 2px;
+}
+
+/* Khối khách cùng lề ngang 14px với nút "Đoạn chat mới" để hai nút thẳng hàng. */
+.sidebar-guest {
+  padding: 12px 14px 14px;
+}
+
+/* Ghi chú nhỏ dưới ô nhập (số lượt còn lại của khách), căn giữa theo ô nhập. */
+.chat-input-footnote {
+  margin: 6px 0 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.4;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 
 .sidebar-login-btn:disabled,

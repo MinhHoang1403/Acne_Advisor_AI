@@ -15,7 +15,7 @@ function initialsOf(name) {
   return letters.toUpperCase();
 }
 
-// Khu vực tài khoản cuối sidebar: khách thấy nút "Đăng nhập", bên dưới là số câu còn lại;
+// Khu vực tài khoản cuối sidebar: khách thấy nút "Đăng nhập" (số lượt còn lại nằm dưới ô nhập);
 // người đã đăng nhập thấy ảnh đại diện, tên, email và nút bánh răng mở menu cài đặt.
 function AccountMenu({ onOpenProfile, onLogout }) {
   const [open, setOpen] = useState(false);
@@ -125,7 +125,6 @@ function AccountPanel({ auth, onLogin, onOpenProfile, onLogout }) {
     );
   }
 
-  const guest = auth.guest;
   return (
     <div className="sidebar-guest">
       <button
@@ -135,13 +134,11 @@ function AccountPanel({ auth, onLogin, onOpenProfile, onLogout }) {
         disabled={!auth.loginAvailable}
         title={auth.loginAvailable ? 'Đăng nhập bằng tài khoản Google' : 'Đăng nhập Google chưa được cấu hình'}
       >
+        <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4M10 17l5-5-5-5M15 12H3" />
+        </svg>
         Đăng nhập
       </button>
-      {guest && (
-        <p className="sidebar-guest-quota">
-          Chế độ khách · còn {guest.questions_remaining}/{guest.question_limit} câu hỏi
-        </p>
-      )}
     </div>
   );
 }
