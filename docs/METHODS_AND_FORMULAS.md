@@ -85,10 +85,25 @@ appended to the rerank query (for example `Epiduo` -> `adapalene, benzoyl
 peroxide`), using the curated taxonomy edge `HAS_ACTIVE_INGREDIENT`.
 
 The model score is not a calibrated probability, semantic-sufficiency threshold,
-or medical-confidence score, so no score threshold is applied: candidates are
-packed in cross-encoder order. Inference has a finite timeout and uses local
-files only. If the model is unavailable, times out, or fails inference, the
-service preserves the deterministic pre-reranker order.
+or medical-confidence score, so no score threshold is applied. Candidates are
+packed in the order of a second RRF over two rankings: the cross-encoder rank and
+the first-stage (Dense/BM25/Graph RRF) rank, `score = 0.5/(60 + rank_rerank) +
+0.5/(60 + rank_first_stage)` (`fuse_rerank_with_retrieval_rank` in
+`src/retrieval/rrf.py`). The constants are the RRF defaults (Cormack et al., 2009),
+not tuned values. On the development set (80 answer cases, disjoint from the
+official benchmark) the gold chunk was already among the fused candidates in 97.5%
+of cases; the loss came from the cross-encoder pushing it below the packing budget.
+Rank fusion raised MRR from 0.542 to 0.596 and Recall@Pack from 0.762 to 0.825,
+and every tested setting (k in {5, 10, 20, 60}, reranker weight 0.5-0.8) improved
+over cross-encoder order. Inference has a finite timeout and uses local files
+only. If the model is unavailable, times out, or fails inference, the service
+preserves the deterministic pre-reranker order.
+
+A query-channel variant (extra Dense + BM25 lists on the user's own question,
+i.e. multi-query fusion) was measured on the same development set and removed:
+Recall@Pack rose by three cases but Recall@3/@5 fell and the effect did not hold
+with a second set of agent queries, consistent with reports that multi-query
+recall gains are largely neutralized after reranking.
 
 Earlier post-rerank steps (`NEXT_CHUNK` table continuation, graph-anchor coverage
 reordering and score-based tail pruning) were removed after the 80-case ablation:
@@ -363,7 +378,7 @@ nghĩa phương pháp đã tối ưu hoặc được xác nhận hiệu quả l�
 | Native BM25 | `src/ingestion/bm25.py`, `src/database/vector_store.py` | `robertson_zaragoza_bm25_2009`, `qdrant_bm25_2026` | `IMPLEMENTED_RESEARCH_METHOD` + `OFFICIAL_PROVIDER_CONTRACT` | Qdrant thực thi; tokenizer `word`, lowercase, ASCII folding, language `none`, IDF collection-side. `k1=1.2`, `b=0.75`, `avg_len=256` không được tuyên bố tối ưu. |
 | Reciprocal Rank Fusion | `src/retrieval/rrf.py` | `cormack_clarke_buettcher_rrf_2009` | `IMPLEMENTED_RESEARCH_METHOD` | `k=60`, ba kênh Dense/BM25/Graph trọng số bằng nhau `1.0` như paper; trọng số graph `0.85` cũ không đổi kết quả ablation nên đã gỡ. |
 | Neo4j Graph channel | `src/retrieval/graph_retriever.py`, `src/knowledge/lexical_graph.py` | `cormack_clarke_buettcher_rrf_2009` (chỉ thứ hạng vào RRF) | `ENGINEERING_POLICY` | Kênh fail-open thứ 3, xếp theo số điểm neo khớp trực tiếp rồi số đường mở rộng, không dùng trọng số tự đặt. Truy vấn đo được khoảng 9-25 ms. |
-| Đóng gói sau rerank | `src/retrieval/service.py` | `bge_reranker_v2_m3_model_card` (điểm không hiệu chỉnh) | `EMPIRICAL_PROJECT_DECISION` | Đóng gói thẳng theo thứ tự cross-encoder. Đã gỡ `NEXT_CHUNK`, sắp theo độ phủ điểm neo (không đổi kết quả) và lọc đuôi theo điểm rerank (làm Recall@Pack giảm 0.775 -> 0.750). |
+| Đóng gói sau rerank | `src/retrieval/rrf.py`, `src/retrieval/service.py` | `cormack_clarke_buettcher_rrf_2009`, `bge_reranker_v2_m3_model_card` (điểm không hiệu chỉnh) | `IMPLEMENTED_RESEARCH_METHOD` + `EMPIRICAL_PROJECT_DECISION` | Đóng gói theo RRF của thứ hạng cross-encoder và thứ hạng tầng truy hồi (k=60, trọng số bằng nhau). Bộ dev: MRR 0.542 -> 0.596, Recall@Pack 0.762 -> 0.825. Đã gỡ `NEXT_CHUNK`, sắp theo độ phủ điểm neo và lọc đuôi theo điểm rerank. |
 | Local cross-encoder | `src/retrieval/reranker.py`, `src/retrieval/service.py` | `bge_reranker_v2_m3_model_card`, `sentence_transformers_cross_encoder_api_2026` | `OFFICIAL_PROVIDER_CONTRACT` + `ENGINEERING_POLICY` + `EMPIRICAL_PROJECT_DECISION` | API chính thức hỗ trợ `device`, `local_files_only` và `model_kwargs.torch_dtype`. Project dùng BF16 chỉ trên CUDA có hỗ trợ, full candidate union (benchmark đo ở batch 4; cấu hình hiện tại dùng batch 16, chưa đo lại) và fallback FP32 có telemetry trung thực. Model card/API không chứng minh chất lượng BF16 cho miền mụn. |
 | Whole-chunk packing | `src/retrieval/context_packer.py` | `lost_in_the_middle_2024` chỉ là related context | `EMPIRICAL_PROJECT_DECISION` | Giữ nguyên chunk và provenance, tối đa 9 item; nghiên cứu packing chọn 7000 ký tự nhưng runtime hiện dùng 10000 ký tự chưa có số đo (ablation `full_context_7000`). Không tuyên bố semantic sufficiency hoặc optimality. |
 | Bounded Agent actions | `src/agent/action_decision.py`, `src/agent/nodes/workflow.py` | `yao_react_2023`, `jiang_active_rag_2023`, `jeong_adaptive_rag_2024` | `ENGINEERING_POLICY` | Bốn action `retrieve/retry/generate/abstain`, tối đa hai lần retrieval. Project không tái hiện prompt, classifier hoặc strategy set của các paper. |

@@ -16,6 +16,15 @@ from __future__ import annotations
 
 from typing import Any
 
+from src.retrieval.contracts import RetrievedCandidate
+
+# Trọng số bằng nhau và k=60 là mặc định chuẩn của RRF (Cormack et al., 2009); không
+# tinh chỉnh theo bộ đánh giá. Thí nghiệm trên bộ dev 80 ca (tách rời benchmark chính
+# thức): mọi tổ hợp k ∈ {5,10,20,60}, trọng số reranker ∈ {0.5..0.8} đều tăng MRR và
+# Recall@5 so với chỉ dùng thứ tự Cross-Encoder (MRR 0.561 -> 0.607 ở mặc định này).
+RERANK_FUSION_K = 60
+RERANK_FUSION_WEIGHT = 0.5
+
 
 def reciprocal_rank_fusion(
     dense_results: list[dict[str, Any]],
@@ -75,4 +84,46 @@ def reciprocal_rank_fusion(
     return fused
 
 
-__all__ = ["reciprocal_rank_fusion"]
+def fuse_rerank_with_retrieval_rank(
+    candidates: list[RetrievedCandidate],
+    *,
+    k: int = RERANK_FUSION_K,
+    rerank_weight: float = RERANK_FUSION_WEIGHT,
+) -> list[RetrievedCandidate]:
+    """Sắp lại ứng viên bằng RRF của hai thứ hạng: Cross-Encoder và RRF tầng truy hồi.
+
+    Cross-Encoder đôi khi đẩy đoạn chuẩn ra khỏi ngân sách đóng gói dù đoạn đó đứng đầu
+    ở Dense/BM25/Graph; hợp nhất hai thứ hạng giữ được tín hiệu của cả hai (rank fusion
+    giữa first-stage và reranker). ``rerank_rank`` giữ nguyên để truy vết; chỉ thứ tự
+    danh sách trả về thay đổi. Không có ``rerank_rank`` (reranker tắt hoặc lỗi) thì trả
+    nguyên thứ tự đầu vào.
+    """
+
+    if not candidates or any(candidate.rerank_rank is None for candidate in candidates):
+        return list(candidates)
+    first_stage = {
+        candidate.candidate_id: (
+            candidate.rank if candidate.rank is not None else position
+        )
+        for position, candidate in enumerate(
+            sorted(candidates, key=lambda c: (c.rank is None, c.rank or 0)), start=1
+        )
+    }
+
+    def fused_score(candidate: RetrievedCandidate) -> float:
+        rerank_rank = candidate.rerank_rank or len(candidates)
+        return rerank_weight / (k + rerank_rank) + (1.0 - rerank_weight) / (
+            k + first_stage[candidate.candidate_id]
+        )
+
+    return sorted(
+        candidates,
+        key=lambda candidate: (
+            -fused_score(candidate),
+            candidate.rerank_rank or 0,
+            candidate.candidate_id,
+        ),
+    )
+
+
+__all__ = ["fuse_rerank_with_retrieval_rank", "reciprocal_rank_fusion"]

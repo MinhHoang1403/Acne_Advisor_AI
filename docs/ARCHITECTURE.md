@@ -101,7 +101,8 @@ abstention.
 Each retrieval executes concurrent Dense, native BM25, and Neo4j Lexical/Clinical
 Graph search, Tri-Channel RRF (`1.0 : 1.0 : 1.0`), local BGE cross-encoder
 reranking (augmented with canonical INN active ingredients when commercial brands
-are detected), and whole-chunk context packing in cross-encoder order. The first acquisition query is
+are detected), and whole-chunk context packing in the order of an RRF over the
+cross-encoder rank and the first-stage rank. The first acquisition query is
 also its base rerank query. A retry uses the targeted evidence-gap query for both
 new acquisition and reranking. Prior and newly acquired candidates are merged,
 stable-deduplicated, and the complete union is reranked before packing. The

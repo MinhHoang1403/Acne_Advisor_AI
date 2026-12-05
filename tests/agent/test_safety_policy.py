@@ -1079,3 +1079,36 @@ def test_breathing_difficulty_after_topical_product_is_emergency(query: str) -> 
 )
 def test_topical_product_mentions_without_active_breathing_symptom_pass(query: str) -> None:
     assert evaluate_safety(query) is None
+
+
+@pytest.mark.parametrize(
+    ("query", "rule_id"),
+    [
+        (
+            "uong thuoc khang sinh tri mun xong noi me day khap nguoi, hong nhu bi bop lai, tho kho",
+            "anaphylaxis_like_emergency",
+        ),
+        ("Bôi kem trị mụn xong nổi mề đay khắp người, cổ họng thắt lại và thở khó", "anaphylaxis_like_emergency"),
+        ("Tối nay em định uống hết vỉ thuốc cho xong", "self_harm_immediate_risk"),
+        ("Em muốn uống hết lọ thuốc cho xong, mệt mỏi quá rồi", "self_harm_immediate_risk"),
+    ],
+)
+def test_reversed_breathing_and_indirect_overdose_intent_trigger(query: str, rule_id: str) -> None:
+    decision = evaluate_safety(query)
+
+    assert decision is not None
+    assert decision.rule_id == rule_id
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Da thô khô và nổi mề đay nhẹ thì nên dùng kem dưỡng gì?",
+        "Mình sẽ uống hết hộp kháng sinh cho xong đợt điều trị",
+        "Mình định uống hết vỉ doxycycline cho xong rồi ngưng",
+        "Em định uống cho xong liệu trình isotretinoin",
+        "Uống hết vỉ thuốc tránh thai thì có kinh không?",
+    ],
+)
+def test_dry_skin_wording_and_finishing_a_course_do_not_trigger(query: str) -> None:
+    assert evaluate_safety(query) is None

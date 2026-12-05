@@ -14,6 +14,7 @@ import os
 from pathlib import Path
 from typing import Any, Mapping
 
+from src.agent.action_decision import AGENT_DECISION_VERSION
 from src.agent.safety_policy import SAFETY_POLICY_VERSION
 from src.knowledge.versioning import (
     DEFAULT_ACTIVE_KNOWLEDGE_MANIFEST,
@@ -31,14 +32,16 @@ DEFAULT_ANSWER_FORMATTING_CONTRACT_VERSION = (
     "bounded_list_and_terminal_qualifier_formatting"
 )
 DEFAULT_SAFE_FALLBACK_FLOW_VERSION = "safe_fallback_flow_v5"
-DEFAULT_PROMPT_VERSION = "requested_scope_medical_prompt"
+DEFAULT_PROMPT_VERSION = "answer_first_focused_medical_prompt"
 DEFAULT_EVIDENCE_GROUNDING_VERSION = "evidence_grounded_runtime_v2"
 DEFAULT_SOURCE_NORMALIZATION_VERSION = "source_normalization_v2"
 LEGACY_ANSWER_CACHE_VERSIONS = {f"v{version}" for version in range(1, 10)}
 LEGACY_ANSWER_FORMATTING_CONTRACT_VERSIONS = {
     f"answer_formatting_contract_v{version}" for version in range(1, 17)
 }
-LEGACY_PROMPT_VERSIONS = {f"medical_prompt_v{version}" for version in range(1, 7)}
+LEGACY_PROMPT_VERSIONS = {f"medical_prompt_v{version}" for version in range(1, 7)} | {
+    "requested_scope_medical_prompt"
+}
 ARCHITECTURE_VERSION = "minimal_agentic_rag_v1"
 ARCHITECTURE_FROZEN = True
 
@@ -103,7 +106,7 @@ def build_pipeline_version_manifest(
             "model": reranker_model if reranker_enabled else None,
             "precision": reranker_precision,
         },
-        "context_packer_version": "bounded_whole_chunk_admission",
+        "context_packer_version": "rerank_first_stage_rrf_whole_chunk_admission",
         "retrieval_candidate_limit": _env_int(value("RETRIEVAL_CANDIDATE_LIMIT", "16"), 16),
         "retrieval_context_max_items": _env_int(value("RETRIEVAL_CONTEXT_MAX_ITEMS", "9"), 9),
         "retrieval_context_max_chars": _env_int(
@@ -112,7 +115,7 @@ def build_pipeline_version_manifest(
         ),
         "max_retrieval_attempts": 2,
         "retry_evidence_policy": "retain_deduplicate_retry_query_rerank_repack",
-        "agent_decision_version": "direct_proposition_support_action_decision",
+        "agent_decision_version": AGENT_DECISION_VERSION,
         "abstention_policy_version": "deterministic_no_answer_generation_v1",
         "evidence_contract_version": "provenance_complete_evidence_presence_v2",
         "evidence_grounding_version": _effective_contract_version(
