@@ -61,7 +61,10 @@ export default function ChatWindow({
       return;
     }
     if (isNearBottomRef.current && scrollAreaRef.current) {
-      scrollAreaRef.current.scrollTop = scrollAreaRef.current.scrollHeight;
+      // 'instant' bỏ qua CSS scroll-behavior: smooth; nếu không, mỗi khung hình stream lại
+      // khởi động một hiệu ứng cuộn mới chồng lên cái cũ và khung chat bị rung.
+      const el = scrollAreaRef.current;
+      el.scrollTo({ top: el.scrollHeight, behavior: 'instant' });
     }
   }, [chatHistory, isLoading, streamingDraft, scrollToBottom]);
 
