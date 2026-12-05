@@ -3,6 +3,7 @@ import Sidebar from './components/Sidebar.jsx';
 import ChatWindow from './components/ChatWindow.jsx';
 import ProfileDialog from './components/ProfileDialog.jsx';
 import ConfirmDialog from './components/ConfirmDialog.jsx';
+import { nextRevealLength } from './utils/streamReveal.js';
 import ConnectionStatus from './components/ConnectionStatus.jsx';
 import { resolveConnectionState } from './utils/connectionState.js';
 import {
@@ -65,6 +66,25 @@ function consumeLoginRedirectError() {
 // Component con chỉ nhận dữ liệu/handler để render; HTTP contract thuộc chatApi/authApi.
 // Khách: chat chỉ nằm trong bộ nhớ (reload là mất), giới hạn câu hỏi do server kiểm soát.
 // Đã đăng nhập: lịch sử lấy từ PostgreSQL theo tài khoản, cache cục bộ tách theo user.
+const STREAM_REVEAL_DRAIN_MAX_MS = 500;
+
+function waitForStreamReveal(shownLengthRef, bufferRef) {
+  return new Promise((resolve) => {
+    const startedAt = performance.now();
+    const check = () => {
+      const drained = shownLengthRef.current >= bufferRef.current.length;
+      if (drained || performance.now() - startedAt > STREAM_REVEAL_DRAIN_MAX_MS) resolve();
+      else requestAnimationFrame(check);
+    };
+    check();
+  });
+}
+
+// Người dùng tắt hiệu ứng chuyển động thì hiện ngay toàn bộ chữ đã nhận.
+function prefersReducedMotion() {
+  return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
 // Khớp breakpoint `@media (max-width: 768px)` trong styles.css, nơi sidebar thành lớp phủ.
 function isOverlaySidebarViewport() {
   return typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches;
@@ -99,7 +119,9 @@ export default function App() {
   const selectionSequence = useRef(0);
   const messageLoadSequence = useRef(0);
   const chatAbortRef = useRef(null);
+  // Chữ stream đã nhận (buffer) và độ dài đang hiển thị; vòng rAF nhả dần phần chênh lệch.
   const streamDraftBufferRef = useRef('');
+  const streamShownLengthRef = useRef(0);
   const streamRafRef = useRef(null);
 
   useEffect(() => () => {
@@ -589,6 +611,7 @@ export default function App() {
       setStreamingStage('Đang tiếp nhận câu hỏi...');
       setStreamingDraft('');
       streamDraftBufferRef.current = '';
+      streamShownLengthRef.current = 0;
       requestInFlight.current = true;
       const selectionAtSubmit = selectionSequence.current;
       const controller = new AbortController();
@@ -672,14 +695,21 @@ export default function App() {
             onDelta: (deltaText) => {
               streamDraftBufferRef.current += deltaText;
               if (!streamRafRef.current) {
-                streamRafRef.current = requestAnimationFrame(() => {
-                  streamRafRef.current = null;
-                  setStreamingDraft(streamDraftBufferRef.current);
-                });
+                const revealFrame = () => {
+                  const target = streamDraftBufferRef.current;
+                  const shown = prefersReducedMotion()
+                    ? target.length
+                    : nextRevealLength(streamShownLengthRef.current, target);
+                  streamShownLengthRef.current = shown;
+                  setStreamingDraft(target.slice(0, shown));
+                  streamRafRef.current = shown < target.length ? requestAnimationFrame(revealFrame) : null;
+                };
+                streamRafRef.current = requestAnimationFrame(revealFrame);
               }
             },
             onReset: () => {
               streamDraftBufferRef.current = '';
+              streamShownLengthRef.current = 0;
               if (streamRafRef.current) {
                 cancelAnimationFrame(streamRafRef.current);
                 streamRafRef.current = null;
@@ -687,6 +717,9 @@ export default function App() {
               setStreamingDraft('');
             },
           });
+          // Nhả nốt phần chữ còn chờ trước khi thay bằng câu trả lời hoàn chỉnh, tránh cú
+          // nhảy cuối; giới hạn thời gian chờ để không giữ câu trả lời lâu.
+          await waitForStreamReveal(streamShownLengthRef, streamDraftBufferRef);
         } catch (streamErr) {
           if (streamErr?.status === 404 || streamErr?.status === 405) {
             data = await sendChatMessage({
@@ -808,6 +841,7 @@ export default function App() {
           streamRafRef.current = null;
         }
         streamDraftBufferRef.current = '';
+        streamShownLengthRef.current = 0;
         setStreamingSessionId(null);
         setStreamingStage('');
         setStreamingDraft('');
