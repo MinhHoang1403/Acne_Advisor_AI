@@ -35,6 +35,7 @@ def reciprocal_rank_fusion(
     sparse_weight: float = 1.0,
     graph_weight: float = 0.85,
     k: int = 60,
+    extra_results: list[tuple[str, list[dict[str, Any]], float]] | None = None,
 ) -> list[dict[str, Any]]:
     """Hợp nhất danh sách xếp hạng đa kênh (2 hoặc 3 kênh) theo point ID và rank one-indexed.
 
@@ -52,6 +53,11 @@ def reciprocal_rank_fusion(
     ]
     if graph_results:
         channels.append((graph_results, graph_weight, "graph_rank", "graph_score"))
+    # Kênh phụ (vd Dense/BM25 theo câu hỏi gốc của người dùng) cộng thêm đóng góp RRF
+    # như mọi kênh khác; rank riêng được ghi dưới tên kênh để truy vết.
+    for name, results, weight in extra_results or []:
+        if results:
+            channels.append((results, weight, f"{name}_rank", f"{name}_score"))
 
     # Raw score vẫn được giữ trong metadata để quan sát, nhưng chỉ contribution
     # ``weight / (k + rank)`` tham gia thứ tự fused cuối cùng.
