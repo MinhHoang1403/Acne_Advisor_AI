@@ -88,11 +88,21 @@ select = ["E4", "E7", "E9", "F"]
 # ---------------------------------------------------------------------------
 # Mypy
 # ---------------------------------------------------------------------------
-[tool.mypy]
-python_version = "3.11"
-strict = true
-ignore_missing_imports = true
-exclude = ["migrations/", "scripts/"]
+[tool.pyrefly]
+project-includes = ["src", "scripts", "evaluation", "tests"]
+# Notebook báo cáo dựng lại bằng evaluation.execute_notebook; Pyrefly nhầm module evaluation.report với chính file report.ipynb.
+project-excludes = ["src/frontend/**", "**/*.ipynb"]
+search-path = ["."]
+
+# Test cố ý dùng test double (store/scorer giả) và state rút gọn thay cho kiểu thật.
+[[tool.pyrefly.sub-config]]
+matches = "tests/**"
+
+[tool.pyrefly.sub-config.errors]
+bad-argument-type = false
+bad-unpacking = false
+bad-assignment = false
+bad-override-param-name = false
 
 # ---------------------------------------------------------------------------
 # Pytest

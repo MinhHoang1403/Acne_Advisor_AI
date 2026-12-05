@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import time
-from typing import Any
+from typing import Any, cast
 
 from src.agent.nodes.cache import cache_lookup_node, cache_store_node
 from src.agent.nodes.fallback import generation_fallback_decision_node, safe_fallback_node
@@ -445,14 +445,14 @@ async def generate_node(state: ClinicalState) -> dict[str, Any]:
         "generation_provider": generated.get("actual_provider"),
         "generation_model": generated.get("actual_model"),
     }
-    merged = {**state, **generated}
-    decision = await generation_fallback_decision_node(merged)
+    merged: dict[str, Any] = {**state, **generated}
+    decision = await generation_fallback_decision_node(cast(ClinicalState, merged))
     merged.update(decision)
     if decision.get("fallback_applied"):
         return {
             **generated,
             **decision,
-            **(await safe_fallback_node(merged)),
+            **(await safe_fallback_node(cast(ClinicalState, merged))),
             **generation_metadata,
         }
     return {**generated, **decision, **generation_metadata}
@@ -482,14 +482,14 @@ async def abstain_node(state: ClinicalState) -> dict[str, Any]:
             "generation_unavailable": "The generation provider was unavailable.",
         }[reason_code]
     )
-    fallback_state = {
+    fallback_state = cast(ClinicalState, {
         **state,
         "fallback_applied": True,
         "fallback_type": fallback_type,
         "fallback_reason": reason,
         "fallback_reason_code": reason_code,
         "fallback_cache_eligible": False,
-    }
+    })
     return {
         **(await safe_fallback_node(fallback_state)),
         "generation_invoked": False,
@@ -504,9 +504,9 @@ async def finalize_node(state: ClinicalState) -> dict[str, Any]:
     emit_stream_stage("finalize", "Đang kiểm chứng trích dẫn & định dạng...")
     started = time.perf_counter()
     updates = await finalize_response_node(state)
-    quality = await answer_quality_node({**state, **updates})
+    quality = await answer_quality_node(cast(ClinicalState, {**state, **updates}))
     updates.update(quality)
-    cache = await cache_store_node({**state, **updates})
+    cache = await cache_store_node(cast(ClinicalState, {**state, **updates}))
     updates.update(cache)
     updates["performance_timings"] = {
         **(state.get("performance_timings") or {}),

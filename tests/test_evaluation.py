@@ -43,7 +43,9 @@ def test_ir_metrics_rank_based_scores() -> None:
 
 def test_bootstrap_is_reproducible_and_bounds_mean() -> None:
     values = [0.0, 1.0, 1.0, 0.5, 0.75]
-    low, high = bootstrap_ci(values)
+    interval = bootstrap_ci(values)
+    assert interval is not None
+    low, high = interval
     assert bootstrap_ci(values) == (low, high)
     assert low <= describe(values)["mean"] <= high
     assert describe([])["mean"] is None

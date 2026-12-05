@@ -268,6 +268,8 @@ async def generate_ollama_response(
                     attempt_messages = [*messages, {"role": "user", "content": _COMPACT_RETRY_INSTRUCTION}]
                     continue
                 return f"{content}\n...[truncated_generation]"
+            # Lần thử cuối luôn return ở trên; dòng này chỉ để mọi nhánh đều kết thúc tường minh.
+            raise RuntimeError("Ollama retry loop ended without a result.")
     except httpx.ConnectError:
         raise ConnectionError("Model local hiện chưa khả dụng. Hãy mở Ollama rồi thử lại.")
     except httpx.HTTPStatusError as e:

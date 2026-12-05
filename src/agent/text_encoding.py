@@ -8,6 +8,8 @@ một mapping nhỏ đã biết thay vì ``errors=ignore`` làm mất ký tự �
 
 from __future__ import annotations
 
+from typing import overload
+
 MOJIBAKE_MARKERS = ("Ã", "Ä", "á»", "áº", "Æ", "Â", "Ð")
 
 LOSSY_MOJIBAKE_REPLACEMENTS = {
@@ -27,7 +29,13 @@ def looks_like_mojibake(value: str) -> bool:
     return isinstance(value, str) and any(marker in value for marker in MOJIBAKE_MARKERS)
 
 
-def repair_mojibake(value: str) -> str:
+@overload
+def repair_mojibake(value: str) -> str: ...
+@overload
+def repair_mojibake(value: None) -> None: ...
+
+
+def repair_mojibake(value: str | None) -> str | None:
     """Sửa mojibake khi conversion làm số marker giảm; nếu không giữ nguyên."""
     if not isinstance(value, str) or not value or not looks_like_mojibake(value):
         return value

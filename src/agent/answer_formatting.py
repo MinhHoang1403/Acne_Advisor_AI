@@ -7,6 +7,7 @@ import unicodedata
 from typing import Any, Literal
 
 from src.agent.requested_structure import (
+    BaseResponseProfile,
     RequestShape,
     coerce_request_shape,
     parse_requested_structure,
@@ -66,7 +67,7 @@ def build_request_shape(question: str) -> RequestShape:
     """Parse the canonical structural request shape once at the request boundary."""
 
     structure = parse_requested_structure(question)
-    profile: ResponseProfile = (
+    profile: BaseResponseProfile = (
         "comparison" if _is_comparison_question(_fold(question)) else "routine"
     )
     return RequestShape(

@@ -20,6 +20,7 @@ def test_native_bm25_document_has_explicit_shared_options() -> None:
     document = bm25_document("Benzoyl peroxide trị mụn")
 
     assert document.model == BM25_MODEL == "qdrant/bm25"
+    assert isinstance(document.options, models.Bm25Config)
     assert document.options.k == BM25_K1 == 1.2
     assert document.options.b == BM25_B == 0.75
     assert document.options.avg_len == BM25_AVG_LEN == 256.0

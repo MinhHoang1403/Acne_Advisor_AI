@@ -1018,14 +1018,15 @@ def _concept_spans(tokens: list[str], concept: Concept) -> list[tuple[int, int]]
     return sorted(found)
 
 
-def _phrase_spans(tokens: list[str], phrase: list[str]) -> list[tuple[int, int]]:
-    if not phrase:
+def _phrase_spans(tokens: list[str], phrase: Sequence[str]) -> list[tuple[int, int]]:
+    target = list(phrase)
+    if not target:
         return []
-    width = len(phrase)
+    width = len(target)
     return [
         (index, index + width)
         for index in range(0, len(tokens) - width + 1)
-        if tokens[index : index + width] == phrase
+        if tokens[index : index + width] == target
     ]
 
 

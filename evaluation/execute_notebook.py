@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import cast
 
 NOTEBOOK = Path(__file__).resolve().parent / "report.ipynb"
 # Lần chạy đủ 100 ca bị giới hạn 15 RPM của Gemini nên một cell có thể chạy hàng giờ.
@@ -16,7 +17,7 @@ def main() -> None:
     import nbformat
     from nbclient import NotebookClient
 
-    notebook = nbformat.read(NOTEBOOK, as_version=4)
+    notebook = cast(nbformat.NotebookNode, nbformat.read(NOTEBOOK, as_version=4))
     NotebookClient(
         notebook,
         timeout=CELL_TIMEOUT_SECONDS,

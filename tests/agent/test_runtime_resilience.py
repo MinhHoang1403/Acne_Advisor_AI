@@ -27,7 +27,7 @@ def test_runtime_resilience_settings_have_only_deadline_retry_and_fallback(monke
     settings = runtime_resilience_settings_from_env()
     assert settings.agent_total_timeout_seconds == 9
     assert settings.llm_max_retries == 2
-    assert not any("circuit" in name for name in settings.model_fields)
+    assert not any("circuit" in name for name in type(settings).model_fields)
 
 
 def test_runtime_defaults_leave_room_for_bounded_ollama_retry(monkeypatch):

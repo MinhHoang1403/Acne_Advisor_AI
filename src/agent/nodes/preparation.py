@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import os
+from typing import Any
 
 from src.agent.answer_formatting import build_request_shape
 from src.agent.state import ClinicalState
 
 
-async def prepare_request_node(state: ClinicalState) -> dict[str, object]:
+async def prepare_request_node(state: ClinicalState) -> dict[str, Any]:
     """Chuẩn hóa whitespace và tạo một biểu diễn history có giới hạn."""
 
     question = " ".join(str(state.get("user_question") or "").split())

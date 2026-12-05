@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 import pytest
+from qdrant_client import models
 
 from src.ingestion.build import BUILD_MANIFEST_SCHEMA
 from src.ingestion.bm25 import active_bm25_document
@@ -176,4 +177,6 @@ def test_bm25_query_options_follow_active_manifest(tmp_path: Path) -> None:
     }
     manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
 
-    assert active_bm25_document("mun", manifest_path=manifest_path).options.ascii_folding is False
+    options = active_bm25_document("mun", manifest_path=manifest_path).options
+    assert isinstance(options, models.Bm25Config)
+    assert options.ascii_folding is False

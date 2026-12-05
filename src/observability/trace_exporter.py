@@ -11,12 +11,14 @@ import hashlib
 import logging
 import os
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, cast
 
 from src.observability.contracts import (
+    AgentAction,
     AgentDecisionTelemetry,
     ObservabilityEvent,
     PipelineTraceSummary,
+    StageStatus,
     StageTelemetry,
 )
 from src.observability.error_taxonomy import classify_error
@@ -562,7 +564,7 @@ def _safe_usage_details(raw: Any) -> dict[str, int] | None:
 def _stage(
     component: str,
     stage: str,
-    status: str,
+    status: StageStatus,
     duration_ms: float | None = None,
     **kwargs: Any,
 ) -> StageTelemetry:
@@ -575,7 +577,7 @@ def _stage(
     )
 
 
-def _retrieval_stage_status(status: str) -> str:
+def _retrieval_stage_status(status: str) -> StageStatus:
     if status == "not_started":
         return "skipped"
     if status.startswith("degraded"):
@@ -585,7 +587,7 @@ def _retrieval_stage_status(status: str) -> str:
     return "success"
 
 
-def _request_status(stages: list[StageTelemetry], *, fatal_error: bool) -> str:
+def _request_status(stages: list[StageTelemetry], *, fatal_error: bool) -> StageStatus:
     if fatal_error:
         return "failed"
     if any(stage.status in {"degraded", "failed"} for stage in stages):
@@ -653,7 +655,7 @@ def _safe_agent_decisions(
         decisions.append(
             AgentDecisionTelemetry(
                 attempt=index,
-                action=action,
+                action=cast(AgentAction, action),
                 reason_code=_safe_categorical(reason_code),
             )
         )

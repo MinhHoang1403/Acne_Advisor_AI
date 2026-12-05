@@ -8,9 +8,13 @@ gắn nhãn là đã xác minh đúng về mặt lâm sàng.
 from __future__ import annotations
 
 import logging
-from typing import Any
+from typing import Any, cast
 
-from src.agent.answer_formatting import finalize_answer_presentation, infer_response_profile
+from src.agent.answer_formatting import (
+    ResponseProfile,
+    finalize_answer_presentation,
+    infer_response_profile,
+)
 from src.agent.state import ClinicalState
 from src.quality.answer_verifier import verify_answer_quality
 from src.quality.safe_fallback import sanitize_fallback_reason
@@ -51,7 +55,8 @@ async def answer_quality_node(state: ClinicalState) -> dict[str, Any]:
 
     try:
         packed_context = _parse_model(PackedContext, state.get("packed_context"))
-        profile = state.get("response_profile") or infer_response_profile(
+        # State chỉ lưu giá trị do infer_response_profile sinh ra.
+        profile = cast(ResponseProfile | None, state.get("response_profile")) or infer_response_profile(
             query,
             severity=state.get("safety_severity"),
             fallback_type=state.get("fallback_type") if state.get("fallback_applied") else None,

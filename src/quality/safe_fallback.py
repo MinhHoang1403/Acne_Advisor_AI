@@ -204,22 +204,24 @@ def fallback_reason_label(reason_code: str | None) -> str | None:
 def fallback_reason_code_from_agent_reason(reason_code: str | None) -> FallbackReasonCode:
     """Ánh xạ reason của bounded Agent sang vocabulary fallback ổn định."""
 
-    return {
+    mapping: dict[str, FallbackReasonCode] = {
         "out_of_scope": "out_of_scope",
         "evidence_gap": "insufficient_evidence",
         "cannot_safely_proceed": "cannot_safely_proceed",
-    }.get(str(reason_code or ""), "insufficient_evidence")  # type: ignore[return-value]
+    }
+    return mapping.get(str(reason_code or ""), "insufficient_evidence")
 
 
 def fallback_type_for_reason(reason_code: FallbackReasonCode) -> FallbackType:
-    return {
+    mapping: dict[FallbackReasonCode, FallbackType] = {
         "provider_unavailable": "provider_error",
         "out_of_scope": "out_of_scope",
         "insufficient_evidence": "no_retrieval_evidence",
         "cannot_safely_proceed": "cannot_safely_proceed",
         "retrieval_unavailable": "retrieval_error",
         "generation_unavailable": "invalid_generation",
-    }[reason_code]  # type: ignore[return-value]
+    }
+    return mapping[reason_code]
 
 
 __all__ = [

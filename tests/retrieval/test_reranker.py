@@ -68,6 +68,10 @@ def test_rerank_passage_keeps_chunk_text_without_metadata() -> None:
 
 class FakeScorer:
     model_name = "fake-multilingual-reranker"
+    # Chỉ khai báo kiểu: một số test gán các thuộc tính precision như reranker thật.
+    requested_precision: str
+    precision: str
+    precision_fallback_reason: str | None
 
     def __init__(
         self,
@@ -595,7 +599,10 @@ async def test_timeout_does_not_allow_overlapping_background_inference() -> None
 
     try:
         assert all(isinstance(item, RerankerOperationalError) for item in outcomes)
-        assert all(item.reason == "timeout" for item in outcomes)
+        assert all(
+            isinstance(item, RerankerOperationalError) and item.reason == "timeout"
+            for item in outcomes
+        )
         assert state["entered"] == 1
         assert state["max_active"] == 1
     finally:

@@ -18,7 +18,7 @@ import threading
 import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Any, Awaitable, Callable
+from typing import Any, Awaitable, Callable, TypeVar, cast
 
 from src.observability.contracts import ObservabilityEvent
 
@@ -295,10 +295,10 @@ def begin_langfuse_request(request_id: str) -> LangfuseRequestHandle | None:
     return handle
 
 
-def traced_node(
-    name: str,
-    node: Callable[[Any], Awaitable[dict[str, Any]]],
-) -> Callable[[Any], Awaitable[dict[str, Any]]]:
+_NodeT = TypeVar("_NodeT", bound=Callable[..., Awaitable[dict[str, Any]]])
+
+
+def traced_node(name: str, node: _NodeT) -> _NodeT:
     """Bọc một node LangGraph để ghi span thật (bắt đầu/kết thúc) vào request hiện tại.
 
     Không có request Langfuse đang mở thì gọi thẳng node, không tốn gì thêm. Lỗi của
@@ -332,7 +332,8 @@ def traced_node(
         )
         return update
 
-    return wrapper
+    # Wrapper giữ nguyên chữ ký node (functools.wraps) để LangGraph nhận đúng kiểu state.
+    return cast(_NodeT, wrapper)
 
 
 def _elapsed_ms(started: float) -> float:

@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 from types import SimpleNamespace
+from collections.abc import Iterator
 from typing import Any
 
 import pytest
@@ -108,7 +109,7 @@ class FakeClient:
 
 
 @pytest.fixture(autouse=True)
-def reset_global_sink() -> None:
+def reset_global_sink() -> Iterator[None]:
     langfuse_sink._reset_langfuse_sink_for_tests()
     yield
     langfuse_sink._reset_langfuse_sink_for_tests()

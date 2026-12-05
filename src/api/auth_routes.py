@@ -175,7 +175,7 @@ async def read_me(request: Request):
     settings = get_auth_settings()
     principal = await load_principal(request)
     if principal is not None and principal.kind == "user":
-        return MeResponse(authenticated=True, login_available=settings.google_configured, user=_profile(principal.user))
+        return MeResponse(authenticated=True, login_available=settings.google_configured, user=_profile(principal.signed_in_user()))
 
     limit = settings.guest_question_limit
     guest_token = None
@@ -187,7 +187,7 @@ async def read_me(request: Request):
                 guest_hash = hash_token(guest_token)
                 await auth_repo.create_guest(db, guest_hash)
             else:
-                guest_hash = principal.guest_hash
+                guest_hash = principal.require_guest_hash()
             used = await auth_repo.get_guest_question_count(db, guest_hash) or 0
     except Exception as exc:
         logger.warning("Guest identity unavailable: error_type=%s", exc.__class__.__name__)
@@ -215,7 +215,7 @@ async def update_me(body: ProfileUpdateRequest, principal: Principal = Depends(r
     db = await open_db_session()
     try:
         async with db.begin():
-            user = await auth_repo.update_profile(db, principal.user_id, changes)
+            user = await auth_repo.update_profile(db, principal.require_user_id(), changes)
     finally:
         await db.close()
     if user is None:

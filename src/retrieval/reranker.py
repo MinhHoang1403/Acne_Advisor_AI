@@ -247,7 +247,7 @@ class CandidateReranker:
             ) from exc
         except RerankerOperationalError:
             raise
-        except (ImportError, ModuleNotFoundError) as exc:
+        except ImportError as exc:
             raise RerankerOperationalError(
                 "model_unavailable", "Local reranker dependency is unavailable."
             ) from exc
@@ -448,7 +448,7 @@ def _resolve_device(requested_device: str) -> tuple[str, str | None]:
         return "cpu", None
     try:
         import torch
-    except (ImportError, ModuleNotFoundError, OSError, RuntimeError):
+    except (ImportError, OSError, RuntimeError):
         return "cpu", "cuda_runtime_unavailable"
     try:
         cuda_available = torch.cuda.is_available()

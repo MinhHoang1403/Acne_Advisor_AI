@@ -16,9 +16,9 @@ import logging
 import uuid
 import json
 from datetime import datetime, timezone
-from typing import Any, Optional
+from typing import Any, Optional, cast
 
-from sqlalchemy import text
+from sqlalchemy import CursorResult, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = logging.getLogger(__name__)
@@ -241,18 +241,24 @@ async def delete_session(
 
     Điều kiện owner nằm trong cả hai câu DELETE nên không thể xóa đoạn chat người khác.
     """
-    messages_result = await session.execute(
-        text("""
-            DELETE FROM chat_messages
-            WHERE session_id IN (
-                SELECT id FROM chat_sessions WHERE id = :id AND owner_user_id = :owner_user_id
-            )
-        """),
-        {"id": session_id, "owner_user_id": owner_user_id},
+    messages_result = cast(
+        "CursorResult[Any]",
+        await session.execute(
+            text("""
+                DELETE FROM chat_messages
+                WHERE session_id IN (
+                    SELECT id FROM chat_sessions WHERE id = :id AND owner_user_id = :owner_user_id
+                )
+            """),
+            {"id": session_id, "owner_user_id": owner_user_id},
+        ),
     )
-    sessions_result = await session.execute(
-        text("DELETE FROM chat_sessions WHERE id = :id AND owner_user_id = :owner_user_id RETURNING id"),
-        {"id": session_id, "owner_user_id": owner_user_id},
+    sessions_result = cast(
+        "CursorResult[Any]",
+        await session.execute(
+            text("DELETE FROM chat_sessions WHERE id = :id AND owner_user_id = :owner_user_id RETURNING id"),
+            {"id": session_id, "owner_user_id": owner_user_id},
+        ),
     )
     if sessions_result.fetchone() is None:
         return None
@@ -280,16 +286,22 @@ async def delete_user_chat_history(session: AsyncSession, owner_user_id: str) ->
 
     Không chạm schema object, knowledge store hay đoạn chat của tài khoản khác.
     """
-    messages_result = await session.execute(
-        text("""
-            DELETE FROM chat_messages
-            WHERE session_id IN (SELECT id FROM chat_sessions WHERE owner_user_id = :owner_user_id)
-        """),
-        {"owner_user_id": owner_user_id},
+    messages_result = cast(
+        "CursorResult[Any]",
+        await session.execute(
+            text("""
+                DELETE FROM chat_messages
+                WHERE session_id IN (SELECT id FROM chat_sessions WHERE owner_user_id = :owner_user_id)
+            """),
+            {"owner_user_id": owner_user_id},
+        ),
     )
-    sessions_result = await session.execute(
-        text("DELETE FROM chat_sessions WHERE owner_user_id = :owner_user_id"),
-        {"owner_user_id": owner_user_id},
+    sessions_result = cast(
+        "CursorResult[Any]",
+        await session.execute(
+            text("DELETE FROM chat_sessions WHERE owner_user_id = :owner_user_id"),
+            {"owner_user_id": owner_user_id},
+        ),
     )
     return {
         "deleted_messages": int(messages_result.rowcount or 0),
@@ -323,7 +335,7 @@ def _sanitize_metadata(meta: dict) -> dict:
     """Loại field nhạy cảm khỏi metadata trước khi lưu."""
     if not isinstance(meta, dict):
         return {}
-    def sanitize(value):
+    def sanitize(value: Any) -> Any:
         if isinstance(value, dict):
             return {k: sanitize(v) for k, v in value.items() if str(k).lower() not in _SENSITIVE_KEYS}
         if isinstance(value, (list, tuple)):

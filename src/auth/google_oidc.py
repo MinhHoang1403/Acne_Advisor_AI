@@ -90,11 +90,13 @@ async def exchange_code_for_tokens(settings: AuthSettings, *, code: str, code_ve
 def _verify_signature_and_claims(raw_id_token: str, client_id: str) -> dict[str, Any]:
     # verify_oauth2_token kiểm chữ ký (JWKS của Google), aud == client_id, exp và
     # iss thuộc {accounts.google.com, https://accounts.google.com}.
-    return google_id_token.verify_oauth2_token(
-        raw_id_token,
-        google_requests.Request(),
-        client_id,
-        clock_skew_in_seconds=ID_TOKEN_CLOCK_SKEW_SECONDS,
+    return dict(
+        google_id_token.verify_oauth2_token(
+            raw_id_token,
+            google_requests.Request(),
+            client_id,
+            clock_skew_in_seconds=ID_TOKEN_CLOCK_SKEW_SECONDS,
+        )
     )
 
 
