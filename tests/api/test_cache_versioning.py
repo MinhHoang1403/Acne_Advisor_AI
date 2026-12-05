@@ -104,6 +104,7 @@ def test_manifest_describes_stage1_retrieval_contract() -> None:
         "enabled": False,
         "model": None,
         "precision": "bfloat16",
+        "passage_format": "document_title_section_chunk",
     }
     assert manifest["context_packer_version"] == "rerank_first_stage_rrf_whole_chunk_admission"
     assert "candidate_policy" not in serialized

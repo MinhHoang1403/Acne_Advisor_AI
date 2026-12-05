@@ -133,7 +133,7 @@ Candidate xuất hiện ở cả Dense và BM25 nhận hai contribution. `k` là
 parameter, không phải relevance hay medical-confidence threshold.
 
 `reranker.py` dùng local `BAAI/bge-reranker-v2-m3` cross-encoder để sắp thứ tự
-candidate sau RRF. Raw score chỉ là ranking signal, không phải probability hay
+candidate sau RRF; mỗi đoạn được gắn tên tài liệu và mục ở đầu (`rerank_passage`) vì nhiều chunk không tự nhắc lại chủ đề. Raw score chỉ là ranking signal, không phải probability hay
 medical confidence; operational failure giữ deterministic pre-reranker order.
 Lúc khởi động, backend nạp model và chạy một lượt suy luận mẫu (warm-up) để request
 đầu tiên không trả chi phí khởi tạo CUDA; `/health` → `checks.reranker` báo thiết
