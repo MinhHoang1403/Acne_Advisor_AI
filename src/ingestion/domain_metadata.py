@@ -47,7 +47,7 @@ def _dedupe(values: list[Any]) -> list[str]:
 
 
 def _empty_taxonomy_metadata() -> dict[str, Any]:
-    metadata = {field_name: [] for field_name in NEW_DOMAIN_METADATA_LIST_FIELDS}
+    metadata: dict[str, Any] = {field_name: [] for field_name in NEW_DOMAIN_METADATA_LIST_FIELDS}
     metadata["taxonomy_version"] = _get_drug_entity_normalizer().taxonomy_version
     metadata["entity_schema_version"] = "source_backed_entity_card"
     return metadata

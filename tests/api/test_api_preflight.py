@@ -71,6 +71,7 @@ async def test_ollama_health_is_truthful_about_not_probing_generation(
         result,
     )
     assert generation.status == "ok"
+    assert generation.extra is not None
     assert generation.extra["generation_probed"] is False
 
 
@@ -118,6 +119,7 @@ async def test_qdrant_preflight_reports_active_manifest_build(
     result = await preflight.check_qdrant()
 
     assert result.status == "ok"
+    assert result.extra is not None
     assert result.extra["knowledge_build_id"] == build_id
     assert result.extra["active_alias_target"] == f"acne_knowledge__{build_id}"
 

@@ -115,9 +115,10 @@ async def test_failed_quota_fallback_keeps_attempt_trace(monkeypatch):
         )
 
     assert calls == [("gemini", "gemini-3.5-flash-lite"), ("gemini", "gemini-3.1-flash-lite")]
-    assert caught.value.requested_provider == "gemini"
-    assert caught.value.requested_model == "gemini-3.5-flash-lite"
-    assert caught.value.fallback_chain == [
+    # _attach_fallback_trace gắn trace vào exception lúc chạy.
+    assert getattr(caught.value, "requested_provider") == "gemini"
+    assert getattr(caught.value, "requested_model") == "gemini-3.5-flash-lite"
+    assert getattr(caught.value, "fallback_chain") == [
         {
             "provider": "gemini",
             "model": "gemini-3.5-flash-lite",

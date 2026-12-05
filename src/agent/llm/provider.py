@@ -9,7 +9,7 @@ runtime settings cho phép, sử dụng phần ``DeadlineBudget`` còn lại.
 import asyncio
 import os
 import logging
-from typing import Optional
+from typing import Any, Optional
 
 from src.agent.llm.ollama_client import generate_ollama_response, list_ollama_models
 from src.agent.text_encoding import repair_mojibake
@@ -131,8 +131,8 @@ async def _call_gemini(
     temperature: float,
     request_timeout: float | None = None,
     response_schema: object | None = None,
-) -> str:
-    """Gọi Gemini qua Google GenAI adapter bất đồng bộ."""
+) -> str | None:
+    """Gọi Gemini qua Google GenAI adapter; ``None`` khi model không trả text."""
     return await generate_text_async(
         prompt=prompt,
         system_prompt=system_prompt,
@@ -152,7 +152,7 @@ async def _call_provider_once(
     temperature: float,
     request_timeout: float,
     response_schema: object | None,
-) -> str:
+) -> str | None:
     if provider == "gemini":
         logger.info("Calling Gemini (%s)...", model)
         return repair_mojibake(
@@ -168,16 +168,14 @@ async def _call_provider_once(
 
     if provider == "ollama":
         logger.info("Calling Ollama (%s)...", model)
-        ollama_kwargs: dict[str, object] = {"request_timeout": request_timeout}
-        if response_schema is not None:
-            ollama_kwargs["response_schema"] = response_schema
         return repair_mojibake(
             await generate_ollama_response(
                 model,
                 system_prompt,
                 prompt,
                 temperature,
-                **ollama_kwargs,
+                request_timeout=request_timeout,
+                response_schema=response_schema,
             )
         )
 
@@ -194,14 +192,14 @@ async def _call_provider_resilient(
     budget: DeadlineBudget,
     settings: RuntimeResilienceSettings,
     response_schema: object | None,
-) -> tuple[str, dict]:
+) -> tuple[str | None, dict[str, object]]:
     timeout_seconds = (
         settings.gemini_timeout_seconds
         if provider == "gemini"
         else settings.ollama_timeout_seconds
     )
 
-    async def operation(effective_timeout: float) -> str:
+    async def operation(effective_timeout: float) -> str | None:
         return await _call_provider_once(
             provider=provider,
             model=model,
@@ -243,7 +241,7 @@ async def generate_llm_response(
     requested_provider = provider
     requested_model = model
     
-    result = {
+    result: dict[str, Any] = {
         "text": "",
         "provider": provider,
         "model": model,

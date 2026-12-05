@@ -549,7 +549,7 @@ async def warm_process_reranker() -> None:
         if prepare is None:
             return
         await prepare()
-    except (ImportError, ModuleNotFoundError, OSError, RuntimeError, ValueError) as exc:
+    except (ImportError, OSError, RuntimeError, ValueError) as exc:
         logger.warning(
             "Local reranker startup preload failed; request-time fallback remains active: %s",
             exc.__class__.__name__,

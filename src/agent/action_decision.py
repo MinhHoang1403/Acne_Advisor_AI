@@ -285,16 +285,16 @@ def _decision_evidence_view(
     if isinstance(packed, dict):
         packed_items = [item for item in packed.get("items") or [] if isinstance(item, dict)]
         if str(packed.get("context_text") or "") and packed_items:
-            visible_items = [
+            item_traces = [
                 _packed_item_trace(item, position) for position, item in enumerate(packed_items, 1)
             ]
-            visible_items = [item for item in visible_items if item is not None]
-            packed_ids = [str(item["item_id"]) for item in visible_items if item.get("item_id")]
-            evidence_blocks = [
+            packed_visible = [item for item in item_traces if item is not None]
+            packed_ids = [str(item["item_id"]) for item in packed_visible if item.get("item_id")]
+            rendered_blocks = [
                 _render_packed_decision_block(item, position)
                 for position, item in enumerate(packed_items, 1)
             ]
-            packed_text = "\n\n".join(block for block in evidence_blocks if block)
+            packed_text = "\n\n".join(block for block in rendered_blocks if block)
             limits = dict((packed.get("debug") or {}).get("limits") or {})
             return (
                 packed_text,
@@ -302,9 +302,9 @@ def _decision_evidence_view(
                 {
                     "packed_evidence_count": len(packed_items),
                     "packed_evidence_ids": packed_ids,
-                    "decision_visible_evidence_count": len(visible_items),
+                    "decision_visible_evidence_count": len(packed_visible),
                     "decision_visible_evidence_ids": packed_ids,
-                    "decision_visible_items": visible_items,
+                    "decision_visible_items": packed_visible,
                     "decision_visible_text_length": len(packed_text),
                     "uses_generation_packed_context": True,
                     "limits": limits,

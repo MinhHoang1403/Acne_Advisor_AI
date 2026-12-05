@@ -66,7 +66,7 @@ def verify_payload(secret: bytes, value: str | None) -> dict[str, Any] | None:
         return None
     try:
         payload = json.loads(_b64decode(encoded))
-    except (ValueError, UnicodeDecodeError):
+    except ValueError:
         return None
     if not isinstance(payload, dict) or int(payload.get("exp", 0)) < int(time.time()):
         return None

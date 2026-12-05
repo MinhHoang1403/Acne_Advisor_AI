@@ -11,7 +11,11 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import Any
 
-from src.agent.answer_formatting import assess_structural_quality, infer_response_profile
+from src.agent.answer_formatting import (
+    ResponseProfile,
+    assess_structural_quality,
+    infer_response_profile,
+)
 from src.agent.requested_structure import RequestShape
 from src.agent.semantic_signals import split_topic_reset
 from src.quality.contracts import AnswerQualityIssue, AnswerVerificationReport
@@ -32,7 +36,7 @@ def verify_answer_quality(
     final_source_ids: list[str] | None = None,
     request_shape: RequestShape | dict[str, Any] | None = None,
     *,
-    response_profile: str | None = None,
+    response_profile: ResponseProfile | None = None,
     fallback_applied: bool = False,
 ) -> AnswerVerificationReport:
     """Kiểm tra shape và evidence identity mà không phán xét medical truth."""

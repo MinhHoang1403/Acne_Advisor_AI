@@ -107,7 +107,7 @@ async def run_config(name: str, cases: list[EvaluationCase], queries: dict[str, 
     retriever = EvidenceRetriever(
         graph_enabled=config["graph_enabled"], reranker_enabled=config["reranker_enabled"]
     )
-    rows = []
+    rows: list[dict[str, Any]] = []
     try:
         for case in cases:
             started = time.perf_counter()

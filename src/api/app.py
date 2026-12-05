@@ -853,7 +853,7 @@ async def _execute_locked_chat_turn(
         langfuse_handle = begin_langfuse_request(request_id)
         # Khách không có lịch sử trong PostgreSQL nên không phát lại hay nạp history từ DB.
         is_user = principal.kind == "user"
-        replay = await _load_completed_request(request, principal.user_id) if is_user else None
+        replay = await _load_completed_request(request, principal.require_user_id()) if is_user else None
         if replay is not None:
             return replay
         history = []
@@ -864,7 +864,7 @@ async def _execute_locked_chat_turn(
                     for msg in request.conversation_history[-MAX_CONVERSATION_HISTORY_MESSAGES:]
                 ]
             elif request.session_id and is_user:
-                history = await _load_recent_history_from_db(session_id, principal.user_id)
+                history = await _load_recent_history_from_db(session_id, principal.require_user_id())
         logger.info(
             "Received chat request for session=%s, user_id_present=%s, message_chars=%d",
             session_id,
@@ -1045,7 +1045,7 @@ async def _execute_locked_chat_turn(
                 await _persist_chat_to_db(
                     request_id=request_id,
                     session_id=session_id,
-                    owner_user_id=principal.user_id,
+                    owner_user_id=principal.require_user_id(),
                     user_message=request.message,
                     assistant_answer=answer_text,
                     sources=sources_list,
@@ -1055,7 +1055,7 @@ async def _execute_locked_chat_turn(
             else:
                 # Chat khách chỉ được giữ tạm (TTL ngắn) để chuyển vào tài khoản khi đăng nhập.
                 await guest_transcript.append_turn(
-                    guest_hash=principal.guest_hash,
+                    guest_hash=principal.require_guest_hash(),
                     session_id=session_id,
                     request_id=request_id,
                     user_message=request.message,
@@ -1297,7 +1297,7 @@ async def get_chat_sessions(
         async with db_session.begin():
             sessions = await repo.get_sessions(
                 session=db_session,
-                owner_user_id=principal.user_id,
+                owner_user_id=principal.require_user_id(),
                 include_hidden=include_hidden,
             )
 
@@ -1340,7 +1340,7 @@ async def delete_all_chat_sessions(principal: Principal = Depends(require_user))
 
     try:
         async with db_session.begin():
-            counts = await repo.delete_user_chat_history(session=db_session, owner_user_id=principal.user_id)
+            counts = await repo.delete_user_chat_history(session=db_session, owner_user_id=principal.require_user_id())
 
         return ClearChatHistoryResponse(
             ok=True,
@@ -1374,7 +1374,7 @@ async def delete_chat_session(session_id: str, principal: Principal = Depends(re
             deleted_messages = await repo.delete_session(
                 session=db_session,
                 session_id=session_id,
-                owner_user_id=principal.user_id,
+                owner_user_id=principal.require_user_id(),
             )
         if deleted_messages is None:
             raise _session_not_found()
@@ -1407,7 +1407,7 @@ async def get_chat_messages(
             messages = await repo.get_messages(
                 session=db_session,
                 session_id=session_id,
-                owner_user_id=principal.user_id,
+                owner_user_id=principal.require_user_id(),
                 limit=limit,
                 offset=offset,
             )
@@ -1467,7 +1467,7 @@ async def rename_chat_session(
             updated = await repo.rename_session(
                 session=db_session,
                 session_id=session_id,
-                owner_user_id=principal.user_id,
+                owner_user_id=principal.require_user_id(),
                 title=body.title.strip(),
             )
 
@@ -1501,7 +1501,7 @@ async def hide_chat_session(session_id: str, principal: Principal = Depends(requ
             updated = await repo.hide_session(
                 session=db_session,
                 session_id=session_id,
-                owner_user_id=principal.user_id,
+                owner_user_id=principal.require_user_id(),
             )
 
         if not updated:

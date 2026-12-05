@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
 
 from src.database.repositories.chat_history import get_messages, get_recent_messages, save_message
 
@@ -16,7 +16,7 @@ def test_metadata_sanitizer_removes_nested_secrets_without_mutating_input():
     assert original["details"]["api_key"] == "private"
 
 
-async def _session_with_messages(count: int) -> tuple[AsyncSession, object]:
+async def _session_with_messages(count: int) -> tuple[AsyncSession, AsyncEngine]:
     engine = create_async_engine("sqlite+aiosqlite:///:memory:")
     async with engine.begin() as connection:
         await connection.execute(text(
@@ -106,6 +106,8 @@ async def test_complete_history_reader_keeps_earliest_first_semantics() -> None:
         await session.close()
         await engine.dispose()
 
+    assert rows is not None
+
     assert [row["id"] for row in rows] == [f"message-{index:02d}" for index in range(5)]
 
 
@@ -117,6 +119,8 @@ async def test_history_reader_can_continue_after_the_first_page():
     finally:
         await session.close()
         await engine.dispose()
+
+    assert rows is not None
     assert [row["id"] for row in rows] == [f"message-{index:02d}" for index in range(3, 6)]
 
 
@@ -143,6 +147,8 @@ async def test_save_message_replay_with_same_identity_creates_one_logical_turn()
     finally:
         await session.close()
         await engine.dispose()
+
+    assert rows is not None
 
     assert first["id"] == "stable-request-user"
     assert replay == {"id": "stable-request-user", "duplicate": True}

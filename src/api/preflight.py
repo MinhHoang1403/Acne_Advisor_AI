@@ -7,7 +7,6 @@ import importlib
 import json
 import logging
 import os
-import urllib.error
 import urllib.request
 from dataclasses import dataclass
 from typing import Any
@@ -364,7 +363,7 @@ async def check_ollama() -> CheckResult:
                 "generation_probed": False,
             },
         )
-    except (OSError, urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
+    except (OSError, json.JSONDecodeError) as exc:
         return CheckResult("unavailable", _safe_dependency_error("Ollama", exc))
 
 

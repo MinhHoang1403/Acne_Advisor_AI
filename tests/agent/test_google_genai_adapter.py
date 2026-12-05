@@ -3,6 +3,7 @@ from __future__ import annotations
 import math
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
 from google.genai import errors, types
@@ -220,7 +221,7 @@ def test_entity_embedding_path_delegates_to_the_shared_google_adapter(
 ) -> None:
     from src.ingestion import embedding
 
-    captured: dict[str, object] = {}
+    captured: dict[str, Any] = {}
 
     def fake_embed(texts: list[str], **kwargs: object) -> list[list[float]]:
         captured["texts"] = texts

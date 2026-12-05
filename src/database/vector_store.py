@@ -226,11 +226,7 @@ class QdrantVectorStore:
             query_filter = (
                 filter
                 if isinstance(filter, models.Filter)
-                else (
-                    models.Filter.model_validate(filter)
-                    if hasattr(models.Filter, "model_validate")
-                    else models.Filter.parse_obj(filter)
-                )
+                else models.Filter.model_validate(filter)
             )
         response = await self._client.query_points(
             collection_name=self._collection,

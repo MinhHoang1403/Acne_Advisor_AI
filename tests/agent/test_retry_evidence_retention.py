@@ -10,6 +10,7 @@ from src.retrieval.contracts import RetrievedCandidate
 from src.retrieval.reranker import RerankerOperationalError
 from src.retrieval.service import (
     EvidenceRetriever,
+    RetrieveEvidenceInput,
     merge_retrieval_candidates,
     retrieve_evidence,
 )
@@ -606,7 +607,8 @@ async def test_workflow_retains_candidates_and_isolates_independent_requests(
 
 
 def test_retrieval_tool_schema_accepts_bounded_retry_inputs() -> None:
-    parsed = retrieve_evidence.args_schema.model_validate(
+    assert retrieve_evidence.args_schema is RetrieveEvidenceInput
+    parsed = RetrieveEvidenceInput.model_validate(
         {
             "query": "targeted gap",
             "top_k": 8,

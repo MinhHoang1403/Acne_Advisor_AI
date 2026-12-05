@@ -159,7 +159,8 @@ def build_judge(model: str) -> tuple[Any, httpx.AsyncClient]:
         api_key=api_key,
         base_url=os.getenv("NVIDIA_BASE_URL", NVIDIA_BASE_URL),
         max_retries=0,
-        http_client=http_client,
+        # openai 3.x vẫn nhận httpx.AsyncClient lúc chạy (is_legacy_httpx_async_client) dù khai báo kiểu chỉ ghi httpx2.
+        http_client=http_client,  # pyrefly: ignore[bad-argument-type]
     )
     kwargs: dict[str, Any] = {
         "provider": "openai",

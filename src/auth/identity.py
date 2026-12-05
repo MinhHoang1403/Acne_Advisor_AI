@@ -40,6 +40,22 @@ class Principal:
     def user_id(self) -> Optional[str]:
         return self.user["id"] if self.user else None
 
+    def signed_in_user(self) -> dict:
+        """Bản ghi tài khoản đã đăng nhập (dùng sau ``require_user`` hoặc khi kind == "user")."""
+        if not self.user:
+            raise RuntimeError("Principal has no signed-in user.")
+        return self.user
+
+    def require_user_id(self) -> str:
+        """``user_id`` của tài khoản đã đăng nhập."""
+        return self.signed_in_user()["id"]
+
+    def require_guest_hash(self) -> str:
+        """Định danh khách (dùng khi kind == "guest")."""
+        if self.guest_hash is None:
+            raise RuntimeError("Principal has no guest identity.")
+        return self.guest_hash
+
     @property
     def owner_key(self) -> str:
         """Khóa định danh dùng cho lock chống gửi trùng; không lộ ra client."""
