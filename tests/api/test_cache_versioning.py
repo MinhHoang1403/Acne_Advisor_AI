@@ -245,7 +245,7 @@ def test_changed_semantic_contract_versions_partition_cache_without_v11() -> Non
     assert current["agent_decision_version"] == "core_relationship_sufficiency_action_decision"
     assert (
         current["safety_policy_version"]
-        == "source_mapped_severity_ordered_unordered_concept_policy_v2"
+        == "source_mapped_severity_ordered_concept_policy_with_indirect_intent"
     )
     assert (
         current["answer_validation_version"]

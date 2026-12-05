@@ -31,7 +31,7 @@ from src.agent.semantic_signals import (
 
 SafetySeverity = Literal["policy", "urgent", "emergency"]
 SAFETY_POLICY_VERSION = (
-    "source_mapped_severity_ordered_unordered_concept_policy_v2"
+    "source_mapped_severity_ordered_concept_policy_with_indirect_intent"
 )
 
 
