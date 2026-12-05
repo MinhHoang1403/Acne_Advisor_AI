@@ -55,7 +55,7 @@ from src.retrieval.reranker import (
     RerankerSettings,
     rerank_candidates,
 )
-from src.retrieval.rrf import reciprocal_rank_fusion
+from src.retrieval.rrf import fuse_rerank_with_retrieval_rank, reciprocal_rank_fusion
 
 logger = logging.getLogger(__name__)
 
@@ -308,10 +308,9 @@ class EvidenceRetriever:
                 rerank_outcome.fallback_reason,
             )
 
-        # Đóng gói thẳng theo thứ tự cross-encoder. Ablation 80 ca: bỏ lọc đuôi theo điểm
-        # rerank tăng Recall@Pack 0.750 -> 0.775; NEXT_CHUNK và sắp theo độ phủ điểm neo
-        # không đổi kết quả nên đã gỡ.
-        reranked_candidates = list(rerank_outcome.candidates)
+        # Đóng gói theo RRF của thứ hạng Cross-Encoder và thứ hạng truy hồi (xem
+        # ``fuse_rerank_with_retrieval_rank``); không lọc đuôi theo điểm rerank.
+        reranked_candidates = fuse_rerank_with_retrieval_rank(list(rerank_outcome.candidates))
         normalized = NormalizedQuery(
             original_query=rerank_query or query,
             normalized_text=effective_rerank_query,

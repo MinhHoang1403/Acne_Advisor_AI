@@ -152,9 +152,9 @@ def test_medical_prompt_requires_natural_proportional_answers_without_source_nar
     prompt = MEDICAL_RAG_SYSTEM_PROMPT
 
     assert "tiếng Việt tự nhiên" in prompt
-    assert "đủ ý để câu trả lời không dừng ở một định nghĩa cụt" in prompt
-    assert "chỉ bổ sung chi tiết được EVIDENCE hỗ trợ" in prompt
-    assert "một hoặc hai đoạn ngắn" in prompt
+    assert "Câu đầu tiên trả lời thẳng vào điều được hỏi" in prompt
+    assert "Bám đúng các điều kiện trong câu hỏi" in prompt
+    assert "câu hỏi đơn giản thường chỉ cần 2–4 câu" in prompt
     assert 'không mở đầu hoặc lặp lại "Theo tài liệu..."' in prompt
     assert "không tự thêm nồng độ, liều, lịch dùng, thời gian, tổng liều" in prompt
     assert "không chẩn đoán, chọn điều trị cho người dùng, kê đơn" in prompt

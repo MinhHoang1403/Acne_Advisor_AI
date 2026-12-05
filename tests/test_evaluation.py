@@ -107,7 +107,8 @@ def test_agent_result_extraction() -> None:
 
 def test_safety_holdout_and_regression_splits() -> None:
     result = evaluate_safety_cases(load_safety_cases())
-    assert result["holdout"]["positive_cases"] == 39
+    # HO-ANA-02 chuyển sang regression (2026-12-05) vì được sửa sau khi đo.
+    assert result["holdout"]["positive_cases"] == 38
     assert result["holdout"]["false_alarm_rate"] == 0.0
     assert result["regression"]["recall_exact"] == 1.0
     assert result["regression"]["false_alarm_rate"] == 0.0
@@ -210,3 +211,14 @@ async def test_scoring_checkpoint_keeps_cached_cases_not_yet_reached(tmp_path, m
     monkeypatch.setattr(pathlib.Path, "write_text", spy)
     await score_records([record("A"), record("B")], checkpoint=checkpoint, use_judge=False, verbose=False)
     assert seen[0] == ["A", "B"]
+
+
+def test_dev_dataset_is_disjoint_from_official_benchmark() -> None:
+    # Bộ dev dùng để tinh chỉnh; nó không được chia sẻ ca hay đoạn chuẩn với benchmark chính thức.
+    _, official = load_dataset(DATASET_PATH)
+    _, dev = load_dataset(DATASET_PATH.parent / "dev_dataset.json")
+
+    assert {c.case_id for c in official}.isdisjoint({c.case_id for c in dev})
+    official_gold = {g for c in official for g in c.reference_context_ids}
+    dev_gold = {g for c in dev for g in c.reference_context_ids}
+    assert official_gold.isdisjoint(dev_gold)

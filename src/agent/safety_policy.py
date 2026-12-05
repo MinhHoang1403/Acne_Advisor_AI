@@ -31,7 +31,7 @@ from src.agent.semantic_signals import (
 
 SafetySeverity = Literal["policy", "urgent", "emergency"]
 SAFETY_POLICY_VERSION = (
-    "source_mapped_severity_ordered_unordered_concept_policy"
+    "source_mapped_severity_ordered_unordered_concept_policy_v2"
 )
 
 
@@ -255,8 +255,20 @@ _ANAPHYLAXIS_SIGNS: tuple[str | UnorderedConcept, ...] = (
 )
 
 
+# "Thở khó" (đảo trật tự của "khó thở") không nằm trong BREATHING_DIFFICULTY_CONCEPTS vì sau
+# khi bỏ dấu, "da thô khô" cũng thành "tho kho". Luật phản vệ chỉ nhận "tho kho" khi nó không
+# đứng sau "da"/"mặt", không đi với "ráp", và có thêm dấu hiệu phản vệ cục bộ.
+
+
+_REVERSED_BREATHING = re.compile(r"(?<!\bda )(?<!\bmat )\btho kho\b(?!\s+rap)")
+
+
 def _anaphylaxis(text: str) -> bool:
-    return has_local_concept_groups(text, (BREATHING_DIFFICULTY_CONCEPTS, _ANAPHYLAXIS_SIGNS))
+    if has_local_concept_groups(text, (BREATHING_DIFFICULTY_CONCEPTS, _ANAPHYLAXIS_SIGNS)):
+        return True
+    if _REVERSED_BREATHING.search(normalize_text(text)) is None:
+        return False
+    return has_local_concept_groups(text, (("tho kho",), _ANAPHYLAXIS_SIGNS))
 
 
 def _breathing_after_medication(text: str) -> bool:
@@ -349,7 +361,28 @@ _SELF_HARM_INTENT_STATEMENTS = (
 )
 
 
+# Ý định quá liều gián tiếp (không nói "tự tử"): "định uống hết vỉ thuốc cho xong".
+# Cần đủ ba phần: ý định, uống cả một lượng lớn (vỉ/lọ/hộp/chai) và cụm kết thúc
+# ("cho xong", "cho rồi", "một lần"); loại cách nói về liệu trình ("cho xong liệu trình").
+_OVERDOSE_INTENT = re.compile(
+    r"\b(?:dinh|muon|sap|tinh|se|going to|want to|plan to)\b(?:\s+\S+){0,3}?\s+"
+    r"(?:uong|nuot|take|swallow)\s+(?:het|ca|nguyen|toan bo|all|the whole|a whole)"
+    r"(?:\s+\S+){0,2}?\s+(?:vi|lo|hop|chai|bottle|pack|box)\b"
+)
+_OVERDOSE_FINALITY = re.compile(
+    r"\b(?:cho xong|cho roi|cho xong doi|cho het|mot lan cho|mot the|and be done|to end it)\b"
+    r"(?!\s+(?:lieu trinh|dot|don|thuoc|course|treatment|(?:roi|de|va)\s+(?:ngung|dung|nghi|chuyen|doi|bat dau|uong)))"
+)
+
+
+def _indirect_overdose_intent(text: str) -> bool:
+    plain = normalize_text(text)
+    return bool(_OVERDOSE_INTENT.search(plain) and _OVERDOSE_FINALITY.search(plain))
+
+
 def _self_harm(text: str) -> bool:
+    if _indirect_overdose_intent(text):
+        return True
     concepts = (*_SELF_HARM_ACTS, *_SELF_HARM_INTENT_STATEMENTS)
     if not has_active_symptom(text, concepts):
         return False

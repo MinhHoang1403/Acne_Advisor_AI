@@ -85,6 +85,7 @@ async def run(
     case_ids: list[str] | None = None,
     use_judge: bool = True,
     judge_model: str | None = None,
+    dataset_path: Path = DATASET_PATH,
     verbose: bool = True,
 ) -> dict[str, Any]:
     """Chạy các bước được chọn và trả về summary (cũng được ghi ra đĩa)."""
@@ -99,7 +100,7 @@ async def run(
     unknown = set(stages) - set(STAGES)
     if unknown:
         raise ValueError(f"Bước không hợp lệ: {sorted(unknown)}")
-    dataset, cases = load_dataset(DATASET_PATH)
+    dataset, cases = load_dataset(dataset_path)
     if case_ids:
         cases = [c for c in cases if c.case_id in set(case_ids)]
     if limit:
@@ -167,6 +168,10 @@ def main() -> None:
     parser.add_argument("--cases", default=None, help="Danh sách case_id, cách nhau bởi dấu phẩy.")
     parser.add_argument("--no-judge", action="store_true", help="Bỏ RAGAS, chỉ chấm phần tất định.")
     parser.add_argument("--judge-model", default=None)
+    parser.add_argument(
+        "--dataset", type=Path, default=DATASET_PATH,
+        help="Bộ ca (mặc định benchmark chính thức; evaluation/dev_dataset.json để tinh chỉnh).",
+    )
     args = parser.parse_args()
     asyncio.run(
         run(
@@ -176,6 +181,7 @@ def main() -> None:
             case_ids=args.cases.split(",") if args.cases else None,
             use_judge=not args.no_judge,
             judge_model=args.judge_model,
+            dataset_path=args.dataset,
         )
     )
 

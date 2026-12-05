@@ -105,7 +105,7 @@ def test_manifest_describes_stage1_retrieval_contract() -> None:
         "model": None,
         "precision": "bfloat16",
     }
-    assert manifest["context_packer_version"] == "bounded_whole_chunk_admission"
+    assert manifest["context_packer_version"] == "rerank_first_stage_rrf_whole_chunk_admission"
     assert "candidate_policy" not in serialized
     assert "claim_shadow" not in serialized
 
@@ -242,10 +242,10 @@ def test_changed_semantic_contract_versions_partition_cache_without_v11() -> Non
         == "bounded_list_and_terminal_qualifier_formatting"
     )
     assert current["safe_fallback_flow_version"] == "safe_fallback_flow_v5"
-    assert current["agent_decision_version"] == "direct_proposition_support_action_decision"
+    assert current["agent_decision_version"] == "core_relationship_sufficiency_action_decision"
     assert (
         current["safety_policy_version"]
-        == "source_mapped_severity_ordered_unordered_concept_policy"
+        == "source_mapped_severity_ordered_unordered_concept_policy_v2"
     )
     assert (
         current["answer_validation_version"]
@@ -253,10 +253,12 @@ def test_changed_semantic_contract_versions_partition_cache_without_v11() -> Non
     )
 
 
-def test_legacy_prompt_version_is_promoted_to_requested_scope_contract() -> None:
+def test_legacy_prompt_version_is_promoted_to_current_prompt_contract() -> None:
     manifest = build_pipeline_version_manifest({"PROMPT_VERSION": "medical_prompt_v3"})
 
-    assert manifest["prompt_version"] == "requested_scope_medical_prompt"
+    assert manifest["prompt_version"] == "answer_first_focused_medical_prompt"
+    previous = build_pipeline_version_manifest({"PROMPT_VERSION": "requested_scope_medical_prompt"})
+    assert previous["prompt_version"] == "answer_first_focused_medical_prompt"
 
 
 def test_changed_runtime_contract_owners_partition_cache_without_answer_version_bump() -> None:
