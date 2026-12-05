@@ -108,7 +108,6 @@ def build_pipeline_version_manifest(
         },
         "context_packer_version": "rerank_first_stage_rrf_whole_chunk_admission",
         "retrieval_candidate_limit": _env_int(value("RETRIEVAL_CANDIDATE_LIMIT", "16"), 16),
-        "retrieval_question_channel": _env_bool(value("RETRIEVAL_QUESTION_CHANNEL", None), True),
         "retrieval_context_max_items": _env_int(value("RETRIEVAL_CONTEXT_MAX_ITEMS", "9"), 9),
         "retrieval_context_max_chars": _env_int(
             value("RETRIEVAL_CONTEXT_MAX_CHARS", RETRIEVAL_CONTEXT_MAX_CHARS_DEFAULT),
@@ -215,7 +214,6 @@ def pipeline_manifest_summary(manifest: dict[str, Any] | None = None) -> dict[st
         "rrf_k",
         "reranker",
         "context_packer_version",
-        "retrieval_question_channel",
         "max_retrieval_attempts",
         "retry_evidence_policy",
         "evidence_contract_version",

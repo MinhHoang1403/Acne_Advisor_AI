@@ -216,10 +216,6 @@ async def retrieve_node(state: ClinicalState) -> dict[str, Any]:
                 "retained_retrieval_candidates": retained_candidates,
                 "rerank_query": intended_query_identity.overall_rerank_query,
                 "retrieval_attempt": attempt,
-                "question_query": str(
-                    state.get("standalone_question") or current_question or ""
-                ).strip()
-                or None,
             }
         )
         metadata = payload.get("metadata") or {}

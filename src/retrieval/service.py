@@ -87,7 +87,6 @@ class RetrieveEvidenceInput(BaseModel):
     retained_retrieval_candidates: list[dict[str, Any]] = Field(default_factory=list)
     rerank_query: str | None = Field(default=None, max_length=4000)
     retrieval_attempt: int = Field(default=1, ge=1, le=2)
-    question_query: str | None = Field(default=None, max_length=4000)
 
 
 class EvidenceRetriever:
@@ -145,7 +144,6 @@ class EvidenceRetriever:
         retained_retrieval_candidates: Sequence[RetrievedCandidate | dict[str, Any]] | None = None,
         rerank_query: str | None = None,
         retrieval_attempt: int = 1,
-        question_query: str | None = None,
         **_: Any,
     ) -> RetrievalResult:
         """Chạy ba kênh độc lập (Dense, BM25, Neo4j Graph), hợp nhất RRF và đóng gói chứng cứ.
@@ -179,17 +177,6 @@ class EvidenceRetriever:
         # được bọc bằng timeout riêng; ``return_exceptions=True`` đảm bảo lỗi một kênh
         # không hủy bỏ chứng cứ hợp lệ từ các kênh còn lại.
         channel_timings: dict[str, float] = {}
-        question_warnings: list[str] = []
-        question_task = asyncio.create_task(
-            self._question_channels(
-                question_query,
-                clean_query,
-                candidate_limit,
-                timeout_seconds,
-                channel_timings,
-                question_warnings,
-            )
-        )
         dense_task = asyncio.create_task(
             _run_channel_with_timeout(
                 self._dense_search(clean_query, candidate_limit),
@@ -239,8 +226,6 @@ class EvidenceRetriever:
         warnings: list[str] = []
         dense_results = _channel_or_warning("dense", dense_result, warnings)
         bm25_results = _channel_or_warning("bm25", bm25_result, warnings)
-        question_results = await question_task
-        warnings.extend(question_warnings)
 
         graph_results: list[dict[str, Any]] = []
         graph_status = "disabled"
@@ -285,7 +270,6 @@ class EvidenceRetriever:
             sparse_weight=sparse_weight,
             graph_weight=effective_graph_weight,
             k=rrf_k,
-            extra_results=question_results,
         )
         acquired_candidates = [_to_candidate(item, rank) for rank, item in enumerate(fused, 1)]
         candidates, duplicate_ids = merge_retrieval_candidates(
@@ -489,49 +473,6 @@ class EvidenceRetriever:
             },
         )
 
-    async def _question_channels(
-        self,
-        question_query: str | None,
-        acquisition_query: str,
-        limit: int,
-        timeout_seconds: float,
-        timings: dict[str, float],
-        warnings: list[str],
-    ) -> list[tuple[str, list[dict[str, Any]], float]]:
-        """Dense + BM25 theo câu hỏi gốc của người dùng (multi-query, RAG-Fusion).
-
-        Câu truy vấn song ngữ do LLM viết thay đổi giữa các lần chạy và đôi khi bỏ mất
-        từ khóa tiếng Việt; tìm thêm bằng chính câu hỏi gốc giúp kết quả không phụ thuộc
-        vào một cách diễn đạt duy nhất. Tắt bằng ``RETRIEVAL_QUESTION_CHANNEL=false``.
-        """
-
-        question = " ".join(str(question_query or "").split())
-        if (
-            not question
-            or not _bool_env("RETRIEVAL_QUESTION_CHANNEL", True)
-            or question.casefold() == acquisition_query.casefold()
-        ):
-            return []
-        dense, sparse = await asyncio.gather(
-            _run_channel_with_timeout(
-                self._dense_search(question, limit),
-                timeout_seconds,
-                timings=timings,
-                name="question_dense",
-            ),
-            _run_channel_with_timeout(
-                self._vector_store.search_sparse(question, top_k=limit),
-                timeout_seconds,
-                timings=timings,
-                name="question_bm25",
-            ),
-            return_exceptions=True,
-        )
-        return [
-            ("question_dense", _channel_or_warning("question_dense", dense, warnings), 1.0),
-            ("question_bm25", _channel_or_warning("question_bm25", sparse, warnings), 1.0),
-        ]
-
     async def _dense_search(self, query: str, limit: int) -> list[dict[str, Any]]:
         """Nhận vector từ Gemini rồi yêu cầu Qdrant thực thi cosine search."""
 
@@ -564,7 +505,6 @@ async def retrieve_evidence(
     retained_retrieval_candidates: list[dict[str, Any]] | None = None,
     rerank_query: str | None = None,
     retrieval_attempt: int = 1,
-    question_query: str | None = None,
 ) -> dict[str, Any]:
     """Retrieve bounded medical source evidence with Dense + BM25 + Graph, RRF and reranking."""
 
@@ -576,7 +516,6 @@ async def retrieve_evidence(
             retained_retrieval_candidates=retained_retrieval_candidates,
             rerank_query=rerank_query,
             retrieval_attempt=retrieval_attempt,
-            question_query=question_query,
         )
         return {
             "vector_contexts": result.vector_contexts,

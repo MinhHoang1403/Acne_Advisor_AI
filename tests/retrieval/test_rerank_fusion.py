@@ -35,18 +35,3 @@ def test_without_rerank_ranks_order_is_preserved() -> None:
     candidates = [_candidate("b", rank=2, rerank_rank=None), _candidate("a", rank=1, rerank_rank=None)]
 
     assert fuse_rerank_with_retrieval_rank(candidates) == candidates
-
-
-def test_extra_ranked_lists_add_rrf_contributions() -> None:
-    from src.retrieval.rrf import reciprocal_rank_fusion
-
-    dense = [{"id": "a"}, {"id": "b"}]
-    sparse = [{"id": "a"}, {"id": "b"}]
-    question_dense = [{"id": "c"}, {"id": "b"}]
-
-    without = [d["id"] for d in reciprocal_rank_fusion(dense, sparse)]
-    fused = reciprocal_rank_fusion(dense, sparse, extra_results=[("question_dense", question_dense, 1.0)])
-
-    assert without == ["a", "b"]
-    assert [d["id"] for d in fused] == ["b", "a", "c"]
-    assert next(d for d in fused if d["id"] == "c")["question_dense_rank"] == 1
