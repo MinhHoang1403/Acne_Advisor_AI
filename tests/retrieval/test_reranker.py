@@ -18,6 +18,7 @@ from src.retrieval.reranker import (
     RerankerOperationalError,
     RerankerSettings,
     rerank_candidates,
+    rerank_passage,
     shutdown_reranker_executor,
 )
 from src.retrieval.service import EvidenceRetriever
@@ -32,6 +33,37 @@ def _candidate(candidate_id: str, rank: int, text: str | None = None) -> Retriev
         rank=rank,
         payload={"chunk_id": candidate_id, "source_id": f"source-{candidate_id}"},
     )
+
+
+def test_rerank_passage_prefixes_document_title_and_section_path() -> None:
+    candidate = _candidate("c1", 1, text="Prescriptions are only for 30 days.").model_copy(
+        update={
+            "payload": {
+                "document_title": "iPLEDGE Risk Evaluation and Mitigation Strategy",
+                "section_path": ["Side Effects", "Prescriptions"],
+                "header": "Prescriptions",
+            }
+        }
+    )
+
+    assert rerank_passage(candidate) == (
+        "iPLEDGE Risk Evaluation and Mitigation Strategy | Side Effects > Prescriptions\n"
+        "Prescriptions are only for 30 days."
+    )
+
+
+def test_rerank_passage_uses_header_when_section_path_is_empty() -> None:
+    candidate = _candidate("c1", 1, text="Body.").model_copy(
+        update={"payload": {"document_title": "Leaflet", "section_path": [], "header": "Dosage"}}
+    )
+
+    assert rerank_passage(candidate) == "Leaflet | Dosage\nBody."
+
+
+def test_rerank_passage_keeps_chunk_text_without_metadata() -> None:
+    candidate = _candidate("c1", 1, text="Plain chunk.")
+
+    assert rerank_passage(candidate) == "Plain chunk."
 
 
 class FakeScorer:

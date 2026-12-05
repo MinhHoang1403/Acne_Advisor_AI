@@ -84,6 +84,16 @@ channel resolves a brand to its active ingredients, those ingredient names are
 appended to the rerank query (for example `Epiduo` -> `adapalene, benzoyl
 peroxide`), using the curated taxonomy edge `HAS_ACTIVE_INGREDIENT`.
 
+Each passage given to the cross-encoder is prefixed with its document title and
+section path (`rerank_passage` in `src/retrieval/reranker.py`), following
+contextual retrieval (Anthropic, 2024), using only stored metadata. Many chunks
+do not restate their subject (a prescription rule in the iPLEDGE document never
+names isotretinoin), and 57% of the candidates on the development set have no
+section header. On the 30 development cases where reranking pushed the gold chunk
+down the most, the prefix raised cross-encoder-only Recall@3 from 0.333 to 0.533;
+with the rank fusion below, the full development set moved from Recall@3 0.700 to
+0.713 and MRR 0.607 to 0.618, with Recall@Pack unchanged at 0.825.
+
 The model score is not a calibrated probability, semantic-sufficiency threshold,
 or medical-confidence score, so no score threshold is applied. Candidates are
 packed in the order of a second RRF over two rankings: the cross-encoder rank and
@@ -379,7 +389,7 @@ nghĩa phương pháp đã tối ưu hoặc được xác nhận hiệu quả l�
 | Reciprocal Rank Fusion | `src/retrieval/rrf.py` | `cormack_clarke_buettcher_rrf_2009` | `IMPLEMENTED_RESEARCH_METHOD` | `k=60`, ba kênh Dense/BM25/Graph trọng số bằng nhau `1.0` như paper; trọng số graph `0.85` cũ không đổi kết quả ablation nên đã gỡ. |
 | Neo4j Graph channel | `src/retrieval/graph_retriever.py`, `src/knowledge/lexical_graph.py` | `cormack_clarke_buettcher_rrf_2009` (chỉ thứ hạng vào RRF) | `ENGINEERING_POLICY` | Kênh fail-open thứ 3, xếp theo số điểm neo khớp trực tiếp rồi số đường mở rộng, không dùng trọng số tự đặt. Truy vấn đo được khoảng 9-25 ms. |
 | Đóng gói sau rerank | `src/retrieval/rrf.py`, `src/retrieval/service.py` | `cormack_clarke_buettcher_rrf_2009`, `bge_reranker_v2_m3_model_card` (điểm không hiệu chỉnh) | `IMPLEMENTED_RESEARCH_METHOD` + `EMPIRICAL_PROJECT_DECISION` | Đóng gói theo RRF của thứ hạng cross-encoder và thứ hạng tầng truy hồi (k=60, trọng số bằng nhau). Bộ dev: MRR 0.542 -> 0.596, Recall@Pack 0.762 -> 0.825. Đã gỡ `NEXT_CHUNK`, sắp theo độ phủ điểm neo và lọc đuôi theo điểm rerank. |
-| Local cross-encoder | `src/retrieval/reranker.py`, `src/retrieval/service.py` | `bge_reranker_v2_m3_model_card`, `sentence_transformers_cross_encoder_api_2026` | `OFFICIAL_PROVIDER_CONTRACT` + `ENGINEERING_POLICY` + `EMPIRICAL_PROJECT_DECISION` | API chính thức hỗ trợ `device`, `local_files_only` và `model_kwargs.torch_dtype`. Project dùng BF16 chỉ trên CUDA có hỗ trợ, full candidate union (benchmark đo ở batch 4; cấu hình hiện tại dùng batch 16, chưa đo lại) và fallback FP32 có telemetry trung thực. Model card/API không chứng minh chất lượng BF16 cho miền mụn. |
+| Local cross-encoder | `src/retrieval/reranker.py`, `src/retrieval/service.py` | `bge_reranker_v2_m3_model_card`, `sentence_transformers_cross_encoder_api_2026`, `anthropic_contextual_retrieval_2024` | `OFFICIAL_PROVIDER_CONTRACT` + `ENGINEERING_POLICY` + `EMPIRICAL_PROJECT_DECISION` | Passage = tên tài liệu + mục + chunk (Recall@3 bộ dev 0.700 -> 0.713). API chính thức hỗ trợ `device`, `local_files_only` và `model_kwargs.torch_dtype`. Project dùng BF16 chỉ trên CUDA có hỗ trợ, full candidate union (benchmark đo ở batch 4; cấu hình hiện tại dùng batch 16, chưa đo lại) và fallback FP32 có telemetry trung thực. Model card/API không chứng minh chất lượng BF16 cho miền mụn. |
 | Whole-chunk packing | `src/retrieval/context_packer.py` | `lost_in_the_middle_2024` chỉ là related context | `EMPIRICAL_PROJECT_DECISION` | Giữ nguyên chunk và provenance, tối đa 9 item; nghiên cứu packing chọn 7000 ký tự nhưng runtime hiện dùng 10000 ký tự chưa có số đo (ablation `full_context_7000`). Không tuyên bố semantic sufficiency hoặc optimality. |
 | Bounded Agent actions | `src/agent/action_decision.py`, `src/agent/nodes/workflow.py` | `yao_react_2023`, `jiang_active_rag_2023`, `jeong_adaptive_rag_2024` | `ENGINEERING_POLICY` | Bốn action `retrieve/retry/generate/abstain`, tối đa hai lần retrieval. Project không tái hiện prompt, classifier hoặc strategy set của các paper. |
 | Purposeful evidence retry | `src/agent/action_decision.py`, `src/agent/nodes/workflow.py`, `src/retrieval/service.py` | `rewrite_retrieve_read_2023`, `conqrr_2022`, `itercqr_2024` là related literature; project empirical result `b6e1fd6` | `ENGINEERING_POLICY` | Một retry khi có evidence gap cụ thể; dùng targeted retry query cho acquisition và rerank trên full retained+acquired union, rồi dedupe/repack bounded. Fixed-input study cải thiện packed reviewed evidence từ 0/6 lên 1/6 mà không giảm per-case reviewed metric; không có dedicated query rewriter. |
@@ -522,6 +532,10 @@ clinical sources are deliberately separated.
   retrieval quality or whether such prefixes improve this corpus. The current
   asymmetric document/query prefixes were retained only after a bounded project
   comparison and are not a formal or clinical result.
+- Anthropic (2024). *Introducing Contextual Retrieval*.
+  <https://www.anthropic.com/news/contextual-retrieval>. Supports prefixing chunk
+  context before embedding/BM25/reranking; this project prefixes only stored
+  document title and section metadata at the reranking step.
 - BAAI, *bge-reranker-v2-m3* model card.
   <https://huggingface.co/BAAI/bge-reranker-v2-m3.> The model card documents the
   configured local cross-encoder; it does not calibrate raw scores as medical

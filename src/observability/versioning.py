@@ -105,6 +105,7 @@ def build_pipeline_version_manifest(
             "enabled": reranker_enabled,
             "model": reranker_model if reranker_enabled else None,
             "precision": reranker_precision,
+            "passage_format": "document_title_section_chunk",
         },
         "context_packer_version": "rerank_first_stage_rrf_whole_chunk_admission",
         "retrieval_candidate_limit": _env_int(value("RETRIEVAL_CANDIDATE_LIMIT", "16"), 16),

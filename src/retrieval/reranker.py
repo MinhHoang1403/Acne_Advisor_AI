@@ -81,6 +81,27 @@ def shutdown_reranker_executor() -> None:
         executor.shutdown(wait=False, cancel_futures=True)
 
 
+def rerank_passage(candidate: RetrievedCandidate) -> str:
+    """Văn bản đưa cho cross-encoder: tên tài liệu và mục đứng trước nội dung chunk.
+
+    Nhiều chunk không tự nhắc lại chủ đề (vd đoạn về đơn thuốc trong tài liệu iPLEDGE
+    không có chữ "isotretinoin"), nên cross-encoder chỉ đọc chunk sẽ chấm thấp đoạn
+    đúng. Gắn ngữ cảnh tài liệu vào chunk theo "Contextual Retrieval" (Anthropic,
+    2024: https://www.anthropic.com/news/contextual-retrieval); ở đây chỉ dùng
+    metadata sẵn có, không sinh thêm văn bản. Chunk không có metadata giữ nguyên.
+    """
+
+    payload = candidate.payload
+    title = str(payload.get("document_title") or "").strip()
+    section_path = payload.get("section_path")
+    if isinstance(section_path, list) and section_path:
+        section = " > ".join(str(part).strip() for part in section_path if str(part).strip())
+    else:
+        section = str(payload.get("header") or "").strip()
+    heading = " | ".join(part for part in (title, section) if part)
+    return f"{heading}\n{candidate.text}" if heading else candidate.text
+
+
 class RerankerOperationalError(RuntimeError):
     """Lỗi model/runtime dự kiến có thể fallback an toàn về thứ tự RRF."""
 
@@ -180,7 +201,7 @@ class CandidateReranker:
         query: str,
         candidates: Sequence[RetrievedCandidate],
     ) -> Sequence[float]:
-        pairs = [(query, candidate.text) for candidate in candidates]
+        pairs = [(query, rerank_passage(candidate)) for candidate in candidates]
         loop = asyncio.get_running_loop()
         effective_timeout = (
             max(self.settings.timeout_seconds, 30.0)
