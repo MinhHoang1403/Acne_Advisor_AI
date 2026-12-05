@@ -643,7 +643,7 @@ def test_decision_prompt_distinguishes_in_scope_evidence_gap_from_out_of_scope()
 
     assert "not about skin or skin care at all" in system_prompt
     assert "dry skin or xerosis" in system_prompt
-    assert "core relationship is not supported by the evidence" in system_prompt
+    assert "requested specificity is not supported by the evidence" in system_prompt
     assert "use evidence_gap with retry or abstain" in system_prompt
     assert "demand absolute certainty, guarantees, or permanent outcomes" in system_prompt
     assert "remain in scope" in system_prompt
@@ -654,10 +654,11 @@ def test_decision_prompt_encodes_proposition_grounding_and_epistemic_boundaries(
         {"normalized_question": "Benzoyl peroxide có hạn chế kháng thuốc không?"}
     )
 
-    assert "Judge sufficiency by the core of the question" in system_prompt
-    assert "explicitly names that primary entity" in system_prompt
-    assert "never names the primary entity or intervention" in system_prompt
-    assert "a sibling drug" in system_prompt
+    assert "directly supports every material part" in system_prompt
+    assert "entity, relationship, polarity, quantity" in system_prompt
+    assert "Related, weaker, opposite, qualitative-only" in system_prompt
+    assert "all material parts" in system_prompt
+    assert "Sharing the same topic" in system_prompt
     assert "is not sufficient" in system_prompt
     assert "Absence of supporting evidence is not evidence that a proposition is false" in system_prompt
     assert "explicitly states that evidence is insufficient" in system_prompt

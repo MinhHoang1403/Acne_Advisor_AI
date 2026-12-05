@@ -226,19 +226,6 @@ Retry and provider fallback consume the same remaining budget. AWS engineering
 guidance supports finite timeout, retry, exponential backoff, and jitter as a
 pattern; it does not prescribe this project's exact retry count or timing values.
 
-Evidence sufficiency is judged on the core of the question: the primary entity
-(a brand counts as its active ingredient when evidence or the graph links them)
-and the requested relationship or outcome. `generate` is chosen when the packed
-evidence names that entity and states information answering that relationship,
-even if secondary qualifiers are only partly covered; the answer then states the
-remaining limitation. `abstain/evidence_gap` is chosen when the evidence never
-names the primary entity or says nothing about the requested relationship. This
-follows the sufficient-context analysis of Joren et al. (ICLR 2025), which defines
-sufficiency relative to answering the question and shows that models can answer
-correctly from partially covering context. The earlier rule ("supports every
-material part") produced false abstentions on answerable questions (2/80 on the
-official benchmark, 8/80 on the development set).
-
 In the normal runtime, the Agent decision model sees every item from the
 generator's bounded `PackedContext`, with full chunk text and evidence IDs.
 The shared packing limits default to 9 items and 10000 rendered characters.
@@ -455,8 +442,6 @@ clinical sources are deliberately separated.
   term-frequency saturation, inverse document frequency, and length
   normalization. It does not specify Qdrant implementation details or prove the
   project's `k1`, `b`, `avg_len`, tokenizer, or language settings optimal.
-- Joren, H., Zhang, J., Ferng, C.-S., et al. (2025). *Sufficient Context: A New
-  Lens on Retrieval Augmented Generation Systems*. ICLR 2025. arXiv:2411.06037.
 - Cormack, G. V., Clarke, C. L. A., and Buettcher, S. (2009). *Reciprocal Rank
   Fusion Outperforms Condorcet and Individual Rank Learning Methods*. SIGIR.
   DOI: 10.1145/1571941.1572114. Supports rank-only fusion at the runtime
