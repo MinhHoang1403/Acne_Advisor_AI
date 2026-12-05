@@ -22,7 +22,10 @@ body,
 }
 
 body {
-  font-family: 'Be Vietnam Pro', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-family: var(--font-serif);
+  font-optical-sizing: auto;
+  /* Newsreader có x-height thấp: chỉnh cỡ chữ cảm nhận ngang font cũ để giữ độ dễ đọc. */
+  font-size-adjust: 0.5;
   color: #1f2937;
   background-color: #ffffff;
   -webkit-font-smoothing: antialiased;
@@ -68,7 +71,7 @@ body {
 
 .sidebar-title {
   font-size: 17px;
-  font-weight: 700;
+  font-weight: 600;
   color: #1f2937;
 }
 
@@ -489,7 +492,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-weight: 700;
+  font-weight: 600;
   font-size: 14px;
 }
 
@@ -554,7 +557,7 @@ body {
   margin: 10px 0 4px;
   font-size: 15px;
   line-height: 1.45;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .chat-inline-code {
@@ -601,7 +604,7 @@ body {
 
 .chat-markdown-table th {
   background-color: #f3f4f6;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .chat-markdown-table tr:nth-child(even) td {
@@ -1025,6 +1028,8 @@ body {
    Minimal chat interface foundation
    ============================================================ */
 :root {
+  /* Serif hiện đại cùng dòng Times New Roman, có dấu tiếng Việt và cỡ quang học. */
+  --font-serif: 'Newsreader', 'Times New Roman', Georgia, serif;
   --app-bg: #f7f7f4;
   --panel-bg: #ffffff;
   --panel-muted: #f4f6f5;
@@ -1110,7 +1115,7 @@ summary:focus-visible {
   color: #ffffff;
   background: linear-gradient(135deg, var(--accent), #2f855a);
   font-size: 15px;
-  font-weight: 750;
+  font-weight: 600;
   box-shadow: var(--shadow-tiny);
 }
 
@@ -1163,7 +1168,7 @@ summary:focus-visible {
 .sidebar-history-label {
   color: #6c7784;
   font-size: 11px;
-  font-weight: 750;
+  font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
@@ -1425,7 +1430,7 @@ summary:focus-visible {
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.72);
   color: #667085;
-  font-family: 'Be Vietnam Pro', system-ui, sans-serif;
+  font-family: inherit;
   font-size: 10px;
   letter-spacing: 0;
   text-transform: none;
@@ -1573,7 +1578,7 @@ summary:focus-visible {
   margin-bottom: 10px;
   color: #344054;
   font-size: 12px;
-  font-weight: 750;
+  font-weight: 600;
 }
 
 .model-fallback-toggle {
@@ -2241,7 +2246,7 @@ summary:focus-visible {
 
 .sidebar-title {
   font-size: 17px;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.2;
 }
 
@@ -2405,7 +2410,7 @@ summary:focus-visible {
 .sidebar-title {
   color: #0f172a;
   font-size: 20px;
-  font-weight: 800;
+  font-weight: 650;
   letter-spacing: 0;
   line-height: 1.08;
 }
@@ -2503,7 +2508,7 @@ summary:focus-visible {
   margin-bottom: 9px;
   color: #111827;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.2;
 }
 
@@ -3198,7 +3203,7 @@ summary:focus-visible {
 .profile-title {
   margin: 0;
   font-size: 17px;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .profile-email {
@@ -3602,7 +3607,7 @@ summary:focus-visible {
 .confirm-title {
   margin: 0 0 6px;
   font-size: 17px;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .confirm-message {
