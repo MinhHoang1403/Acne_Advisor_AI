@@ -40,7 +40,7 @@ class FakeRedis:
 @pytest.fixture
 async def auth_env(real_auth, monkeypatch, tmp_path):
     from src.auth import config, google_oidc, guest_transcript, identity
-    from src.api import auth_routes
+    from src.api import admin_routes, auth_routes
 
     monkeypatch.setenv("GOOGLE_OAUTH_CLIENT_ID", "client-id.apps.googleusercontent.com")
     monkeypatch.setenv("GOOGLE_OAUTH_CLIENT_SECRET", "test-secret")
@@ -48,6 +48,7 @@ async def auth_env(real_auth, monkeypatch, tmp_path):
     monkeypatch.setenv("AUTH_SECRET_KEY", "x" * 48)
     monkeypatch.setenv("AUTH_COOKIE_SECURE", "false")
     monkeypatch.setenv("GUEST_LIMITS_ENABLED", "true")
+    monkeypatch.setenv("ADMIN_OWNER_EMAIL", "Owner@Example.com")
     monkeypatch.setenv("GUEST_QUESTION_LIMIT", "3")
     monkeypatch.setenv("GUEST_IP_DAILY_LIMIT", "20")
     monkeypatch.setenv("OBSERVABILITY_ENABLED", "false")
@@ -60,6 +61,7 @@ async def auth_env(real_auth, monkeypatch, tmp_path):
 
     monkeypatch.setattr(identity, "open_db_session", open_session)
     monkeypatch.setattr(auth_routes, "open_db_session", open_session)
+    monkeypatch.setattr(admin_routes, "open_db_session", open_session)
     monkeypatch.setattr(api, "_get_db_session", open_session)
 
     redis = FakeRedis()
@@ -459,3 +461,114 @@ async def test_state_changing_requests_require_csrf_header_and_known_origin(auth
     same_origin = await client.post("/chat", json={"message": "Câu"}, headers={"Origin": "http://test"})
     assert same_origin.status_code == 200
     assert (await client.post("/auth/logout", headers={"X-Acne-CSRF": ""})).status_code == 403
+
+
+# --- Quản trị tài khoản ----------------------------------------------------------------
+
+async def _signed_in(env, sub: str) -> tuple[AsyncClient, str]:
+    client = env["new_client"]()
+    await login(env, client, sub)
+    me = (await client.get("/auth/me")).json()
+    return client, me["user"]["id"]
+
+
+async def test_roles_follow_owner_email_and_admin_appointment(auth_env):
+    owner, _ = await _signed_in(auth_env, "owner")
+    assert (await owner.get("/auth/me")).json()["user"]["role"] == "owner"
+    bob, bob_id = await _signed_in(auth_env, "bob")
+    assert (await bob.get("/auth/me")).json()["user"]["role"] == "user"
+    assert (await bob.get("/admin/users")).status_code == 403
+
+    promoted = await owner.put(f"/admin/users/{bob_id}/role", json={"role": "admin"})
+    assert promoted.status_code == 200 and promoted.json()["role"] == "admin"
+    assert (await bob.get("/auth/me")).json()["user"]["role"] == "admin"
+    listing = (await bob.get("/admin/users")).json()
+    assert [u["role"] for u in listing] == ["owner", "admin"]
+
+
+async def test_only_the_owner_appoints_and_nobody_touches_the_owner(auth_env):
+    owner, owner_id = await _signed_in(auth_env, "owner")
+    admin, admin_id = await _signed_in(auth_env, "admin")
+    _, carol_id = await _signed_in(auth_env, "carol")
+    await owner.put(f"/admin/users/{admin_id}/role", json={"role": "admin"})
+
+    # Admin phụ không được bổ nhiệm, gỡ quyền hay đụng tới admin chính.
+    assert (await admin.put(f"/admin/users/{carol_id}/role", json={"role": "admin"})).status_code == 403
+    assert (await admin.put(f"/admin/users/{owner_id}/role", json={"role": "user"})).status_code == 403
+    assert (await admin.delete(f"/admin/users/{owner_id}")).json()["detail"]["code"] == "owner_protected"
+    # Admin chính cũng không tự hạ quyền hay tự xóa mình.
+    assert (await owner.put(f"/admin/users/{owner_id}/role", json={"role": "user"})).status_code == 400
+    assert (await owner.delete(f"/admin/users/{owner_id}")).status_code == 400
+    # Admin phụ phải được gỡ quyền trước khi bị xóa, kể cả bởi admin chính.
+    assert (await owner.delete(f"/admin/users/{admin_id}")).json()["detail"]["code"] == "admin_protected"
+    assert (await owner.put(f"/admin/users/{admin_id}/role", json={"role": "user"})).status_code == 200
+    assert (await owner.delete(f"/admin/users/{admin_id}")).status_code == 200
+
+
+async def test_deleting_a_user_removes_chats_and_forces_a_new_login(auth_env):
+    owner, _ = await _signed_in(auth_env, "owner")
+    admin, admin_id = await _signed_in(auth_env, "admin")
+    dave, dave_id = await _signed_in(auth_env, "dave")
+    await owner.put(f"/admin/users/{admin_id}/role", json={"role": "admin"})
+    await dave.post("/chat", json={"session_id": "d1", "message": "Câu của Dave"})
+    assert (await dave.get("/chat/sessions")).json()
+
+    assert (await admin.delete(f"/admin/users/{dave_id}")).status_code == 200
+    # Cookie cũ mất hiệu lực: phải đăng nhập lại, và khi đăng nhập lại thì không còn chat cũ.
+    assert (await dave.get("/chat/sessions")).status_code == 401
+    await login(auth_env, dave, "dave")
+    assert (await dave.get("/chat/sessions")).json() == []
+    async with auth_env["sessions"]() as session:
+        assert (await session.execute(text("SELECT count(*) FROM chat_messages"))).scalar_one() == 0
+
+
+# --- Quản lý bộ tài liệu -------------------------------------------------------------
+
+async def test_document_permissions_admins_add_only_owner_edits_and_deletes(auth_env, monkeypatch):
+    from src.api import admin_routes
+
+    queued: list[tuple[str, dict]] = []
+
+    def fake_create_job(kind, **values):
+        queued.append((kind, values))
+        return {"id": "job", "kind": kind, "status": "queued"}
+
+    monkeypatch.setattr(admin_routes.library, "create_job", fake_create_job)
+    monkeypatch.setattr(admin_routes.library, "list_documents", lambda: {"active_build": {}, "documents": []})
+    monkeypatch.setattr(admin_routes.library, "list_jobs", lambda: [])
+    monkeypatch.setattr(admin_routes, "start_library_runner", lambda: None)
+
+    owner, _ = await _signed_in(auth_env, "owner")
+    admin, admin_id = await _signed_in(auth_env, "admin")
+    user, _ = await _signed_in(auth_env, "erin")
+    await owner.put(f"/admin/users/{admin_id}/role", json={"role": "admin"})
+    upload = {"file": ("bp.txt", b"Benzoyl peroxide", "text/plain")}
+
+    assert (await user.get("/admin/knowledge")).status_code == 403
+    assert (await user.post("/admin/knowledge/documents", files=upload)).status_code == 403
+    assert (await admin.get("/admin/knowledge")).json()["can_edit"] is False
+    assert (await owner.get("/admin/knowledge")).json()["can_edit"] is True
+
+    added = await admin.post("/admin/knowledge/documents", files=upload, data={"title": "BPO"})
+    assert added.status_code == 202
+    assert queued[-1][0] == "add" and queued[-1][1]["content"] == b"Benzoyl peroxide"
+    # Admin phụ chỉ nạp thêm; sửa và xóa là quyền của admin chính.
+    assert (await admin.patch("/admin/knowledge/documents/upload_x", data={"title": "Y"})).status_code == 403
+    assert (await admin.delete("/admin/knowledge/documents/upload_x")).status_code == 403
+    assert (await owner.patch("/admin/knowledge/documents/upload_x", data={"title": "Y"})).status_code == 202
+    assert (await owner.delete("/admin/knowledge/documents/upload_x")).status_code == 202
+    assert [kind for kind, _ in queued] == ["add", "update", "delete"]
+
+
+async def test_library_errors_are_returned_with_stable_codes(auth_env, monkeypatch):
+    from src.api import admin_routes
+    from src.ingestion.library import LibraryError
+
+    def protected(kind, **values):
+        raise LibraryError(403, "document_protected", "Tài liệu gốc")
+
+    monkeypatch.setattr(admin_routes.library, "create_job", protected)
+    owner, _ = await _signed_in(auth_env, "owner")
+    response = await owner.delete("/admin/knowledge/documents/acne_data_source")
+    assert response.status_code == 403
+    assert response.json()["detail"]["code"] == "document_protected"

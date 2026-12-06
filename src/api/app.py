@@ -49,6 +49,7 @@ from src.api.schemas import (
     RetrieveResponse,
     SessionResponse,
 )
+from src.api.admin_routes import resume_library_jobs, router as admin_router
 from src.api.auth_routes import router as auth_router
 from src.auth import guest_transcript
 from src.auth.identity import (
@@ -173,6 +174,7 @@ app = FastAPI(
     dependencies=[Depends(verify_csrf)],
 )
 app.include_router(auth_router)
+app.include_router(admin_router)
 
 # CORS middleware
 app.add_middleware(
@@ -206,6 +208,7 @@ app.router.add_event_handler("shutdown", close_shared_google_genai_clients)
 app.router.add_event_handler("shutdown", shutdown_runtime_connections)
 app.router.add_event_handler("startup", warm_process_reranker)
 app.router.add_event_handler("startup", warm_graph_channel)
+app.router.add_event_handler("startup", resume_library_jobs)
 
 
 

@@ -16,7 +16,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 # Các trường hồ sơ người dùng được phép tự sửa (danh sách trắng cho câu UPDATE).
 PROFILE_FIELDS = ("display_name", "birth_date", "gender", "skin_type", "interests", "bio")
-USER_COLUMNS = "id, email, google_name, avatar_url, " + ", ".join(PROFILE_FIELDS)
+USER_COLUMNS = "id, email, google_name, avatar_url, role, " + ", ".join(PROFILE_FIELDS)
+ASSIGNABLE_ROLES = frozenset({"user", "admin"})
 DISPLAY_NAME_MAX_CHARS = 60
 
 
@@ -114,6 +115,58 @@ async def get_user_by_session(session: AsyncSession, token_hash: str) -> Optiona
 
 async def delete_auth_session(session: AsyncSession, token_hash: str) -> None:
     await session.execute(text("DELETE FROM auth_sessions WHERE id = :id"), {"id": token_hash})
+
+
+async def list_users(session: AsyncSession) -> list[dict]:
+    """Danh sách tài khoản cho trang quản trị, kèm số đoạn chat; mới đăng nhập gần nhất trước."""
+
+    result = await session.execute(
+        text("""
+            SELECT u.id, u.email, u.display_name, u.avatar_url, u.role, u.created_at, u.last_login_at,
+                   (SELECT count(*) FROM chat_sessions s WHERE s.owner_user_id = u.id) AS chat_count
+            FROM app_users u
+            ORDER BY u.last_login_at DESC, u.created_at DESC
+        """)
+    )
+    return [dict(row) for row in result.mappings().all()]
+
+
+async def get_user(session: AsyncSession, user_id: str) -> Optional[dict]:
+    result = await session.execute(
+        text(f"SELECT {USER_COLUMNS} FROM app_users WHERE id = :id"), {"id": user_id}
+    )
+    row = result.mappings().fetchone()
+    return dict(row) if row else None
+
+
+async def set_user_role(session: AsyncSession, user_id: str, role: str) -> None:
+    if role not in ASSIGNABLE_ROLES:
+        raise ValueError(f"Unsupported role: {role}")
+    await session.execute(
+        text("UPDATE app_users SET role = :role, updated_at = :now WHERE id = :id"),
+        {"role": role, "id": user_id, "now": utc_now()},
+    )
+
+
+async def delete_user(session: AsyncSession, user_id: str) -> None:
+    """Xóa tài khoản cùng mọi đoạn chat, tin nhắn và phiên đăng nhập của nó.
+
+    Xóa tường minh từng bảng thay vì chỉ dựa vào ``ON DELETE CASCADE`` để kết quả như
+    nhau trên PostgreSQL và SQLite (test). Phiên đăng nhập bị xóa nên cookie cũ mất
+    hiệu lực ngay: người dùng phải đăng nhập lại và bắt đầu chat mới.
+    """
+
+    params = {"id": user_id}
+    await session.execute(
+        text("""
+            DELETE FROM chat_messages
+            WHERE session_id IN (SELECT id FROM chat_sessions WHERE owner_user_id = :id)
+        """),
+        params,
+    )
+    await session.execute(text("DELETE FROM chat_sessions WHERE owner_user_id = :id"), params)
+    await session.execute(text("DELETE FROM auth_sessions WHERE user_id = :id"), params)
+    await session.execute(text("DELETE FROM app_users WHERE id = :id"), params)
 
 
 async def create_guest(session: AsyncSession, guest_hash: str) -> None:

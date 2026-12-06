@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import Sidebar from './components/Sidebar.jsx';
 import ChatWindow from './components/ChatWindow.jsx';
 import ProfileDialog from './components/ProfileDialog.jsx';
+import AdminConsole from './components/AdminConsole.jsx';
 import ConfirmDialog from './components/ConfirmDialog.jsx';
 import { nextRevealLength } from './utils/streamReveal.js';
 import ConnectionStatus from './components/ConnectionStatus.jsx';
@@ -94,6 +95,7 @@ export default function App() {
   // State dùng chung của shell chat.
   const [auth, setAuth] = useState({ status: 'loading', user: null, guest: null, loginAvailable: false });
   const [profileOpen, setProfileOpen] = useState(false);
+  const [adminOpen, setAdminOpen] = useState(false);
   // Hộp xác nhận cho thao tác xoá: { title, message, confirmLabel, onConfirm }.
   const [confirmRequest, setConfirmRequest] = useState(null);
   const [sessions, setSessions] = useState([]);
@@ -904,6 +906,7 @@ export default function App() {
         auth={auth}
         onLogin={handleLogin}
         onOpenProfile={() => setProfileOpen(true)}
+        onOpenAdmin={() => setAdminOpen(true)}
         onLogout={handleLogout}
       />
       <ChatWindow
@@ -942,6 +945,9 @@ export default function App() {
             confirmRequest.onConfirm();
           }}
         />
+      )}
+      {adminOpen && (auth.user?.role === 'owner' || auth.user?.role === 'admin') && (
+        <AdminConsole viewer={auth.user} onClose={() => setAdminOpen(false)} />
       )}
       {profileOpen && auth.user && (
         <ProfileDialog

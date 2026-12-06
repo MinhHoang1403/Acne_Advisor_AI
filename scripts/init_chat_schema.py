@@ -162,6 +162,13 @@ ALTER TABLE app_users
     ADD COLUMN IF NOT EXISTS bio        TEXT;
 """
 
+# Vai trò tài khoản: 'user' hoặc 'admin' (admin phụ). Admin chính không lưu ở đây mà
+# xác định bằng ADMIN_OWNER_EMAIL nên không thể bị hạ quyền hay xóa qua giao diện.
+ADD_APP_USER_ROLE = """
+ALTER TABLE app_users
+    ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'user';
+"""
+
 ASSIGN_LEGACY_SESSIONS = """
 UPDATE chat_sessions
 SET owner_user_id = (SELECT id FROM app_users WHERE lower(email) = lower(:email))
@@ -217,6 +224,7 @@ async def main(argv: list[str] | None = None) -> int:
             logger.info("Creating auth tables (IF NOT EXISTS)...")
             await conn.execute(text(CREATE_APP_USERS))
             await conn.execute(text(ADD_APP_USER_PROFILE_FIELDS))
+            await conn.execute(text(ADD_APP_USER_ROLE))
             await conn.execute(text(CREATE_AUTH_SESSIONS))
             await conn.execute(text(CREATE_GUEST_VISITORS))
             await conn.execute(text(CREATE_GUEST_IP_USAGE))

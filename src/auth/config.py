@@ -64,6 +64,8 @@ class AuthSettings:
     guest_question_limit: int
     guest_ip_daily_limit: int
     guest_transcript_ttl_seconds: int
+    # Email Google của admin chính (chữ thường); rỗng = không có admin nào.
+    admin_owner_email: str
     trusted_proxy_networks: tuple[ipaddress._BaseNetwork, ...]
     public_origins: tuple[str, ...]
 
@@ -108,6 +110,7 @@ def get_auth_settings() -> AuthSettings:
         guest_limits_enabled=_env_bool("GUEST_LIMITS_ENABLED", True),
         guest_question_limit=_env_int("GUEST_QUESTION_LIMIT", 3, 0, 100),
         guest_ip_daily_limit=_env_int("GUEST_IP_DAILY_LIMIT", 20, 0, 10_000),
+        admin_owner_email=os.getenv("ADMIN_OWNER_EMAIL", "").strip().casefold(),
         guest_transcript_ttl_seconds=_env_int("GUEST_TRANSCRIPT_TTL_SECONDS", 7200, 60, 86_400),
         trusted_proxy_networks=_parse_networks(
             os.getenv("AUTH_TRUSTED_PROXY_CIDRS", DEFAULT_TRUSTED_PROXY_CIDRS)

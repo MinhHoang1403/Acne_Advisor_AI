@@ -38,6 +38,7 @@ Người dùng đặt câu hỏi tiếng Việt trên giao diện web. Hệ th�
 - **Nhiều nhà cung cấp LLM:** mặc định Gemini `gemini-3.5-flash-lite` (dự phòng `gemini-3.1-flash-lite`); hỗ trợ Ollama cục bộ (`qwen3:8b`).
 - **Quản lý phiên chat:** tạo, đổi tên, ẩn, xóa và đồng bộ lịch sử trong PostgreSQL; Redis exact cache rút ngắn thời gian trả lời câu hỏi lặp lại.
 - **Đăng nhập Google & phân quyền:** khách hỏi tối đa 3 câu (kiểm soát ở server, không lưu DB). Đăng nhập Google (OpenID Connect + PKCE) để chat không giới hạn với lịch sử riêng; không tài khoản nào xem được chat của tài khoản khác. Xem [docs/AUTH.md](docs/AUTH.md).
+- **Trang quản trị:** admin chính (email trong `ADMIN_OWNER_EMAIL`) bổ nhiệm/gỡ admin phụ và xóa tài khoản thường; mọi admin nạp thêm tài liệu PDF/DOCX/TXT/Markdown/JSON, hệ thống tự parse → chia đoạn → embed → build kho mới, kiểm tra xong mới chuyển (lỗi thì giữ kho cũ). Chỉ admin chính sửa/xóa tài liệu đã nạp; tài liệu gốc luôn bị khóa. Xem [docs/AUTH.md](docs/AUTH.md) và [docs/OPERATIONS.md](docs/OPERATIONS.md).
 - **Giao diện thời gian thực:** React 19 + Vite, nhận tiến trình từng bước và câu trả lời dạng luồng qua SSE.
 
 ---
@@ -315,6 +316,8 @@ Entrypoint: `src.api.app:app`. Qua Nginx trong Docker, mọi đường dẫn có
 | `GET` / `PATCH` | `/auth/me` | Trạng thái đăng nhập, hạn mức khách; sửa hồ sơ |
 | `GET` | `/auth/google/login`, `/auth/google/callback` | Đăng nhập Google (OpenID Connect) |
 | `POST` | `/auth/logout` | Đăng xuất |
+| `GET` / `PUT` / `DELETE` | `/admin/users...` | Quản lý tài khoản (admin) |
+| `GET` / `POST` / `PATCH` / `DELETE` | `/admin/knowledge...` | Quản lý bộ tài liệu (admin; sửa/xóa chỉ admin chính) |
 | `GET` | `/retrieve?q=...` | Chẩn đoán truy xuất (tắt mặc định, chỉ dùng nội bộ) |
 
 Payload tối thiểu cho `POST /chat`:

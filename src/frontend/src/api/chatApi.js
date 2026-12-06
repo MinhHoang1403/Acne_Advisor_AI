@@ -56,7 +56,7 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = API_TIMEOUT_MS, c
 }
 
 // Các mã lỗi mà thông điệp tiếng Việt từ backend an toàn để hiển thị nguyên văn.
-const BACKEND_MESSAGE_STATUSES = new Set([400, 401, 403, 404, 409, 422]);
+const BACKEND_MESSAGE_STATUSES = new Set([400, 401, 403, 404, 409, 413, 422]);
 
 export async function fetchJson(url, options = {}, timeoutMs = API_TIMEOUT_MS) {
   return fetchWithTimeout(url, options, timeoutMs, async (response) => {

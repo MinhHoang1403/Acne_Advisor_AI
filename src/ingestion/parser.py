@@ -34,6 +34,15 @@ PARSER_CONFIGURATION = {
     "markdown": {"implementation": "python_utf8_direct"},
     "json": {"implementation": "python_json_direct", "record_field": "raw_text"},
 }
+# Bộ đọc cục bộ cho tài liệu admin nạp qua giao diện (backend không có khóa LlamaParse).
+# Không đưa vào PARSER_CONFIGURATION để cache path và build ID của kho hiện có không đổi;
+# artifact của từng tài liệu vẫn được cache theo SHA-256 của chính file đó.
+LOCAL_DOCUMENT_PARSERS = {
+    "pdf": "pypdf text per page (khi không cấu hình LLAMA_CLOUD_API_KEY)",
+    "docx": "python-docx: heading, list và bảng chuyển thành Markdown",
+    "text": "python_utf8_direct",
+}
+SUPPORTED_SOURCE_SUFFIXES = frozenset({".pdf", ".docx", ".txt", ".md", ".markdown", ".json"})
 _MARKDOWN_PAGE_MARKER_RE = re.compile(
     r"^\s*>?\s*Page\s+(?P<page>\d{1,4})\s+of\s+\d{1,4}"
     r"(?P<continuation>\s+.*)?$",
@@ -148,10 +157,14 @@ async def load_or_parse_source(
             return migrated, True
     if suffix == ".json":
         raw_units = _parse_json(source_path)
-    elif suffix in {".md", ".markdown"}:
+    elif suffix in {".md", ".markdown", ".txt"}:
         raw_units = _parse_markdown(source_path)
-    elif suffix == ".pdf":
+    elif suffix == ".docx":
+        raw_units = _parse_docx(source_path)
+    elif suffix == ".pdf" and llama_cloud_api_key.strip():
         raw_units = await _parse_pdf(source_path, api_key=llama_cloud_api_key)
+    elif suffix == ".pdf":
+        raw_units = _parse_pdf_local(source_path)
     else:
         raise ValueError(f"Unsupported canonical source media: {source.local_filename}")
 
@@ -446,6 +459,75 @@ async def _parse_pdf(path: Path, *, api_key: str) -> tuple[ParsedUnit, ...]:
     return tuple(units)
 
 
+def _parse_pdf_local(path: Path) -> tuple[ParsedUnit, ...]:
+    """Trích văn bản từng trang bằng pypdf; giữ số trang để trích dẫn được tới trang.
+
+    PDF chỉ chứa ảnh quét (không có lớp chữ) sẽ không có nội dung và bị từ chối ở bước
+    kiểm tra "Parser returned no content". https://pypdf.readthedocs.io/en/stable/user/extract-text.html
+    """
+
+    from pypdf import PdfReader
+
+    units: list[ParsedUnit] = []
+    for page_number, page in enumerate(PdfReader(str(path)).pages, start=1):
+        text = (page.extract_text() or "").strip()
+        if text:
+            units.append(
+                ParsedUnit(
+                    locator=f"page:{page_number}",
+                    text=text,
+                    page_start=page_number,
+                    page_end=page_number,
+                )
+            )
+    return tuple(units)
+
+
+def _parse_docx(path: Path) -> tuple[ParsedUnit, ...]:
+    """Chuyển DOCX sang Markdown theo đúng thứ tự đoạn văn và bảng trong thân tài liệu.
+
+    Heading N thành ``#`` × N để bước chia đoạn giữ được đường dẫn mục; đoạn danh sách
+    thành ``-``; bảng thành bảng Markdown. https://python-docx.readthedocs.io/
+    """
+
+    from docx import Document
+    from docx.table import Table
+    from docx.text.paragraph import Paragraph
+
+    document = Document(str(path))
+    blocks: list[str] = []
+    for item in document.iter_inner_content():
+        if isinstance(item, Paragraph):
+            text = item.text.strip()
+            if not text:
+                continue
+            style = (item.style.name if item.style is not None else "") or ""
+            heading = re.fullmatch(r"Heading (\d)", style)
+            if heading:
+                blocks.append(f"{'#' * min(int(heading.group(1)), 6)} {text}")
+            elif style == "Title":
+                blocks.append(f"# {text}")
+            elif style.startswith("List"):
+                blocks.append(f"- {text}")
+            else:
+                blocks.append(text)
+        elif isinstance(item, Table):
+            rows = [
+                [" ".join(cell.text.split()).replace("|", "/") for cell in row.cells]
+                for row in item.rows
+            ]
+            if rows and any(any(cell for cell in row) for row in rows):
+                header, *body = rows
+                lines = [
+                    "| " + " | ".join(header) + " |",
+                    "| " + " | ".join("---" for _ in header) + " |",
+                    *("| " + " | ".join(row) + " |" for row in body),
+                ]
+                blocks.append("\n".join(lines))
+    text = "\n\n".join(blocks).strip()
+    return (ParsedUnit(locator="document:body", text=text),) if text else ()
+
+
 def _joined(values: Any) -> str:
     return "\n\n".join(str(value) for value in values)
 
@@ -453,6 +535,7 @@ def _joined(values: Any) -> str:
 __all__ = [
     "PARSER_CONFIGURATION",
     "PARSER_CONTRACT_ID",
+    "SUPPORTED_SOURCE_SUFFIXES",
     "ParsedArtifact",
     "ParsedUnit",
     "artifact_path",

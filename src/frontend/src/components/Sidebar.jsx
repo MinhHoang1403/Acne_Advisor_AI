@@ -17,7 +17,7 @@ function initialsOf(name) {
 
 // Khu vực tài khoản cuối sidebar: khách thấy nút "Đăng nhập" (số lượt còn lại nằm dưới ô nhập);
 // người đã đăng nhập thấy ảnh đại diện, tên, email và nút bánh răng mở menu cài đặt.
-function AccountMenu({ onOpenProfile, onLogout }) {
+function AccountMenu({ onOpenProfile, onOpenAdmin, onLogout }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef(null);
   const toggleRef = useRef(null);
@@ -75,6 +75,15 @@ function AccountMenu({ onOpenProfile, onLogout }) {
             </svg>
             Thông tin cá nhân
           </button>
+          {onOpenAdmin && (
+            <button type="button" role="menuitem" className="sidebar-account-menu-item" onClick={choose(onOpenAdmin)}>
+              <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3z" />
+                <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4" />
+              </svg>
+              Quản trị hệ thống
+            </button>
+          )}
           <div className="sidebar-account-menu-divider" role="separator" />
           <button
             type="button"
@@ -93,12 +102,13 @@ function AccountMenu({ onOpenProfile, onLogout }) {
   );
 }
 
-function AccountPanel({ auth, onLogin, onOpenProfile, onLogout }) {
+function AccountPanel({ auth, onLogin, onOpenProfile, onOpenAdmin, onLogout }) {
   const [avatarFailed, setAvatarFailed] = useState(false);
   if (!auth || auth.status === 'loading') return null;
 
   if (auth.user) {
     const name = auth.user.display_name;
+    const isAdmin = auth.user.role === 'owner' || auth.user.role === 'admin';
     return (
       <div className="sidebar-account">
         {auth.user.avatar_url && !avatarFailed ? (
@@ -115,12 +125,19 @@ function AccountPanel({ auth, onLogin, onOpenProfile, onLogout }) {
           </span>
         )}
         <span className="sidebar-account-text">
-          <span className="sidebar-account-name" title={name}>{name}</span>
+          <span className="sidebar-account-name-row">
+            <span className="sidebar-account-name" title={name}>{name}</span>
+            {isAdmin && (
+              <span className="sidebar-account-role" title={auth.user.role === 'owner' ? 'Admin chính' : 'Admin phụ'}>
+                Admin
+              </span>
+            )}
+          </span>
           {auth.user.email && (
             <span className="sidebar-account-email" title={auth.user.email}>{auth.user.email}</span>
           )}
         </span>
-        <AccountMenu onOpenProfile={onOpenProfile} onLogout={onLogout} />
+        <AccountMenu onOpenProfile={onOpenProfile} onOpenAdmin={isAdmin ? onOpenAdmin : null} onLogout={onLogout} />
       </div>
     );
   }
@@ -164,6 +181,7 @@ export default function Sidebar({
   auth = null,
   onLogin,
   onOpenProfile,
+  onOpenAdmin,
   onLogout,
 }) {
   const [menuOpenForId, setMenuOpenForId] = useState(null);
@@ -509,7 +527,13 @@ export default function Sidebar({
           )}
         </div>
       )}
-      <AccountPanel auth={auth} onLogin={onLogin} onOpenProfile={onOpenProfile} onLogout={onLogout} />
+      <AccountPanel
+        auth={auth}
+        onLogin={onLogin}
+        onOpenProfile={onOpenProfile}
+        onOpenAdmin={onOpenAdmin}
+        onLogout={onLogout}
+      />
     </aside>
   );
 }
