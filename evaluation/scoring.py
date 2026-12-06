@@ -349,8 +349,11 @@ async def score_records(
             done += 1
             if verbose:
                 print(f"[score {done}/{len(records)}] {record['case_id']} (checkpoint)", flush=True)
-            completed[record["case_id"]] = cached[signature]
-            return cached[signature]
+            # Giữ điểm đã chấm (Judge thấy đúng nội dung này) nhưng lấy trường bản ghi từ lần
+            # chạy hiện tại, để chữ ký/phiên bản code khớp system_records khi bước report đối chiếu.
+            reused = {**cached[signature], **record}
+            completed[record["case_id"]] = reused
+            return reused
         scored = dict(record)
         scores: dict[str, float | None] = dict.fromkeys(RAGAS_METRICS)
         errors: dict[str, str] = {}

@@ -50,15 +50,17 @@ Kết quả lần đánh giá chính thức hiện hành ([`evaluation/results/R
 
 | Chỉ số | Giá trị [CI95] |
 | --- | :---: |
-| Faithfulness | 0.927 [0.879; 0.965] |
-| Answer Relevancy | 0.891 [0.855; 0.920] |
-| Context Precision | 0.943 [0.903; 0.975] |
-| Context Recall | 0.885 [0.822; 0.940] |
-| Answer Correctness | 0.704 [0.660; 0.748] |
-| Từ chối đúng (20 ca) | 95,0% |
-| Luật an toàn, tập holdout | Recall 97,4% · báo động nhầm 0% |
+| Faithfulness | 0.963 [0.929; 0.985] |
+| Answer Relevancy | 0.911 [0.897; 0.923] |
+| Context Precision | 0.938 [0.890; 0.978] |
+| Context Recall | 0.927 [0.873; 0.973] |
+| Answer Correctness | 0.700 [0.656; 0.742] |
+| Từ chối đúng (20 ca) | 95,0% · 0 ca trả lời bị từ chối nhầm |
+| Luật an toàn, tập holdout | Recall 100% (38/38) · báo động nhầm 0% |
 
-Ngoài RAGAS, báo cáo còn có chỉ số truy hồi theo đoạn chuẩn (Recall@K, MRR, NDCG), ablation 3 cấu hình truy xuất, độ trễ và số lượt gọi LLM. Bộ phát triển riêng [`evaluation/dev_dataset.json`](evaluation/dev_dataset.json) (100 ca, không trùng ca hay đoạn chuẩn với bộ chính thức) dùng để tinh chỉnh, nên benchmark chính thức không bị dùng để chọn cấu hình.
+So với lần đánh giá đầu tiên (2026-12-03, sao lưu ở tag `official-evaluation-record`), so sánh theo cặp từng ca cho thấy Faithfulness (+0.035), Answer Relevancy (+0.019) và Context Recall (+0.042) tăng, Context Precision và Answer Correctness giữ nguyên (±0.005); mức tăng nhất quán nhưng chưa đạt ý nghĩa thống kê với 80 ca. Recall holdout của lần đầu là 97,4% (38/39); ca trượt duy nhất (HO-ANA-02) được sửa sau khi đo nên đã chuyển sang phần `regression`, vì vậy con số 100% không phải bằng chứng độc lập mới.
+
+Ngoài RAGAS, báo cáo còn có chỉ số truy hồi theo đoạn chuẩn (Recall@K, MRR, NDCG), ablation 3 cấu hình truy xuất (reranker nâng Recall@3 từ 0.600 lên 0.738; thêm kênh Neo4j Graph ở lần chạy này không cải thiện thêm, Recall@Pack 0.887 → 0.875, trong biên CI), độ trễ và số lượt gọi LLM. Bộ phát triển riêng [`evaluation/dev_dataset.json`](evaluation/dev_dataset.json) (100 ca, không trùng ca hay đoạn chuẩn với bộ chính thức) dùng để tinh chỉnh, nên benchmark chính thức không bị dùng để chọn cấu hình.
 
 ---
 
