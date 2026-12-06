@@ -1,84 +1,115 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useId } from 'react';
 import { fetchModels } from '../api/chatApi.js';
+
+// Gemini 3.1 Flash-Lite chỉ là model dự phòng tự động phía server, không cho người dùng chọn.
+const HIDDEN_MODEL_IDS = new Set(['gemini-3.1-flash-lite']);
+// Tùy chọn bật/tắt fallback cũ đã bỏ: server luôn tự chuyển model dự phòng khi model chính lỗi.
+const LEGACY_FALLBACK_KEY = 'acneAdvisorAllowModelFallback';
+// Khớp chiều rộng .model-picker-list trong styles.css.
+const LIST_WIDTH = 256;
+const VIEWPORT_GUTTER = 16;
 
 function modelId(model) {
   return model.model_id || model.model;
 }
 
-function modelLabel(model) {
-  return model.display_name || model.label || modelId(model);
+function modelKey(model) {
+  return `${model.provider}|${modelId(model)}`;
+}
+
+function fullModelLabel(model) {
+  const label = model.display_name || model.label || modelId(model);
+  return label.replace(/\s+Local$/i, '').trim();
 }
 
 function compactModelLabel(model) {
-  const fullLabel = modelLabel(model);
-  const id = modelId(model);
-  const normalized = `${fullLabel} ${id}`.toLowerCase();
-  if (normalized.includes('gemini') && normalized.includes('3.1')) return 'Gemini 3.1';
+  const label = fullModelLabel(model);
+  const normalized = `${label} ${modelId(model)}`.toLowerCase();
+  if (normalized.includes('gemini') && normalized.includes('3.5') && normalized.includes('lite')) {
+    return 'Gemini 3.5 Flash-Lite';
+  }
   if (normalized.includes('gemini') && normalized.includes('3.5')) return 'Gemini 3.5';
   if (normalized.includes('gemini') && normalized.includes('2.5')) return 'Gemini 2.5';
   if (normalized.includes('qwen') && normalized.includes('3:8b')) return 'Qwen 3:8B';
   if (normalized.includes('qwen')) return 'Qwen';
-  return fullLabel
-    .replace(/\s+Flash(?:-Lite)?/i, '')
-    .replace(/\s+Local/i, '')
-    .replace(/\s+/g, ' ')
-    .trim();
+  return label.replace(/\s+Flash(?:-Lite)?/i, '').replace(/\s+/g, ' ').trim();
+}
+
+function selectableModels(catalog) {
+  return catalog.filter((m) => m.available && !HIDDEN_MODEL_IDS.has(modelId(m)));
+}
+
+function ModelIcon({ model }) {
+  const local = model?.type === 'local' || model?.provider === 'ollama';
+  return (
+    <svg className="model-picker-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {local ? (
+        <>
+          <rect x="4" y="5" width="16" height="11" rx="2" />
+          <path d="M2.5 19h19" />
+        </>
+      ) : (
+        <path d="M7.5 18.5h9.25a4.25 4.25 0 0 0 .6-8.46A6 6 0 0 0 5.9 11.6 3.5 3.5 0 0 0 7.5 18.5Z" />
+      )}
+    </svg>
+  );
 }
 
 export default function ModelSelector({ onModelConfigChange, backendOnline = true }) {
   const [models, setModels] = useState([]);
-  const [optionsOpen, setOptionsOpen] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [alignEnd, setAlignEnd] = useState(false);
   const containerRef = useRef(null);
+  const triggerRef = useRef(null);
+  const optionRefs = useRef([]);
+  const listboxId = useId();
   const [selectedProvider, setSelectedProvider] = useState(
     () => localStorage.getItem('acneAdvisorSelectedProvider') || 'gemini'
   );
   const [selectedModel, setSelectedModel] = useState(
     () => localStorage.getItem('acneAdvisorSelectedModel') || ''
   );
-  const [allowFallback, setAllowFallback] = useState(
-    () => {
-      const storedFallbackPreference = localStorage.getItem('acneAdvisorAllowModelFallback');
-      return storedFallbackPreference === null ? true : storedFallbackPreference === 'true';
-    }
-  );
   const [loading, setLoading] = useState(true);
   const [retryTick, setRetryTick] = useState(0);
 
-  // Fetch models from API (tự tải lại khi backend vừa online hoặc sau lỗi mạng tạm thời)
+  useEffect(() => {
+    localStorage.removeItem(LEGACY_FALLBACK_KEY);
+  }, []);
+
+  // Tải danh sách model (tự tải lại khi backend vừa online hoặc sau lỗi mạng tạm thời)
   useEffect(() => {
     if (models.length > 0) return undefined;
     let isMounted = true;
     let retryTimer = null;
     fetchModels()
-      .then(data => {
-        if (isMounted) {
-          const catalog = Array.isArray(data.models) ? data.models : [];
-          setModels(catalog);
-          const storedProvider = localStorage.getItem('acneAdvisorSelectedProvider') || 'gemini';
-          const storedModel = localStorage.getItem('acneAdvisorSelectedModel') || '';
-          const selectedKey = `${storedProvider}|${storedModel}`;
-          const current = catalog.find((m) => `${m.provider}|${modelId(m)}` === selectedKey && m.available);
-          if (!current) {
-            const defaultModel = catalog.find(
-              (m) => m.provider === data.default_provider && modelId(m) === (data.default_model_id || data.default_model)
-            ) || catalog.find((m) => m.is_default) || catalog.find((m) => m.available);
-            if (defaultModel) {
-              setSelectedProvider(defaultModel.provider);
-              setSelectedModel(modelId(defaultModel));
-            }
+      .then((data) => {
+        if (!isMounted) return;
+        const catalog = selectableModels(Array.isArray(data.models) ? data.models : []);
+        setModels(catalog);
+        const storedKey = `${localStorage.getItem('acneAdvisorSelectedProvider') || 'gemini'}|${
+          localStorage.getItem('acneAdvisorSelectedModel') || ''
+        }`;
+        if (!catalog.some((m) => modelKey(m) === storedKey)) {
+          const defaultModel = catalog.find(
+            (m) => m.provider === data.default_provider && modelId(m) === (data.default_model_id || data.default_model)
+          ) || catalog.find((m) => m.is_default) || catalog[0];
+          if (defaultModel) {
+            setSelectedProvider(defaultModel.provider);
+            setSelectedModel(modelId(defaultModel));
           }
-          setLoading(false);
         }
+        setLoading(false);
       })
-      .catch(err => {
+      .catch((err) => {
         console.error('Failed to fetch models:', err);
-        if (isMounted) {
-          setLoading(false);
-          if (backendOnline && retryTick < 3) {
-            retryTimer = setTimeout(() => {
-              if (isMounted) setRetryTick((n) => n + 1);
-            }, 4000);
-          }
+        if (!isMounted) return;
+        setLoading(false);
+        if (backendOnline && retryTick < 3) {
+          retryTimer = setTimeout(() => {
+            if (isMounted) setRetryTick((n) => n + 1);
+          }, 4000);
         }
       });
     return () => {
@@ -87,121 +118,153 @@ export default function ModelSelector({ onModelConfigChange, backendOnline = tru
     };
   }, [backendOnline, models.length, retryTick]);
 
-  // Sync state upward and to localStorage whenever they change
+  // Đồng bộ lựa chọn lên composer và localStorage
   useEffect(() => {
     localStorage.setItem('acneAdvisorSelectedProvider', selectedProvider);
     if (selectedModel || !loading) {
       localStorage.setItem('acneAdvisorSelectedModel', selectedModel);
     }
-    localStorage.setItem('acneAdvisorAllowModelFallback', allowFallback);
-
     if (onModelConfigChange) {
       onModelConfigChange({
         llmProvider: selectedProvider,
         llmModel: selectedModel,
-        allowModelFallback: allowFallback
+        allowModelFallback: true,
       });
     }
-  }, [selectedProvider, selectedModel, allowFallback, loading, onModelConfigChange]);
+  }, [selectedProvider, selectedModel, loading, onModelConfigChange]);
 
+  // Đóng danh sách khi bấm ra ngoài
   useEffect(() => {
-    if (!optionsOpen) return;
+    if (!open) return undefined;
     const handlePointerDown = (event) => {
-      if (containerRef.current && !containerRef.current.contains(event.target)) {
-        setOptionsOpen(false);
-      }
-    };
-    const handleKeyDown = (event) => {
-      if (event.key === 'Escape') {
-        setOptionsOpen(false);
-      }
+      if (containerRef.current && !containerRef.current.contains(event.target)) setOpen(false);
     };
     document.addEventListener('pointerdown', handlePointerDown);
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('pointerdown', handlePointerDown);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [optionsOpen]);
+    return () => document.removeEventListener('pointerdown', handlePointerDown);
+  }, [open]);
 
-  const handleModelChange = (e) => {
-    const val = e.target.value;
-    const selectedOption = models.find(m => `${m.provider}|${modelId(m)}` === val);
-    if (selectedOption) {
-      setSelectedProvider(selectedOption.provider);
-      setSelectedModel(modelId(selectedOption));
+  // Đưa focus tới mục đang được trỏ khi danh sách mở
+  useEffect(() => {
+    if (open) optionRefs.current[activeIndex]?.focus();
+  }, [open, activeIndex]);
+
+  const selectedIndex = models.findIndex((m) => modelKey(m) === `${selectedProvider}|${selectedModel}`);
+  const selected = selectedIndex >= 0 ? models[selectedIndex] : null;
+  const disabled = loading || models.length === 0;
+  const triggerLabel = loading
+    ? 'Đang tải model…'
+    : selected
+      ? compactModelLabel(selected)
+      : 'Không có model';
+
+  const openList = () => {
+    if (disabled) return;
+    setActiveIndex(selectedIndex >= 0 ? selectedIndex : 0);
+    // Mở về phía trái khi bên phải không đủ chỗ cho danh sách (ô chọn nằm sát mép phải composer).
+    const rect = triggerRef.current?.getBoundingClientRect();
+    setAlignEnd(Boolean(rect) && rect.left + LIST_WIDTH > window.innerWidth - VIEWPORT_GUTTER);
+    setOpen(true);
+  };
+
+  const closeList = (restoreFocus = true) => {
+    setOpen(false);
+    if (restoreFocus) triggerRef.current?.focus();
+  };
+
+  const choose = (model) => {
+    setSelectedProvider(model.provider);
+    setSelectedModel(modelId(model));
+    closeList();
+  };
+
+  const handleTriggerKeyDown = (event) => {
+    if (['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(event.key)) {
+      event.preventDefault();
+      openList();
     }
   };
-  const selectedOption = models.find(m => `${m.provider}|${modelId(m)}` === `${selectedProvider}|${selectedModel}`);
-  const selectedTitle = selectedOption ? modelLabel(selectedOption) : selectedModel || 'Model';
+
+  const handleListKeyDown = (event) => {
+    const last = models.length - 1;
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      setActiveIndex((i) => (i >= last ? 0 : i + 1));
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      setActiveIndex((i) => (i <= 0 ? last : i - 1));
+    } else if (event.key === 'Home') {
+      event.preventDefault();
+      setActiveIndex(0);
+    } else if (event.key === 'End') {
+      event.preventDefault();
+      setActiveIndex(last);
+    } else if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      if (models[activeIndex]) choose(models[activeIndex]);
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      closeList();
+    } else if (event.key === 'Tab') {
+      closeList(false);
+    }
+  };
 
   return (
-    <div className="model-selector-container" ref={containerRef}>
-      <div className="model-selector-main">
-        <select
-          id="model-selector"
-          value={`${selectedProvider}|${selectedModel}`}
-          onChange={handleModelChange}
-          disabled={loading}
-          className="model-selector-dropdown"
-          aria-label="Chọn model trả lời"
-          title={selectedTitle}
-        >
-          {loading && <option value={`${selectedProvider}|${selectedModel}`}>Đang tải model...</option>}
-          {!loading && models.length === 0 && <option value={`${selectedProvider}|${selectedModel}`}>Không có model khả dụng</option>}
-          {!loading && models.map(m => (
-            <option
-              key={`${m.provider}|${modelId(m)}`}
-              value={`${m.provider}|${modelId(m)}`}
-              disabled={!m.available}
-              title={modelLabel(m)}
-            >
-              {compactModelLabel(m)} {!m.available ? '(Offline)' : ''}
-            </option>
-          ))}
-        </select>
-      </div>
-
+    <div className="model-picker" ref={containerRef}>
       <button
+        ref={triggerRef}
         type="button"
-        className={`model-options-btn ${optionsOpen ? 'model-options-btn-active' : ''}`}
-        aria-expanded={optionsOpen}
-        aria-controls="model-advanced-options"
-        aria-label="Mở tùy chọn nâng cao"
-        title="Tùy chọn nâng cao"
-        onClick={() => setOptionsOpen((open) => !open)}
+        className={`model-picker-trigger ${open ? 'model-picker-trigger-open' : ''}`}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls={open ? listboxId : undefined}
+        aria-label={`Model trả lời: ${selected ? fullModelLabel(selected) : triggerLabel}`}
+        title={selected ? fullModelLabel(selected) : undefined}
+        disabled={disabled}
+        onClick={() => (open ? closeList() : openList())}
+        onKeyDown={handleTriggerKeyDown}
       >
-        <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth="2"
-            d="M12 6V4m0 16v-2m6-6h2M4 12h2m10.95-4.95l1.414-1.414M5.636 18.364l1.414-1.414m0-9.9L5.636 5.636m12.728 12.728l-1.414-1.414"
-          />
+        {selected && <ModelIcon model={selected} />}
+        <span className="model-picker-trigger-label">{triggerLabel}</span>
+        <svg className="model-picker-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none"
+          stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="m6 9 6 6 6-6" />
         </svg>
       </button>
 
-      {optionsOpen && (
-        <div
-          id="model-advanced-options"
-          className="model-options-panel"
-          role="dialog"
-          aria-label="Tùy chọn model"
+      {open && (
+        <ul
+          id={listboxId}
+          className={`model-picker-list ${alignEnd ? 'model-picker-list-end' : ''}`}
+          role="listbox"
+          aria-label="Chọn model trả lời"
+          onKeyDown={handleListKeyDown}
         >
-          <div className="model-options-panel-title">Tùy chọn</div>
-          <label className="model-fallback-toggle" htmlFor="allow-model-fallback">
-            <input
-              id="allow-model-fallback"
-              type="checkbox"
-              checked={allowFallback}
-              onChange={(e) => setAllowFallback(e.target.checked)}
-            />
-            <span>
-              <strong>Auto fallback</strong>
-              <small>Tự chuyển sang model dự phòng khi provider chính lỗi.</small>
-            </span>
-          </label>
-        </div>
+          {models.map((model, index) => {
+            const isSelected = index === selectedIndex;
+            return (
+              <li
+                key={modelKey(model)}
+                ref={(node) => { optionRefs.current[index] = node; }}
+                role="option"
+                aria-selected={isSelected}
+                tabIndex={index === activeIndex ? 0 : -1}
+                className={`model-picker-option ${isSelected ? 'model-picker-option-selected' : ''}`}
+                onClick={() => choose(model)}
+                onMouseEnter={() => setActiveIndex(index)}
+              >
+                <span className="model-picker-option-icon"><ModelIcon model={model} /></span>
+                <span className="model-picker-option-name" title={fullModelLabel(model)}>
+                  {compactModelLabel(model)}
+                </span>
+                <svg className="model-picker-check" width="16" height="16" viewBox="0 0 24 24" fill="none"
+                  stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M5 12.5 10 17.5 19 7" />
+                </svg>
+              </li>
+            );
+          })}
+        </ul>
       )}
     </div>
   );
