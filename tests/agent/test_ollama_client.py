@@ -14,6 +14,7 @@ def test_ollama_payload_uses_bounded_generation_options(monkeypatch):
     monkeypatch.setenv("OLLAMA_TEMPERATURE", "0.2")
     monkeypatch.setenv("OLLAMA_TOP_K", "20")
     monkeypatch.setenv("OLLAMA_TOP_P", "0.9")
+    monkeypatch.delenv("OLLAMA_NUM_GPU", raising=False)
 
     payload = build_ollama_chat_payload(
         model="qwen3:8b",
@@ -33,6 +34,18 @@ def test_ollama_payload_uses_bounded_generation_options(monkeypatch):
         "top_p": 0.9,
     }
     assert "num_predict" not in {key for key in payload if key != "options"}
+
+
+def test_ollama_payload_forwards_gpu_layers_only_when_configured(monkeypatch):
+    messages = [{"role": "user", "content": "mụn là gì?"}]
+    monkeypatch.delenv("OLLAMA_NUM_GPU", raising=False)
+    monkeypatch.delenv("OLLAMA_NUM_CTX", raising=False)
+    default = build_ollama_chat_payload(model="qwen3:8b", messages=messages)
+    assert "num_gpu" not in default["options"]
+    assert default["options"]["num_ctx"] == 8192
+
+    monkeypatch.setenv("OLLAMA_NUM_GPU", "99")
+    assert build_ollama_chat_payload(model="qwen3:8b", messages=messages)["options"]["num_gpu"] == 99
 
 
 def test_ollama_payload_default_reserves_room_for_complete_structured_answers(monkeypatch):
@@ -138,3 +151,35 @@ async def test_ollama_logs_native_provider_durations_in_milliseconds(monkeypatch
     assert "load_duration_ms=3.0" in caplog.text
     assert "prompt_eval_duration_ms=4.0" in caplog.text
     assert "eval_duration_ms=5.0" in caplog.text
+
+
+def test_ollama_decision_schema_binds_each_action_to_its_legal_fields():
+    from src.agent.action_decision import AgentDecision
+    from src.agent.action_policy import LEGAL_REASONS_BY_ACTION
+
+    schema = ollama_client._ollama_json_format(AgentDecision)
+    assert isinstance(schema, dict)
+    branches = {b["properties"]["action"]["const"]: b["properties"] for b in schema["anyOf"]}
+
+    assert set(branches) == set(LEGAL_REASONS_BY_ACTION)
+    # Retry bắt buộc có query và missing_evidence; generate bắt buộc trích ít nhất một evidence.
+    assert branches["retry"]["retrieval_query"] == {"type": "string", "minLength": 3, "maxLength": 300}
+    assert branches["retry"]["missing_evidence"]["type"] == "string"
+    assert branches["generate"]["direct_supporting_evidence_ids"]["minItems"] == 1
+    assert branches["abstain"]["retrieval_query"] == {"type": "null"}
+    for action, props in branches.items():
+        assert set(props["reason_code"]["enum"]) == LEGAL_REASONS_BY_ACTION[action]
+    # Gemini vẫn nhận schema Pydantic gốc.
+    assert "anyOf" not in AgentDecision.model_json_schema()
+
+
+def test_ollama_decision_schema_only_allows_visible_evidence_ids():
+    from src.agent.action_decision import AgentDecision, _OllamaDecisionFormat
+
+    schema = _OllamaDecisionFormat(["e1", "e2", "e1", ""]).ollama_json_schema()
+    generate = next(b for b in schema["anyOf"] if b["properties"]["action"]["const"] == "generate")
+    assert generate["properties"]["direct_supporting_evidence_ids"]["items"] == {"enum": ["e1", "e2"]}
+    # Chưa có bằng chứng thì model không thể chọn generate.
+    actions = {b["properties"]["action"]["const"] for b in AgentDecision.ollama_json_schema([])["anyOf"]}
+    assert actions == {"retrieve", "retry", "abstain"}
+

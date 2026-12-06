@@ -129,6 +129,7 @@ và đưa ứng dụng OAuth sang trạng thái **In production** trên Google.
 | `AUTH_SESSION_TTL_HOURS` | `168` | Thời hạn phiên đăng nhập. |
 | `AUTH_POST_LOGIN_REDIRECT` | `/` | Đường dẫn tương đối sau đăng nhập (chặn open redirect). |
 | `AUTH_TRUSTED_PROXY_CIDRS` | `172.16.0.0/12` | Proxy được tin header `X-Real-IP`. |
+| `GUEST_LIMITS_ENABLED` | `true` | `false` tắt cả hai hạn mức khách (máy cá nhân); `/auth/me` khi đó không trả `guest` nên giao diện ẩn số lượt. |
 | `GUEST_QUESTION_LIMIT` | `3` | Số câu tối đa của khách. |
 | `GUEST_IP_DAILY_LIMIT` | `20` | Tổng câu khách mỗi IP mỗi ngày (0 = tắt). |
 | `GUEST_TRANSCRIPT_TTL_SECONDS` | `7200` | Thời gian giữ tạm chat khách trong Redis. |

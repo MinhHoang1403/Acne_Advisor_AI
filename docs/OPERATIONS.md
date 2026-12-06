@@ -115,7 +115,17 @@ Ollama is not started or downloaded by Compose. Use
 `DOCKER_OLLAMA_BASE_URL=http://host.docker.internal:11434` for an existing host
 service. Its absence does not veto primary Gemini readiness. To explicitly require
 that fallback, set `DOCKER_LLM_PROVIDER_FALLBACK_ENABLED=true`; then its unavailability
-is correctly reported as degraded. `DOCKER_DATABASE_URL` accepts a fully encoded
+is correctly reported as degraded.
+
+Tuning `qwen3:8b` on a 6 GB GPU (measured on an RTX 3050 Laptop, 2026-12-06). The
+CUDA reranker keeps about 1.2 GB of VRAM. Ollama's own estimate then places only
+63% of the model on GPU (~7 tokens/s). Forcing all 37 layers overflows VRAM into
+shared memory (~6 tokens/s), and 31 layers is the measured optimum (~11 tokens/s).
+Set `OLLAMA_NUM_GPU=31` and `OLLAMA_NUM_CTX=8192` in `.env`; the largest observed
+prompt is about 5,100 tokens. Set `OLLAMA_FLASH_ATTENTION=1` and `OLLAMA_KV_CACHE_TYPE=q8_0`
+as user environment variables for the Ollama server itself, then restart Ollama.
+Leave `OLLAMA_NUM_GPU` empty on other hardware so Ollama estimates placement itself.
+`DOCKER_DATABASE_URL` accepts a fully encoded
 internal PostgreSQL URL when credentials need URL escaping.
 
 When startup fails, inspect `docker compose ps`, `/health` and service logs. Check

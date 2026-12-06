@@ -193,6 +193,8 @@ async def reserve_guest_question(principal: Principal, request: Request) -> Opti
     if principal.kind != "guest" or not principal.guest_hash:
         return None
     settings = get_auth_settings()
+    if not settings.guest_limits_enabled:
+        return None
     if settings.guest_question_limit <= 0:
         raise guest_limit_exceeded()
     ip_hash = None
