@@ -1,7 +1,7 @@
 # Đăng nhập Google & phân quyền đoạn chat
 
 Tài liệu mô tả cách Acne Advisor AI xác thực người dùng bằng Google (OpenID Connect),
-cách cô lập lịch sử chat theo tài khoản, chế độ khách và các bước cấu hình.
+cách cô lập lịch sử chat theo tài khoản, chế độ khách, vai trò quản trị và các bước cấu hình.
 
 ## 1. Hành vi sản phẩm
 
@@ -129,6 +129,7 @@ và đưa ứng dụng OAuth sang trạng thái **In production** trên Google.
 | `AUTH_SESSION_TTL_HOURS` | `168` | Thời hạn phiên đăng nhập. |
 | `AUTH_POST_LOGIN_REDIRECT` | `/` | Đường dẫn tương đối sau đăng nhập (chặn open redirect). |
 | `AUTH_TRUSTED_PROXY_CIDRS` | `172.16.0.0/12` | Proxy được tin header `X-Real-IP`. |
+| `ADMIN_OWNER_EMAIL` | trống | Email Google (đã xác minh) của admin chính. Trống = không ai có quyền quản trị. Không commit email thật. |
 | `GUEST_LIMITS_ENABLED` | `true` | `false` tắt cả hai hạn mức khách (máy cá nhân); `/auth/me` khi đó không trả `guest` nên giao diện ẩn số lượt. |
 | `GUEST_QUESTION_LIMIT` | `3` | Số câu tối đa của khách. |
 | `GUEST_IP_DAILY_LIMIT` | `20` | Tổng câu khách mỗi IP mỗi ngày (0 = tắt). |
@@ -145,10 +146,31 @@ và đưa ứng dụng OAuth sang trạng thái **In production** trên Google.
 | `GET` | `/auth/google/callback` | Google | Hoàn tất đăng nhập. |
 | `POST` | `/chat`, `/chat/stream` | khách (giới hạn) hoặc đã đăng nhập | Chat; khách không lưu DB. |
 | `GET/PATCH/DELETE` | `/chat/sessions...` | đã đăng nhập | Chỉ trên đoạn chat của chính mình. |
+| `GET` | `/admin/users` | admin chính, admin phụ | Danh sách tài khoản kèm vai trò và số đoạn chat. |
+| `PUT` | `/admin/users/{id}/role` | admin chính | Bổ nhiệm (`admin`) hoặc gỡ (`user`) admin phụ. |
+| `DELETE` | `/admin/users/{id}` | admin chính, admin phụ | Xóa tài khoản thường cùng toàn bộ chat và phiên đăng nhập. |
+| `GET` | `/admin/knowledge`, `/admin/knowledge/jobs/{id}` | admin chính, admin phụ | Bộ tài liệu, kho đang phục vụ, tiến trình cập nhật. |
+| `POST` | `/admin/knowledge/documents` | admin chính, admin phụ | Nạp thêm tài liệu (multipart, ≤ 25 MB). |
+| `PATCH`, `DELETE` | `/admin/knowledge/documents/{source_id}` | admin chính | Sửa/thay tệp hoặc gỡ tài liệu **đã nạp**; tài liệu gốc bị khóa. |
 
-## 9. Kiểm thử
+## 9. Vai trò quản trị
+
+| Vai trò | Xác định | Quyền |
+| --- | --- | --- |
+| **Admin chính** | Email trùng `ADMIN_OWNER_EMAIL` (Google đã xác minh email) | Bổ nhiệm/gỡ admin phụ, xóa tài khoản thường, nạp/sửa/xóa tài liệu đã nạp. Không ai đổi quyền hay xóa được tài khoản này. |
+| **Admin phụ** | Cột `app_users.role = 'admin'`, do admin chính bổ nhiệm | Xóa tài khoản thường, nạp thêm tài liệu. |
+| **Người dùng** | Mặc định | Chỉ chat. |
+
+- Vai trò tính ở server trên mỗi request từ cookie phiên; giao diện chỉ ẩn/hiện nút.
+- Không ai tự đổi quyền hoặc tự xóa chính mình; admin phụ phải được gỡ quyền trước khi bị xóa.
+- Xóa tài khoản xóa tin nhắn, đoạn chat, phiên đăng nhập rồi bản ghi tài khoản trong **một transaction**: cookie cũ mất hiệu lực ngay, lần đăng nhập Google sau tạo tài khoản mới trống.
+- Giao diện: menu bánh răng → **Quản trị hệ thống**; tài khoản admin có tag nhỏ "Admin" cạnh tên.
+- Cột `role` được thêm bằng `scripts/init_chat_schema.py` (`ADD COLUMN IF NOT EXISTS`, không mất dữ liệu).
+
+## 10. Kiểm thử
 
 `tests/api/test_auth_and_ownership.py` (Google được mock) kiểm: callback hợp lệ/không hợp lệ
 (sai state, sai nonce, ID token sai, người dùng từ chối, login CSRF), thuộc tính cookie,
 cách ly hai tài khoản trên mọi endpoint, giới hạn 3 câu (kể cả song song), cookie khách
-giả, hạn mức IP, hoàn lượt khi lỗi, chuyển chat khách khi đăng nhập và CSRF.
+giả, hạn mức IP, hoàn lượt khi lỗi, chuyển chat khách khi đăng nhập, CSRF, phân quyền admin
+chính/phụ, xóa tài khoản và quyền trên bộ tài liệu.

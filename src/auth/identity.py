@@ -176,6 +176,46 @@ async def require_user(request: Request) -> Principal:
     return principal
 
 
+Role = Literal["owner", "admin", "user"]
+
+
+def user_role(user: Optional[dict], settings: Optional[AuthSettings] = None) -> Role:
+    """Vai trò hiệu lực: admin chính theo email đã xác minh, admin phụ theo cột ``role``."""
+
+    if not user:
+        return "user"
+    owner_email = (settings or get_auth_settings()).admin_owner_email
+    email = str(user.get("email") or "").strip().casefold()
+    if owner_email and email == owner_email:
+        return "owner"
+    return "admin" if user.get("role") == "admin" else "user"
+
+
+def _forbidden() -> HTTPException:
+    return HTTPException(
+        status_code=403,
+        detail={"code": "admin_required", "message": "Bạn không có quyền dùng chức năng quản trị này."},
+    )
+
+
+async def require_admin(request: Request) -> Principal:
+    """Dependency cho trang quản trị: admin chính hoặc admin phụ."""
+
+    principal = await require_user(request)
+    if user_role(principal.user) not in {"owner", "admin"}:
+        raise _forbidden()
+    return principal
+
+
+async def require_owner(request: Request) -> Principal:
+    """Dependency cho thao tác chỉ admin chính được làm (bổ nhiệm / gỡ admin phụ)."""
+
+    principal = await require_user(request)
+    if user_role(principal.user) != "owner":
+        raise _forbidden()
+    return principal
+
+
 def guest_limit_exceeded() -> HTTPException:
     limit = get_auth_settings().guest_question_limit
     return HTTPException(

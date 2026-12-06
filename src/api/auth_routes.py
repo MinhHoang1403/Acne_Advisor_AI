@@ -31,6 +31,7 @@ from src.auth.identity import (
     load_principal,
     open_db_session,
     require_user,
+    user_role,
 )
 from src.auth.tokens import hash_token, new_token, pkce_pair, sign_payload, verify_payload
 from src.database.repositories import auth as auth_repo
@@ -55,6 +56,8 @@ class UserProfile(BaseModel):
     skin_type: Optional[str] = None
     interests: Optional[str] = None
     bio: Optional[str] = None
+    # owner = admin chính, admin = admin phụ, user = tài khoản thường.
+    role: Literal["owner", "admin", "user"] = "user"
 
 
 class GuestQuota(BaseModel):
@@ -118,6 +121,7 @@ def _profile(user: dict) -> UserProfile:
         skin_type=user.get("skin_type"),
         interests=user.get("interests"),
         bio=user.get("bio"),
+        role=user_role(user),
     )
 
 

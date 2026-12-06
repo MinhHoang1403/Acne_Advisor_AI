@@ -291,6 +291,37 @@ snapshots plus a Neo4j cold backup:
 .\.venv\Scripts\python.exe scripts\knowledge_build.py build --activate --rollback-root data\backups\<snapshot>
 ```
 
+### Quản lý bộ tài liệu từ trang quản trị
+
+Admin nạp/sửa/xóa tài liệu trên giao diện (bánh răng → **Quản trị hệ thống** → **Bộ tài
+liệu**). Mã nguồn: `src/ingestion/library.py`; mỗi thao tác là một job chạy tuần tự trong
+tiến trình con `python -m src.ingestion.library run <job_id>` để không chặn API chat.
+
+1. Sao lưu `data/sources/manifest.yaml` và `data/knowledge_build_manifest.json` vào
+   `data/ingestion/jobs/<job_id>/`.
+2. Sửa source manifest; tệp mới được chép vào `sample_data/upload_<sha12><đuôi>`.
+3. `build_knowledge` ghi **candidate manifest trong thư mục job**, nên runtime vẫn phục vụ
+   kho cũ suốt quá trình build. Chỉ đoạn mới tốn quota embedding (cache theo nội dung).
+4. `activate_knowledge(retained_build_manifest=...)`: kho cũ còn nguyên collection nên là
+   đường lùi; sau đó `finalize_knowledge_activation` kiểm tra lại kho live.
+5. Chỉ khi mọi bước qua mới ghi đè manifest live (ghi nguyên tử).
+
+Lỗi ở bất kỳ bước nào → khôi phục source manifest, gỡ tệp vừa chép và kích hoạt lại build cũ
+nếu đã bắt đầu chuyển alias. API khởi động lại giữa chừng → job `running` được khôi phục
+tự động. Tài liệu gốc (không phải `admin_uploaded_document`) không sửa/xóa được qua đây;
+tệp bị thay/xóa được cất vào thư mục job thay vì xóa hẳn. Chỉ giữ collection của build hiện
+tại và build ngay trước trong số build do trang quản trị tạo (`data/ingestion/admin_builds.json`);
+build không có trong sổ, như build đã dùng cho đánh giá chính thức, không bao giờ bị xóa.
+
+Định dạng: PDF (LlamaParse nếu có `LLAMA_CLOUD_API_KEY`, nếu không đọc cục bộ bằng
+`pypdf`), DOCX (`python-docx`, giữ heading/danh sách/bảng), TXT/Markdown, JSON (cùng cấu
+trúc với gói dữ liệu chuẩn). Tối đa 25 MB/tệp. Docker gắn `./data` và `./sample_data` vào
+backend để kho mới còn sau khi rebuild image.
+
+> Lưu ý: mỗi lần nạp/sửa/xóa tạo build ID mới, `data/sources/manifest.yaml` và
+> `data/knowledge_build_manifest.json` (được Git theo dõi) thay đổi theo. Kết quả đánh giá
+> chính thức chỉ ứng với build `7f5511b8dda3979a5552`.
+
 Starting the UI or API normally reuses the existing indexed knowledge.
 `scripts/init_schema.py` owns SQL schema initialization and does not create,
 recreate, or delete the Qdrant knowledge index.

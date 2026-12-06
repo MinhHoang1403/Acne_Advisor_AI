@@ -14,7 +14,8 @@ TEST_SCHEMA = (
     "sources TEXT, metadata TEXT, created_at TIMESTAMP)",
     "CREATE TABLE app_users (id TEXT PRIMARY KEY, google_sub TEXT NOT NULL UNIQUE, email TEXT, "
     "google_name TEXT, display_name TEXT NOT NULL, avatar_url TEXT, created_at TEXT, updated_at TEXT, "
-    "last_login_at TEXT, birth_date TEXT, gender TEXT, skin_type TEXT, interests TEXT, bio TEXT)",
+    "last_login_at TEXT, birth_date TEXT, gender TEXT, skin_type TEXT, interests TEXT, bio TEXT, "
+    "role TEXT NOT NULL DEFAULT 'user')",
     "CREATE TABLE auth_sessions (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, created_at TEXT, "
     "expires_at TEXT NOT NULL)",
     "CREATE TABLE guest_visitors (id TEXT PRIMARY KEY, question_count INTEGER NOT NULL DEFAULT 0, "

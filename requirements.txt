@@ -102,6 +102,7 @@ llama-index-core==0.14.23
 llama-index-instrumentation==0.5.0
 llama-index-workflows==2.22.2
 llama-parse==0.6.94
+lxml==6.2.1
 markdown-it-py==4.2.0
 markupsafe==3.0.3
 marshmallow==3.26.2
@@ -155,11 +156,14 @@ pydantic-core==2.46.4
 pydantic-settings==2.16.3
 pygments==2.20.0
 pyparsing==3.3.3
+pypdf==7.3.0
 pytest==9.1.1
 pytest-asyncio==1.4.0
 pytest-cov==7.1.0
 python-dateutil==4.0.0
+python-docx==1.2.0
 python-dotenv==1.2.2
+python-multipart==0.0.34
 pytz==2026.2
 pywin32==312; sys_platform == "win32"
 pyyaml==6.0.3

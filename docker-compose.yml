@@ -87,6 +87,14 @@ services:
         read_only: true
         bind:
           create_host_path: false
+      # Trang quản trị nạp/sửa/xóa tài liệu ghi source manifest, build manifest, cache và
+      # tệp nguồn; gắn đúng thư mục trên máy để kho mới vẫn còn sau khi rebuild image.
+      - type: bind
+        source: ./data
+        target: /app/data
+      - type: bind
+        source: ./sample_data
+        target: /app/sample_data
     # Only the required knowledge store gates application startup. Chat history,
     # exact cache and structural graph retain their existing degraded behavior.
     depends_on:

@@ -413,10 +413,14 @@ async def activate_knowledge(
     source_dir: Path = DEFAULT_SOURCE_DIR,
     manifest_path: Path = DEFAULT_BUILD_MANIFEST,
     rollback_root: Path | None = None,
+    retained_build_manifest: Path | None = None,
     allow_empty_bootstrap: bool = False,
 ) -> dict[str, Any]:
-    """Activate candidate đã validate sau khi chứng minh rollback artifacts tồn tại
-    hoặc xác nhận datastore hiện đang sạch hoàn toàn (empty bootstrap).
+    """Activate candidate đã validate sau khi chứng minh có đường lùi: rollback artifacts,
+    build trước còn giữ nguyên (``retained_build_manifest``) hoặc datastore sạch hoàn toàn.
+
+    ``retained_build_manifest`` dùng cho trang quản trị: build đang chạy không bị xóa nên
+    lùi lại chỉ cần kích hoạt lại build đó (alias + đồ thị theo build ID của nó).
 
     Tác động ghi gồm thay Neo4j entity graph theo build ID và chuyển hai Qdrant
     logical aliases sang physical candidates. Đây là operator operation có chủ ý,
@@ -425,6 +429,8 @@ async def activate_knowledge(
 
     if rollback_root is not None:
         _verify_rollback_artifacts(rollback_root)
+    elif retained_build_manifest is not None:
+        await _verify_retained_build(retained_build_manifest)
     elif allow_empty_bootstrap:
         await _verify_empty_bootstrap_state()
     else:
@@ -530,7 +536,13 @@ async def activate_knowledge(
         raise RuntimeError(f"Post-cutover validation failed: {cutover_validation['errors']}")
     manifest["status"] = "activated"
     manifest["activation"] = {
-        "rollback_root": rollback_root.as_posix() if rollback_root is not None else "empty_bootstrap",
+        "rollback_root": (
+            rollback_root.as_posix()
+            if rollback_root is not None
+            else "retained_build"
+            if retained_build_manifest is not None
+            else "empty_bootstrap"
+        ),
         "knowledge_alias": KNOWLEDGE_LOGICAL_COLLECTION,
         "entity_alias": ENTITY_LOGICAL_COLLECTION,
         "graph": graph_result,
@@ -847,10 +859,37 @@ def _verify_rollback_artifacts(root: Path) -> None:
         raise RuntimeError(f"Rollback requires a non-empty Neo4j cold backup under {root}")
 
 
+async def _verify_retained_build(manifest_path: Path) -> None:
+    """Build lùi về phải đã từng kích hoạt và còn đủ hai physical collection trong Qdrant."""
+
+    manifest = load_build_manifest(manifest_path)
+    if manifest.get("status") != "activated":
+        raise RuntimeError("Retained rollback build must have status activated")
+    required = {
+        manifest["collections"]["knowledge_physical"],
+        manifest["collections"]["entity_physical"],
+    }
+    client = AsyncQdrantClient(**qdrant_client_kwargs())
+    try:
+        existing = {item.name for item in (await client.get_collections()).collections}
+    finally:
+        await client.close()
+    missing = sorted(required - existing)
+    if missing:
+        raise RuntimeError(f"Retained rollback collections missing: {missing}")
+
+
 def _git_commit() -> str:
-    return subprocess.check_output(
-        ["git", "rev-parse", "HEAD"], text=True, encoding="utf-8"
-    ).strip()
+    # Container không có git: dùng GIT_COMMIT nếu được truyền vào, nếu không ghi "unknown".
+    try:
+        return subprocess.check_output(
+            ["git", "rev-parse", "HEAD"],
+            text=True,
+            encoding="utf-8",
+            stderr=subprocess.DEVNULL,
+        ).strip()
+    except (OSError, subprocess.CalledProcessError):
+        return os.getenv("GIT_COMMIT", "").strip() or "unknown"
 
 
 __all__ = [
