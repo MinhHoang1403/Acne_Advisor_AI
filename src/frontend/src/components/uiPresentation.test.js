@@ -6,49 +6,49 @@ function readSource(relativePath) {
   return fs.readFileSync(new URL(relativePath, import.meta.url), 'utf8');
 }
 
-test('composer hides Auto fallback by default and exposes it in advanced options', () => {
+test('model picker has no fallback option and always lets the server fall back', () => {
   const chatInput = readSource('./ChatInput.jsx');
   const modelSelector = readSource('./ModelSelector.jsx');
 
   assert.doesNotMatch(chatInput, /Auto fallback/);
-  assert.match(modelSelector, /optionsOpen/);
-  assert.match(modelSelector, /setOptionsOpen/);
-  assert.match(modelSelector, /aria-expanded=\{optionsOpen\}/);
-  assert.match(modelSelector, /aria-controls="model-advanced-options"/);
-  assert.match(modelSelector, /role="dialog"/);
-  assert.match(modelSelector, /Tùy chọn/);
-
-  const panelIndex = modelSelector.indexOf('id="model-advanced-options"');
-  const toggleIndex = modelSelector.indexOf('Auto fallback');
-  const conditionalIndex = modelSelector.indexOf('{optionsOpen &&');
-
-  assert.ok(conditionalIndex >= 0);
-  assert.ok(panelIndex > conditionalIndex);
-  assert.ok(toggleIndex > panelIndex);
-});
-
-test('advanced fallback toggle keeps existing localStorage and submit contract', () => {
-  const chatInput = readSource('./ChatInput.jsx');
-  const modelSelector = readSource('./ModelSelector.jsx');
-
-  assert.match(modelSelector, /acneAdvisorAllowModelFallback/);
-  assert.match(modelSelector, /checked=\{allowFallback\}/);
-  assert.match(modelSelector, /setAllowFallback\(e\.target\.checked\)/);
-  assert.match(modelSelector, /allowModelFallback: allowFallback/);
-  assert.match(modelSelector, /storedFallbackPreference === null \? true : storedFallbackPreference === 'true'/);
+  assert.doesNotMatch(modelSelector, /Auto fallback/);
+  assert.doesNotMatch(modelSelector, /type="checkbox"/);
+  assert.match(modelSelector, /allowModelFallback: true/);
+  assert.match(modelSelector, /localStorage\.removeItem\(LEGACY_FALLBACK_KEY\)/);
   assert.match(chatInput, /onSubmit\(message, modelConfig\)/);
 });
 
-test('advanced fallback panel is a compact popover and does not expand the composer', () => {
-  const styles = readSource('../styles.css');
-  const popoverStyles = styles.slice(styles.indexOf('Empty state, brand, fallback popover, and title'));
+test('model picker hides the server-only fallback model and offline models', () => {
+  const modelSelector = readSource('./ModelSelector.jsx');
 
-  assert.match(popoverStyles, /\.model-selector-container\s*{[^}]*position: relative;[^}]*flex-wrap: nowrap;/s);
-  assert.match(popoverStyles, /\.model-options-panel\s*{[^}]*position: absolute;/s);
-  assert.match(popoverStyles, /\.model-options-panel\s*{[^}]*bottom: calc\(100% \+ 12px\);/s);
-  assert.match(popoverStyles, /\.model-options-panel\s*{[^}]*width: min\(260px, calc\(100vw - 36px\)\);/s);
-  assert.match(popoverStyles, /\.chat-input-form,[\s\S]*?\.model-selector-container\s*{[^}]*overflow: visible;/s);
-  assert.match(popoverStyles, /\.model-options-panel\s*{[^}]*z-index: 140;/s);
+  assert.match(modelSelector, /HIDDEN_MODEL_IDS = new Set\(\['gemini-3\.1-flash-lite'\]\)/);
+  assert.match(modelSelector, /m\.available && !HIDDEN_MODEL_IDS\.has\(modelId\(m\)\)/);
+  assert.doesNotMatch(modelSelector, /Offline/);
+});
+
+test('model picker is a keyboard-operable listbox', () => {
+  const modelSelector = readSource('./ModelSelector.jsx');
+
+  assert.match(modelSelector, /aria-haspopup="listbox"/);
+  assert.match(modelSelector, /aria-expanded=\{open\}/);
+  assert.match(modelSelector, /role="listbox"/);
+  assert.match(modelSelector, /role="option"/);
+  assert.match(modelSelector, /aria-selected=\{isSelected\}/);
+  for (const key of ['ArrowDown', 'ArrowUp', 'Home', 'End', 'Escape']) {
+    assert.match(modelSelector, new RegExp(`'${key}'`));
+  }
+  assert.match(modelSelector, /triggerRef\.current\?\.focus\(\)/);
+});
+
+test('model picker list is a compact popover above the composer', () => {
+  const styles = readSource('../styles.css');
+  const pickerStyles = styles.slice(styles.indexOf('Chọn model trả lời (composer)'));
+
+  assert.match(pickerStyles, /\.model-picker\s*{[^}]*position: relative;/s);
+  assert.match(pickerStyles, /\.model-picker-list\s*{[^}]*position: absolute;[^}]*bottom: calc\(100% \+ 8px\);/s);
+  assert.match(pickerStyles, /\.model-picker-list\s*{[^}]*width: min\(256px, calc\(100vw - 32px\)\);/s);
+  assert.match(pickerStyles, /prefers-reduced-motion: reduce/);
+  assert.match(styles, /\.chat-input-form,\s*\.chat-composer-row\s*{[^}]*overflow: visible;/s);
 });
 
 test('model selector still renders catalog models from the backend', () => {
@@ -56,11 +56,9 @@ test('model selector still renders catalog models from the backend', () => {
 
   assert.match(modelSelector, /fetchModels/);
   assert.match(modelSelector, /data\.default_provider/);
-  assert.match(modelSelector, /model-selector-dropdown/);
   assert.match(modelSelector, /models\.map/);
-  assert.match(modelSelector, /disabled=\{!m\.available\}/);
   assert.match(modelSelector, /compactModelLabel/);
-  assert.doesNotMatch(modelSelector, />\s*Model\s*</);
+  assert.match(modelSelector, /fullModelLabel/);
 });
 
 test('assistant messages no longer render a leading lightning avatar', () => {
