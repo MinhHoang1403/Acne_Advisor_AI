@@ -297,12 +297,21 @@ class CandidateReranker:
 
     def _predict(self, pairs: list[tuple[str, str]]) -> Sequence[float]:
         model = self._get_model()
-        return model.predict(
+        scores = model.predict(
             pairs,
             batch_size=self.settings.batch_size,
             show_progress_bar=False,
             convert_to_numpy=True,
         )
+        if self.device == "cuda":
+            # Bộ cấp phát CUDA của PyTorch giữ lại bộ nhớ activation đã dùng (đo được
+            # ~0,8 GB). Trả nó về driver để Ollama dùng chung GPU 6 GB không bị đẩy lớp
+            # sang CPU; điểm số không đổi. Xem "Memory management" trong tài liệu PyTorch:
+            # https://pytorch.org/docs/stable/notes/cuda.html#memory-management
+            import torch
+
+            torch.cuda.empty_cache()
+        return scores
 
     def _get_model(self) -> Any:
         if self._model is None:

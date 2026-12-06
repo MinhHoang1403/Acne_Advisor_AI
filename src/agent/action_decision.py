@@ -17,6 +17,7 @@ import json
 import logging
 import re
 import time
+from collections.abc import Sequence
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, ValidationError
@@ -49,6 +50,8 @@ logger = logging.getLogger(__name__)
 
 AGENT_DECISION_VERSION = "direct_proposition_support_action_decision"
 DECISION_EVIDENCE_MAX_ITEMS = 9
+# Trần độ dài query/missing_evidence trong schema Ollama; query dài nhất trong 100 ca đánh giá là 157 ký tự.
+OLLAMA_DECISION_TEXT_MAX_CHARS = 300
 class AgentDecision(BaseModel):
     """Contract nhỏ chỉ chứa action, không mang medical fact hay free reasoning."""
 
@@ -59,6 +62,61 @@ class AgentDecision(BaseModel):
     missing_evidence: str | None = None
     reason_code: DecisionReason
     direct_supporting_evidence_ids: list[str] | None = None
+
+    @classmethod
+    def ollama_json_schema(cls, evidence_ids: Sequence[str] | None = None) -> dict[str, Any]:
+        """Schema chặt cho model local: mỗi action chỉ đi với đúng các trường hợp lệ.
+
+        Gemini dùng ``model_json_schema()`` như cũ. Với qwen3:8b, schema lỏng cho phép
+        ``retry`` mà ``retrieval_query`` rỗng hoặc trích evidence ID không tồn tại; policy
+        bác các bản ghi đó và câu hỏi trả lời được bị từ chối. Ollama biến ``format`` thành
+        grammar ràng buộc lúc giải mã nên mỗi nhánh ``anyOf`` là tổ hợp duy nhất model có
+        thể sinh ra. Khi biết ``evidence_ids`` đang hiển thị, generate chỉ được trích các ID
+        đó (không có ID thì bỏ nhánh generate). Độ dài chuỗi có trần để model local không
+        tốn hàng trăm token cho ``missing_evidence``. Xem "Structured outputs" của Ollama:
+        https://ollama.com/blog/structured-outputs
+        """
+
+        null: dict[str, Any] = {"type": "null"}
+        text: dict[str, Any] = {"type": "string", "minLength": 3, "maxLength": OLLAMA_DECISION_TEXT_MAX_CHARS}
+        id_item: dict[str, Any] = (
+            {"enum": list(dict.fromkeys(evidence_ids))} if evidence_ids else {"type": "string"}
+        )
+        cited: dict[str, Any] = {"type": "array", "items": id_item, "minItems": 1}
+        fields: dict[DecisionAction, tuple[dict[str, Any], dict[str, Any], dict[str, Any]]] = {
+            "retrieve": (text, null, null),
+            "retry": (text, text, null),
+            "generate": (null, null, cited),
+            "abstain": (null, {"anyOf": [text, null]}, null),
+        }
+        if evidence_ids is not None and not evidence_ids:
+            del fields["generate"]
+        branches = []
+        for action, (query, missing, ids) in fields.items():
+            reasons = sorted(LEGAL_REASONS_BY_ACTION[action])
+            branches.append({
+                "type": "object",
+                "properties": {
+                    "action": {"const": action},
+                    "retrieval_query": query,
+                    "missing_evidence": missing,
+                    "reason_code": {"enum": reasons},
+                    "direct_supporting_evidence_ids": ids,
+                },
+                "required": list(cls.model_fields),
+                "additionalProperties": False,
+            })
+        return {"anyOf": branches}
+
+
+class _OllamaDecisionFormat:
+    """Gắn danh sách evidence ID của lượt hiện tại vào schema Ollama (Gemini không dùng)."""
+
+    def __init__(self, evidence_ids: Sequence[str]) -> None:
+        self._evidence_ids = [str(item) for item in evidence_ids if item]
+
+    def ollama_json_schema(self) -> dict[str, Any]:
+        return AgentDecision.ollama_json_schema(self._evidence_ids)
 
 
 def build_agent_decision_prompt(state: ClinicalState) -> tuple[str, str]:
@@ -186,16 +244,22 @@ async def select_agent_action(state: ClinicalState) -> dict[str, Any]:
     policy_validation: dict[str, Any] | None = None
     try:
         settings = _runtime_settings(state)
+        provider = state.get("llm_provider") or "gemini"
+        response_schema: object = (
+            _OllamaDecisionFormat(evidence_trace["decision_visible_evidence_ids"])
+            if provider in {"ollama", "local"}
+            else AgentDecision
+        )
         response = await generate_llm_response(
             prompt=prompt,
             system_prompt=system_prompt,
-            provider=state.get("llm_provider") or "gemini",
+            provider=provider,
             model=state.get("llm_model"),
             temperature=0.0,
             allow_fallback=state.get("allow_model_fallback", False),
             budget=_runtime_budget(state, settings),
             resilience_settings=settings,
-            response_schema=AgentDecision,
+            response_schema=response_schema,
         )
         provider_metadata = {
             "provider": response.get("provider"),

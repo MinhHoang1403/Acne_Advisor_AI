@@ -68,6 +68,10 @@ def _ollama_json_format(response_schema: object | None) -> Any | None:
     """Chuyển Pydantic/JSON schema sang tham số ``format`` của Ollama /api/chat."""
     if response_schema is None:
         return None
+    # Schema riêng cho model local (nếu có) được ưu tiên, Gemini vẫn dùng schema gốc.
+    ollama_json_schema = getattr(response_schema, "ollama_json_schema", None)
+    if callable(ollama_json_schema):
+        return ollama_json_schema()
     model_json_schema = getattr(response_schema, "model_json_schema", None)
     if callable(model_json_schema):
         return model_json_schema()
@@ -83,7 +87,15 @@ def build_ollama_chat_payload(
     temperature: float = 0.2,
     response_schema: object | None = None,
 ) -> dict[str, Any]:
-    """Tạo payload Ollama hữu hạn mà không log nội dung prompt."""
+    """Tạo payload Ollama hữu hạn mà không log nội dung prompt.
+
+    ``num_ctx`` mặc định 8192: prompt sinh câu trả lời dài nhất đo được khoảng 4.400
+    token (≤ 10.000 ký tự bằng chứng) cộng 640 token đầu ra vẫn còn dư. ``num_gpu``
+    (số lớp đưa lên GPU, tùy chọn ``OLLAMA_NUM_GPU``) dùng khi bộ ước lượng của Ollama
+    quá dè dặt: trên RTX 3050 6 GB nó chỉ đưa 63% qwen3:8b lên GPU (~7 token/s), còn
+    ép toàn bộ lớp lên GPU đạt ~20 token/s. Tham số theo tài liệu Modelfile của Ollama:
+    https://github.com/ollama/ollama/blob/main/docs/modelfile.md#valid-parameters-and-values
+    """
 
     effective_temp = (
         0.0
@@ -98,12 +110,15 @@ def build_ollama_chat_payload(
         "keep_alive": os.getenv("OLLAMA_KEEP_ALIVE", "30m").strip() or "30m",
         "options": {
             "num_predict": _env_int("OLLAMA_NUM_PREDICT", 640),
-            "num_ctx": _env_int("OLLAMA_NUM_CTX", 16384),
+            "num_ctx": _env_int("OLLAMA_NUM_CTX", 8192),
             "temperature": effective_temp,
             "top_k": _env_int("OLLAMA_TOP_K", 20),
             "top_p": _env_float("OLLAMA_TOP_P", 0.9),
         },
     }
+    num_gpu = _env_int("OLLAMA_NUM_GPU", -1)
+    if num_gpu >= 0:
+        payload["options"]["num_gpu"] = num_gpu
     json_format = _ollama_json_format(response_schema)
     if json_format is not None:
         payload["format"] = json_format
@@ -238,11 +253,12 @@ async def generate_ollama_response(
                 truncated = str(done_reason or "").lower() in {"length", "num_predict", "context_length"}
                 logger.info(
                     "Ollama generation completed: model=%s attempt=%s done_reason=%s "
-                    "eval_count=%s num_predict=%s truncated=%s total_duration_ms=%s "
+                    "prompt_eval_count=%s eval_count=%s num_predict=%s truncated=%s total_duration_ms=%s "
                     "load_duration_ms=%s prompt_eval_duration_ms=%s eval_duration_ms=%s",
                     model,
                     attempt + 1,
                     done_reason,
+                    prompt_eval_count,
                     eval_count,
                     num_predict,
                     truncated,

@@ -198,7 +198,12 @@ async def read_me(request: Request):
     payload = MeResponse(
         authenticated=False,
         login_available=settings.google_configured,
-        guest=GuestQuota(questions_used=used, question_limit=limit, questions_remaining=max(0, limit - used)),
+        # Không giới hạn thì không trả hạn mức, giao diện ẩn dòng "Còn x/y lượt".
+        guest=(
+            GuestQuota(questions_used=used, question_limit=limit, questions_remaining=max(0, limit - used))
+            if settings.guest_limits_enabled
+            else None
+        ),
     )
     response = JSONResponse(payload.model_dump(mode="json"))
     response.headers["Cache-Control"] = "no-store"

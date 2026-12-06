@@ -47,6 +47,7 @@ async def auth_env(real_auth, monkeypatch, tmp_path):
     monkeypatch.setenv("GOOGLE_OAUTH_REDIRECT_URI", "http://test/auth/google/callback")
     monkeypatch.setenv("AUTH_SECRET_KEY", "x" * 48)
     monkeypatch.setenv("AUTH_COOKIE_SECURE", "false")
+    monkeypatch.setenv("GUEST_LIMITS_ENABLED", "true")
     monkeypatch.setenv("GUEST_QUESTION_LIMIT", "3")
     monkeypatch.setenv("GUEST_IP_DAILY_LIMIT", "20")
     monkeypatch.setenv("OBSERVABILITY_ENABLED", "false")
@@ -396,6 +397,20 @@ async def test_failed_guest_turn_returns_the_question_to_the_quota(auth_env, mon
     monkeypatch.setattr(api, "run_clinical_agent", broken_agent)
     assert (await guest.post("/chat", json={"message": "Câu"})).status_code == 500
     assert (await guest.get("/auth/me")).json()["guest"]["questions_used"] == 0
+
+
+async def test_guest_limits_can_be_switched_off_for_a_personal_machine(auth_env, monkeypatch):
+    from src.auth import config
+
+    monkeypatch.setenv("GUEST_LIMITS_ENABLED", "false")
+    monkeypatch.setenv("GUEST_IP_DAILY_LIMIT", "1")
+    config.get_auth_settings.cache_clear()
+    guest = auth_env["new_client"]()
+    me = await start_guest(guest)
+    assert me["guest"] is None
+    for index in range(5):
+        assert (await guest.post("/chat", json={"message": f"Câu {index}"})).status_code == 200
+    assert len(auth_env["calls"]) == 5
 
 
 async def test_logged_in_user_is_not_limited(auth_env):

@@ -59,6 +59,8 @@ class AuthSettings:
     session_ttl_seconds: int
     oauth_state_ttl_seconds: int
     post_login_redirect: str
+    # Tắt (false) chỉ dành cho máy cá nhân: khách hỏi không giới hạn, không đếm theo cookie/IP.
+    guest_limits_enabled: bool
     guest_question_limit: int
     guest_ip_daily_limit: int
     guest_transcript_ttl_seconds: int
@@ -103,6 +105,7 @@ def get_auth_settings() -> AuthSettings:
         session_ttl_seconds=_env_int("AUTH_SESSION_TTL_HOURS", 168, 1, 24 * 90) * 3600,
         oauth_state_ttl_seconds=600,
         post_login_redirect=_safe_relative_path(os.getenv("AUTH_POST_LOGIN_REDIRECT", "/")),
+        guest_limits_enabled=_env_bool("GUEST_LIMITS_ENABLED", True),
         guest_question_limit=_env_int("GUEST_QUESTION_LIMIT", 3, 0, 100),
         guest_ip_daily_limit=_env_int("GUEST_IP_DAILY_LIMIT", 20, 0, 10_000),
         guest_transcript_ttl_seconds=_env_int("GUEST_TRANSCRIPT_TTL_SECONDS", 7200, 60, 86_400),

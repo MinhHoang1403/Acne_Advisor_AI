@@ -248,6 +248,15 @@ retry with an instruction capped at 160 words. This engineering policy can chang
 output length, latency, provider-call count, completeness, and style; it is not
 claimed optimal.
 
+For Ollama, the action decision is decoded under a stricter JSON schema
+(`AgentDecision.ollama_json_schema`, an `anyOf` with one branch per action). Each branch
+fixes the legal reason codes and required fields: retrieve and retry need a query,
+retry also needs `missing_evidence`, and generate needs at least one evidence ID.
+Ollama compiles `format` into a decoding grammar, so `qwen3:8b` can no longer emit
+`retry` without a query, which the policy would otherwise turn into an abstention.
+Gemini keeps the original Pydantic schema. The deterministic policy still validates
+every decision.
+
 ## Safety and Verification
 
 The abstention transition is non-generating: related evidence cannot authorize an
@@ -340,6 +349,7 @@ overlap as optimal.
 | Gemini/Ollama call deadlines | 45 / 160 seconds | engineering resilience policy |
 | LLM retries | 1 retry, 1-second base, 4-second cap, 0.1 jitter | engineering resilience policy |
 | Ollama truncation retry | 1 compact retry; 160-word instruction bound | provider-specific engineering policy |
+| Ollama context / GPU layers | 8192 tokens / `OLLAMA_NUM_GPU` (31 on a 6 GB GPU) | measured hardware policy |
 | safety overrides | 10 source-mapped rules, severity-ordered | clinical safety sources + engineering policy |
 | answer shape parsing | requested table/column/item/style only | structural engineering policy |
 | source allowlist | evidence source IDs only | provenance engineering contract |
