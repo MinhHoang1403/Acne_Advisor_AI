@@ -40,8 +40,10 @@ dùng tên tiếng Anh như trong code.
 | Provider adapters | `src/integrations/google_genai.py`, `src/agent/llm/` | Đóng gói SDK/HTTP contract | Provider mới thực thi model inference |
 | Persistence | `src/database/connection.py`, `repositories/chat_history.py` | PostgreSQL session/transaction và chat SQL | Không lưu knowledge vectors |
 | Structural & Lexical Graph | `src/knowledge/`, `src/retrieval/graph_retriever.py`, Neo4j | EntityCards (32 nút chuẩn) + đồ thị từ vựng/lâm sàng 965 đoạn đồng bộ 1-1 từ Qdrant (fail-open) | Không dùng metadata rời chưa kiểm chứng làm bằng chứng y khoa |
+| Auth & phân quyền | `src/auth/`, `src/api/auth_routes.py`, `repositories/auth.py` | Đăng nhập Google OIDC, cookie phiên, CSRF, hạn mức khách, vai trò owner/admin/user | Không lưu mật khẩu; không tin vai trò do client gửi |
+| Trang quản trị | `src/api/admin_routes.py`, `src/ingestion/library.py` | Quản lý tài khoản; nạp/sửa/xóa tài liệu bằng job nền: build kho mới, kiểm tra rồi mới chuyển, lỗi thì khôi phục kho cũ | Không cho sửa/xóa tài liệu gốc; không đổi build khi kiểm tra thất bại |
 | API | `src/api/app.py` | HTTP validation, orchestration boundary, response metadata | Không sở hữu retrieval/generation algorithms |
-| Frontend | `src/frontend/src/App.jsx`, `api/chatApi.js`, `components/` | Session UI, request lifecycle và rendering | Không đánh giá safety/evidence |
+| Frontend | `src/frontend/src/App.jsx`, `api/chatApi.js`, `api/adminApi.js`, `components/` (gồm `AdminConsole.jsx`, `KnowledgeLibrary.jsx`) | Session UI, request lifecycle và rendering | Không đánh giá safety/evidence |
 | Operator scripts | `scripts/check_reproducible_environment.py`, `init_*`, `knowledge_build.py`, `sync_knowledge_graph.py`, `clear_redis_cache.py` | Kiểm tra môi trường, khởi tạo schema, build tri thức | Chỉ thay đổi dữ liệu khi script init/build được gọi rõ ràng |
 
 ## Knowledge preparation và indexing
