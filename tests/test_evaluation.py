@@ -148,6 +148,14 @@ async def test_scoring_checkpoint_reuses_finished_cases(tmp_path) -> None:
     again = await score_records([record], checkpoint=checkpoint, use_judge=False, verbose=False)
     assert again[0]["score_signature"] == first[0]["score_signature"]
 
+    # Lần chạy collect mới (code khác) cho cùng nội dung: giữ điểm cũ nhưng nhận chữ ký bản ghi mới.
+    rerun = await score_records(
+        [{**record, "signature": "new-run", "code_hash": "new-code"}],
+        checkpoint=checkpoint, use_judge=False, verbose=False,
+    )
+    assert rerun[0]["score_signature"] == first[0]["score_signature"]
+    assert rerun[0]["signature"] == "new-run" and rerun[0]["code_hash"] == "new-code"
+
 
 def test_run_metadata_blocks_mixed_results_only_for_report() -> None:
     from evaluation.run_all import run_metadata
