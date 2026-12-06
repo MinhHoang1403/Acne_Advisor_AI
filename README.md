@@ -35,10 +35,10 @@ Người dùng đặt câu hỏi tiếng Việt trên giao diện web. Hệ th�
 - **Hiểu câu hỏi nối tiếp:** dùng lịch sử hội thoại (có giới hạn độ dài) để hiểu đúng các câu hỏi phụ thuộc ngữ cảnh.
 - **Agent có kiểm soát:** mô hình ngôn ngữ chọn một trong các hành động `retrieve`, `retry`, `generate`, `abstain` dưới dạng JSON có ràng buộc. Tầng Python kiểm tra chặt số vòng lặp, ngân sách thời gian, danh sách nguồn hợp lệ và điều kiện ghi cache.
 - **An toàn lâm sàng:** 10 luật phát hiện tình huống khẩn cấp (dấu hiệu sốc phản vệ, ý định tự hại, quá liều…) phản hồi ngay mà không gọi LLM. Yêu cầu kê đơn, tính liều cá nhân hóa và câu hỏi ngoài miền da liễu được từ chối lịch sự.
-- **Nhiều nhà cung cấp LLM:** mặc định Gemini `gemini-3.5-flash-lite` (dự phòng `gemini-3.1-flash-lite`); hỗ trợ Ollama cục bộ (`qwen3:8b`).
+- **Nhiều nhà cung cấp LLM:** mặc định Gemini `gemini-3.5-flash-lite` (dự phòng `gemini-3.1-flash-lite`); hỗ trợ Ollama cục bộ (`qwen3:8b`, tinh chỉnh cho GPU 6 GB). Người dùng chọn model ngay trong ô chat; khi bật `LLM_PROVIDER_FALLBACK_ENABLED`, lỗi tạm thời của model chính tự chuyển sang model dự phòng.
 - **Quản lý phiên chat:** tạo, đổi tên, ẩn, xóa và đồng bộ lịch sử trong PostgreSQL; Redis exact cache rút ngắn thời gian trả lời câu hỏi lặp lại.
-- **Đăng nhập Google & phân quyền:** khách hỏi tối đa 3 câu (kiểm soát ở server, không lưu DB). Đăng nhập Google (OpenID Connect + PKCE) để chat không giới hạn với lịch sử riêng; không tài khoản nào xem được chat của tài khoản khác. Xem [docs/AUTH.md](docs/AUTH.md).
-- **Trang quản trị:** admin chính (email trong `ADMIN_OWNER_EMAIL`) bổ nhiệm/gỡ admin phụ và xóa tài khoản thường; mọi admin nạp thêm tài liệu PDF/DOCX/TXT/Markdown/JSON, hệ thống tự parse → chia đoạn → embed → build kho mới, kiểm tra xong mới chuyển (lỗi thì giữ kho cũ). Chỉ admin chính sửa/xóa tài liệu đã nạp; tài liệu gốc luôn bị khóa. Xem [docs/AUTH.md](docs/AUTH.md) và [docs/OPERATIONS.md](docs/OPERATIONS.md).
+- **Đăng nhập Google & phân quyền:** khách hỏi tối đa 3 câu và mỗi IP tối đa 20 câu khách/ngày (kiểm soát ở server, chat khách không lưu DB; tắt được bằng `GUEST_LIMITS_ENABLED=false` khi chạy riêng trên máy). Đăng nhập Google (OpenID Connect + PKCE) để chat không giới hạn với lịch sử riêng; không tài khoản nào xem được chat của tài khoản khác. Xem [docs/AUTH.md](docs/AUTH.md).
+- **Trang quản trị:** admin chính (email trong `ADMIN_OWNER_EMAIL`) bổ nhiệm/gỡ admin phụ và xóa tài khoản thường; mọi admin nạp thêm tài liệu PDF/DOCX/TXT/Markdown/JSON (tối đa 25 MB, mỗi lần một job), hệ thống tự parse → chia đoạn → embed → build kho mới, kiểm tra xong mới chuyển (lỗi thì giữ kho cũ). Chỉ admin chính sửa/xóa tài liệu đã nạp; tài liệu gốc luôn bị khóa. Xem [docs/AUTH.md](docs/AUTH.md) và [docs/OPERATIONS.md](docs/OPERATIONS.md).
 - **Giao diện thời gian thực:** React 19 + Vite, nhận tiến trình từng bước và câu trả lời dạng luồng qua SSE.
 
 ---
@@ -122,6 +122,23 @@ flowchart TD
     F --> O["Lưu PostgreSQL → trả về giao diện"]
 ```
 
+### Luồng C — Quản trị bộ tài liệu (trang quản trị)
+
+```mermaid
+flowchart LR
+    AD["Admin nạp / sửa / xóa tài liệu"] --> J["Tạo job (mỗi lần 1 job)"]
+    J --> B["Sao lưu manifest + build đang chạy"]
+    B --> M["Cập nhật danh mục nguồn"]
+    M --> NB["Build kho mới: parse → chia đoạn → embed"]
+    NB --> V["Kiểm tra & kích hoạt build mới"]
+    V -->|"đạt"| OK["Chuyển alias sang kho mới"]
+    V -->|"lỗi"| RB["Khôi phục manifest và build cũ"]
+```
+
+- Kho cũ vẫn phục vụ chat trong suốt thời gian build; chỉ chuyển sang kho mới khi kiểm tra đạt.
+- Tài liệu gốc chỉ đọc. Xóa hết tài liệu đã nạp sẽ kích hoạt lại đúng build gốc (`7f5511b8dda3979a5552`) mà không cần embed lại.
+- Phân quyền: admin chính (`ADMIN_OWNER_EMAIL`) sửa/xóa tài liệu và bổ nhiệm admin phụ; admin phụ chỉ nạp thêm. Mọi quyền được kiểm tra ở server.
+
 ### Thông số mặc định
 
 | Thông số | Giá trị | Ý nghĩa |
@@ -177,7 +194,7 @@ Nguồn gồm hướng dẫn lâm sàng và tài liệu cho người bệnh từ
 - **Git** và **Docker Desktop** (Linux containers / WSL 2 trên Windows).
 - **Python 3.11.9** (theo [`.python-version`](.python-version)) và **Node.js 24** nếu chạy trực tiếp trên máy hoặc phát triển code.
 - **Bắt buộc:** `GOOGLE_API_KEY` (Google AI Studio) cho `gemini-3.5-flash-lite` và `models/gemini-embedding-2`.
-- **Tùy chọn:** `NVIDIA_API_KEY` để chạy đánh giá RAGAS; `LLAMA_CLOUD_API_KEY` để parse PDF nguồn mới; Google OAuth Client để bật đăng nhập.
+- **Tùy chọn:** `NVIDIA_API_KEY` để chạy đánh giá RAGAS; `LLAMA_CLOUD_API_KEY` để parse PDF bằng LlamaParse (thiếu khóa thì PDF được đọc cục bộ bằng `pypdf`); Ollama + `qwen3:8b` để dùng model cục bộ; Google OAuth Client để bật đăng nhập.
 - **Phần cứng:** khuyến nghị RAM 16 GB. GPU NVIDIA có CUDA giúp reranker nhanh hơn; không có GPU thì đặt `RERANKER_DEVICE=cpu`.
 
 ### 5.2. Cách 1 — Docker Compose (khuyên dùng)
@@ -236,8 +253,8 @@ docker compose stop
 
 **Bước 1 — Tạo `.venv` và cài thư viện.** Dự án có 2 file khóa phụ thuộc:
 
-- [`requirements.txt`](requirements.txt): khóa chính xác **209 gói** (backend, ingestion, kiểm thử, đánh giá), là bộ CI dùng; chạy trên Windows và Linux/macOS.
-- [`requirements-runtime.txt`](requirements-runtime.txt): bộ tối giản **123 gói** cho image Docker backend.
+- [`requirements.txt`](requirements.txt): khóa chính xác **213 gói** (backend, ingestion, kiểm thử, đánh giá), là bộ CI dùng; chạy trên Windows và Linux/macOS.
+- [`requirements-runtime.txt`](requirements-runtime.txt): bộ tối giản **127 gói** cho image Docker backend.
 
 Phụ thuộc trực tiếp theo dải phiên bản nằm trong [`pyproject.toml`](pyproject.toml) (nhóm `ingestion`, `evaluation`, `dev`).
 
@@ -287,15 +304,17 @@ docker compose stop backend frontend
 | --- | --- | --- |
 | LLM (Gemini) | `GOOGLE_API_KEY`, `GOOGLE_MODEL`, `GOOGLE_FALLBACK_MODELS` | Mặc định `gemini-3.5-flash-lite`, dự phòng `gemini-3.1-flash-lite` |
 | Embedding | `EMBEDDING_MODEL`, `EMBEDDING_DIMENSIONS` | Phải là `models/gemini-embedding-2` và `3072` để khớp chỉ mục |
-| LLM cục bộ (Ollama) | `OLLAMA_BASE_URL`, `OLLAMA_MODEL` | Mặc định `qwen3:8b` |
+| LLM cục bộ (Ollama) | `OLLAMA_BASE_URL`, `OLLAMA_MODEL`, `OLLAMA_NUM_CTX`, `OLLAMA_NUM_GPU`, `OLLAMA_KEEP_ALIVE` | Mặc định `qwen3:8b`, ngữ cảnh 8.192; `OLLAMA_NUM_GPU` để trống = Ollama tự chia lớp lên GPU |
+| Chuyển model dự phòng | `LLM_PROVIDER`, `LLM_PROVIDER_FALLBACK_ENABLED`, `LLM_FALLBACK_PROVIDER`, `DOCKER_LLM_PROVIDER_FALLBACK_ENABLED` | Provider chính và provider dự phòng khi lỗi tạm thời |
 | Reranker & GraphRAG | `RERANKER_MODEL`, `RERANKER_DEVICE`, `RERANKER_PRECISION`, `GRAPH_RAG_ENABLED` | `BAAI/bge-reranker-v2-m3`, `cuda` / `bfloat16`; kênh Neo4j bật mặc định |
 | Prompt | `PROMPT_VERSION` | Thuộc fingerprint pipeline; đổi giá trị thì cache câu trả lời được tách riêng |
 | Datastore | `DATABASE_URL`, `REDIS_URL`, `QDRANT_URL`, `NEO4J_URI` | Compose tự thay bằng địa chỉ mạng nội bộ Docker |
 | Docker Compose | `COMPOSE_FILE` | Máy có GPU: `docker-compose.yml;docker/compose.gpu.yml` |
 | Frontend & CORS | `VITE_API_URL`, `CORS_ALLOW_ORIGINS` | `VITE_API_URL=/api` (cùng origin để cookie đăng nhập hoạt động) |
-| Đăng nhập & khách | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GOOGLE_OAUTH_REDIRECT_URI`, `AUTH_SECRET_KEY`, `GUEST_QUESTION_LIMIT` | Hướng dẫn tạo OAuth Client: [docs/AUTH.md](docs/AUTH.md) |
+| Đăng nhập & khách | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GOOGLE_OAUTH_REDIRECT_URI`, `AUTH_SECRET_KEY`, `GUEST_LIMITS_ENABLED`, `GUEST_QUESTION_LIMIT`, `GUEST_IP_DAILY_LIMIT` | Hướng dẫn tạo OAuth Client: [docs/AUTH.md](docs/AUTH.md) |
+| Quản trị | `ADMIN_OWNER_EMAIL` | Email Google của admin chính; chỉ đặt trong `.env`, không commit |
 | Đánh giá RAGAS | `NVIDIA_API_KEY`, `NVIDIA_BASE_URL`, `RAGAS_JUDGE_MODEL` | Judge mặc định `nvidia/nemotron-3.5-super-vl-120b-a12b`, cố định trong cả lần chạy |
-| Giám sát & parse | `OBSERVABILITY_ENABLED`, `LANGFUSE_ENABLED`, `LLAMA_CLOUD_API_KEY` | Trace Langfuse tùy chọn; LlamaParse khi nhập PDF mới |
+| Giám sát & parse | `OBSERVABILITY_ENABLED`, `LANGFUSE_ENABLED`, `LLAMA_CLOUD_API_KEY` | Trace Langfuse tùy chọn; LlamaParse khi nhập PDF mới (không bắt buộc) |
 
 ---
 
@@ -374,11 +393,11 @@ Lệnh đầu chạy toàn bộ: thu thập câu trả lời, chấm RAGAS, đo 
 acne-agent-system/
 ├── src/
 │   ├── frontend/         # Giao diện React 19 / Vite
-│   ├── api/              # FastAPI app, schema, health preflight, endpoint đăng nhập
-│   ├── auth/             # Google OpenID Connect, cookie phiên, CSRF, hạn mức khách
+│   ├── api/              # FastAPI app, schema, health preflight, endpoint đăng nhập và quản trị
+│   ├── auth/             # Google OpenID Connect, cookie phiên, CSRF, hạn mức khách, vai trò admin
 │   ├── agent/            # LangGraph 8 node, quyết định hành động, prompt, luật an toàn
 │   ├── retrieval/        # Dense + BM25 + Graph, RRF, BGE reranker, đóng gói ngữ cảnh
-│   ├── ingestion/        # Parse, chuẩn hóa, chia đoạn, provenance, nạp Qdrant/Neo4j
+│   ├── ingestion/        # Parse, chia đoạn, provenance, nạp Qdrant/Neo4j, job quản lý bộ tài liệu
 │   ├── knowledge/        # Taxonomy, EntityCards, phiên bản build tri thức
 │   ├── integrations/     # Adapter Gemini, Ollama, LlamaParse
 │   ├── database/         # Repository PostgreSQL và vector store Qdrant
@@ -394,8 +413,8 @@ acne-agent-system/
 ├── docs/                 # Tài liệu kỹ thuật
 ├── docker/               # Dockerfile backend, compose.gpu.yml
 ├── docker-compose.yml    # Stack 6 container
-├── requirements.txt      # Khóa 209 gói (CI)
-├── requirements-runtime.txt  # Khóa 123 gói cho image backend
+├── requirements.txt      # Khóa 213 gói (CI)
+├── requirements-runtime.txt  # Khóa 127 gói cho image backend
 ├── pyproject.toml        # Phụ thuộc trực tiếp, cấu hình Ruff/Pytest
 └── .env.example          # Mẫu biến môi trường
 ```
@@ -414,6 +433,8 @@ acne-agent-system/
 | `torch.cuda.is_available()` trả `False` | Kiểm tra driver (`nvidia-smi`), cài bản PyTorch `cu130` (Mục 5.3) hoặc đặt `RERANKER_DEVICE=cpu` |
 | Backend báo thiếu model BGE | Tải `BAAI/bge-reranker-v2-m3` (Mục 5.2) và kiểm tra `HF_MODEL_CACHE_PATH` |
 | `/ready` trả `503` | Mở `/health` xem dịch vụ nào chưa sẵn sàng (Qdrant, alias `acne_knowledge`, `GOOGLE_API_KEY`) |
+| Khách nhận `guest_limit_reached` | Đã hết 3 câu (hoặc IP hết 20 câu/ngày): đăng nhập Google, hoặc khi chạy riêng trên máy đặt `GUEST_LIMITS_ENABLED=false` rồi `docker compose up -d backend` |
+| Trang quản trị báo đang có job (`job_running`) | Mỗi lần chỉ một job cập nhật kho; đợi job hiện tại xong (theo dõi tiến trình trong tab Bộ tài liệu) |
 | `429 RESOURCE_EXHAUSTED` | Gemini Free Tier giới hạn số request mỗi phút và mỗi ngày (mỗi câu hỏi tốn khoảng 3 request); đợi rồi gửi lại |
 | `checks.reranker` báo `degraded` (`device: cpu`) | Backend chưa được cấp GPU: đặt `COMPOSE_FILE` (Mục 5.2) rồi `docker compose up -d backend` |
 | Docker Desktop treo | Thường do thiếu RAM (backend khoảng 1,8 GB); đóng bớt ứng dụng rồi khởi động lại Docker Desktop |

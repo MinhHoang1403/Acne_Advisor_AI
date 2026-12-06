@@ -192,13 +192,14 @@ without merging repeated text or leaking state across a new chat/session switch.
 
 | Package | Current responsibility |
 | --- | --- |
-| `src/ingestion` | content-addressed knowledge compilation and controlled activation |
+| `src/ingestion` | content-addressed knowledge compilation and controlled activation; admin document library jobs (`library.py`) |
 | `src/knowledge` | taxonomy identities, EntityCards, and deterministic graph build |
 | `src/retrieval` | source-evidence retrieval, local reranking, and context packing |
 | `src/agent` | state graph, action decisions, generation, safety, and presentation |
 | `src/quality` | structural/provenance verification and safe fallback contracts |
 | `src/integrations` | external generation and embedding provider adapters |
-| `src/api` | HTTP boundary and dependency preflight |
+| `src/api` | HTTP boundary, dependency preflight, auth and admin routes |
+| `src/auth` | Google OIDC sign-in, session/guest cookies, CSRF, guest quotas, owner/admin/user roles |
 | `src/cache`, `src/database` | answer cache and application storage adapters |
 
 ## Lifecycle and Evaluation Boundary
@@ -220,7 +221,7 @@ evaluation uses RAGAS (`evaluation/`, one command `python -m evaluation.run_all`
 fixed, independent NVIDIA NIM judge (`nvidia/nemotron-3.5-super-vl-120b-a12b`);
 historical research studies are kept at Git tag `research-archive`.
 
-PostgreSQL stores chat history, Redis stores versioned eligible answers,
+PostgreSQL stores accounts, roles, sessions, guest quotas and chat history, Redis stores versioned eligible answers,
 Qdrant serves read-only Dense + BM25 runtime evidence, and Neo4j serves both the
 canonical structural graph (32 entities / 27 edges) and the synchronized lexical
 chunk graph (`KnowledgeChunk`, `ClinicalFacet`, `NEXT_CHUNK`). Every Neo4j candidate
@@ -243,6 +244,14 @@ when SSE is unavailable), renders live stage progress and `requestAnimationFrame
 token deltas, and finalizes session state from `ChatResponse` only after backend
 verification completes. `ChatWindow.jsx` and `ChatMessage.jsx` render answers and
 source labels. Provider credentials remain backend-only.
+
+`src/api/admin_routes.py` (`/admin/users`, `/admin/knowledge`) is the only path that
+changes the knowledge base at runtime. Document changes run one at a time as a
+subprocess job (`python -m src.ingestion.library`): back up, rebuild a new
+content-addressed build, activate it through the same validation as
+`knowledge_build.py`, and roll back to the previous build on any failure. Original
+sources are read-only; removing every uploaded document reactivates the original
+build byte-for-byte. Details: [AUTH.md](AUTH.md) §9, [OPERATIONS.md](OPERATIONS.md).
 
 Generation sends policy through the provider's system-instruction field. The
 question, bounded history, source allowlist, and exact packed evidence remain

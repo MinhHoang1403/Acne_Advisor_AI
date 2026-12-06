@@ -203,6 +203,6 @@ tmp/
 temp/
 
 # Cấu hình Claude Code riêng trên máy (quyền cục bộ), không đưa lên Git
-.claude/settings.local.json
+.claude/
 CLAUDE.md
 claude.md
