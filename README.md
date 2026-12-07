@@ -432,7 +432,7 @@ acne-agent-system/
 | PowerShell chặn `npm` / `.ps1` | Dùng `npm.cmd` thay cho `npm` |
 | `torch.cuda.is_available()` trả `False` | Kiểm tra driver (`nvidia-smi`), cài bản PyTorch `cu130` (Mục 5.3) hoặc đặt `RERANKER_DEVICE=cpu` |
 | Backend báo thiếu model BGE | Tải `BAAI/bge-reranker-v2-m3` (Mục 5.2) và kiểm tra `HF_MODEL_CACHE_PATH` |
-| `/ready` trả `503` | Mở `/health` xem dịch vụ nào chưa sẵn sàng (Qdrant, alias `acne_knowledge`, `GOOGLE_API_KEY`) |
+| `/ready` trả `503` | Mở `/health` xem dịch vụ nào chưa sẵn sàng (Qdrant, alias `acne_knowledge`, `GOOGLE_API_KEY`). Nếu `checks.ollama` báo `unavailable` khi đang bật `LLM_PROVIDER_FALLBACK_ENABLED=true` (thường gặp sau khi khởi động lại máy): mở ứng dụng Ollama, backend tự chuyển `healthy` ở lần kiểm tra kế tiếp |
 | Khách nhận `guest_limit_reached` | Đã hết 3 câu (hoặc IP hết 20 câu/ngày): đăng nhập Google, hoặc khi chạy riêng trên máy đặt `GUEST_LIMITS_ENABLED=false` rồi `docker compose up -d backend` |
 | Trang quản trị báo đang có job (`job_running`) | Mỗi lần chỉ một job cập nhật kho; đợi job hiện tại xong (theo dõi tiến trình trong tab Bộ tài liệu) |
 | `429 RESOURCE_EXHAUSTED` | Gemini Free Tier giới hạn số request mỗi phút và mỗi ngày (mỗi câu hỏi tốn khoảng 3 request); đợi rồi gửi lại |
