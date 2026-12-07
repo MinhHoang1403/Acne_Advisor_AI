@@ -928,6 +928,7 @@ export default function App() {
         modelConfig={modelConfig}
         onModelConfigChange={setModelConfig}
         backendOnline={backendOnline}
+        modelCatalogKey={`${auth.user?.id || 'guest'}:${auth.user?.role || ''}`}
         guestLimitReached={guestLimitReached}
         guestQuota={isGuest ? auth.guest : null}
         loginAvailable={auth.loginAvailable}

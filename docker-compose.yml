@@ -1,10 +1,13 @@
 # =============================================================================
 # Docker Compose - Acne Advisor AI local full stack
 # Services: Frontend · Backend · PostgreSQL · Neo4j · Qdrant · Redis
+#           (+ Cloudflare Tunnel khi bật profile "public")
 # =============================================================================
 #
 # Lưu ý:
 # - Các service chỉ publish trên 127.0.0.1.
+# - Truy cập từ Internet chỉ đi qua Cloudflare Tunnel (kết nối từ trong ra, không mở cổng):
+#   đặt COMPOSE_PROFILES=public và CLOUDFLARE_TUNNEL_TOKEN trong .env. Xem docs/DEPLOYMENT.md.
 # - Dữ liệu được lưu trong các thư mục bind mount dưới ./data.
 # - Không dùng `docker compose down -v` nếu không chủ động xóa dữ liệu.
 # =============================================================================
@@ -120,6 +123,38 @@ services:
       timeout: 10s
       retries: 3
       start_period: 120s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Cloudflare Tunnel: đưa web (container frontend) ra domain công khai mà không mở cổng
+  # nào trên máy. Route "domain → http://frontend:8080" cấu hình trong Cloudflare Zero Trust
+  # (Networks → Tunnels → acne-advisor → Routes). Chỉ chạy khi COMPOSE_PROFILES chứa "public".
+  cloudflared:
+    image: cloudflare/cloudflared:2026.11.2@sha256:55c7e3e8d89d5e8d20b75a82f3602cbf98e06db406e73e282073cfdc5a9a3af6
+    container_name: acne_cloudflared
+    profiles: ["public"]
+    restart: unless-stopped
+    # Token là bí mật: chỉ đặt trong .env (đã gitignore), không ghi vào file này.
+    command: ["tunnel", "--no-autoupdate", "--metrics", "127.0.0.1:20241", "run"]
+    environment:
+      TUNNEL_TOKEN: "${CLOUDFLARE_TUNNEL_TOKEN:-}"
+    depends_on:
+      frontend:
+        condition: service_healthy
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "cloudflared", "tunnel", "--metrics", "127.0.0.1:20241", "ready"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
     logging:
       driver: json-file
       options:

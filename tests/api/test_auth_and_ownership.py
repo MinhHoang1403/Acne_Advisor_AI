@@ -81,10 +81,11 @@ async def auth_env(real_auth, monkeypatch, tmp_path):
 
     # Mock Google: token endpoint trả id_token, còn bước xác minh chữ ký trả claims
     # với nonce lấy từ authorization URL (hoặc nonce sai khi test yêu cầu).
-    state = {"nonce_override": None, "verify_error": None, "nonces": {}}
+    state = {"nonce_override": None, "verify_error": None, "nonces": {}, "exchange_redirect_uris": []}
 
-    async def fake_exchange(settings, *, code, code_verifier):
+    async def fake_exchange(settings, *, code, code_verifier, redirect_uri):
         assert code_verifier
+        state["exchange_redirect_uris"].append(redirect_uri)
         return {"id_token": f"token-{code}"}
 
     def fake_verify(raw_id_token, client_id):
@@ -572,3 +573,75 @@ async def test_library_errors_are_returned_with_stable_codes(auth_env, monkeypat
     response = await owner.delete("/admin/knowledge/documents/acne_data_source")
     assert response.status_code == 403
     assert response.json()["detail"]["code"] == "document_protected"
+
+
+# --- Deploy công khai: redirect URI theo domain, model cục bộ chỉ cho admin --------------
+
+PUBLIC_CALLBACK = "https://acneadvisorai.example/api/auth/google/callback"
+
+
+async def test_login_uses_the_redirect_uri_of_the_domain_being_visited(auth_env, monkeypatch):
+    from src.auth import config
+
+    monkeypatch.setenv("GOOGLE_OAUTH_REDIRECT_URIS", PUBLIC_CALLBACK)
+    config.get_auth_settings.cache_clear()
+    client = auth_env["new_client"]()
+
+    public = await client.get("/auth/google/login", headers={"host": "acneadvisorai.example"})
+    public_query = parse_qs(urlparse(public.headers["location"]).query)
+    assert public_query["redirect_uri"] == [PUBLIC_CALLBACK]
+
+    # Host lạ không được ghép thành redirect mới: luôn quay về URI mặc định đã khai báo.
+    spoofed = await client.get("/auth/google/login", headers={"host": "evil.example"})
+    spoofed_query = parse_qs(urlparse(spoofed.headers["location"]).query)
+    assert spoofed_query["redirect_uri"] == ["http://test/auth/google/callback"]
+
+
+async def test_callback_exchanges_the_code_with_the_same_redirect_uri(auth_env, monkeypatch):
+    from src.auth import config
+
+    monkeypatch.setenv("GOOGLE_OAUTH_REDIRECT_URIS", PUBLIC_CALLBACK)
+    config.get_auth_settings.cache_clear()
+    client = auth_env["new_client"]()
+    client.headers["host"] = "acneadvisorai.example"
+
+    response = await login(auth_env, client, "dana")
+    assert response.status_code == 303
+    assert "login_error" not in response.headers["location"]
+    assert auth_env["google"]["exchange_redirect_uris"] == [PUBLIC_CALLBACK]
+
+
+async def test_local_models_are_listed_and_usable_only_by_admins(auth_env, monkeypatch):
+    async def fake_list_ollama_models(*args, **kwargs):
+        return ["qwen3:8b"]
+
+    monkeypatch.setattr("src.agent.llm.ollama_client.list_ollama_models", fake_list_ollama_models)
+    monkeypatch.setenv("OLLAMA_MODEL", "qwen3:8b")
+    ollama_request = {"session_id": "m1", "message": "Câu hỏi", "llm_provider": "ollama", "llm_model": "qwen3:8b"}
+
+    guest = auth_env["new_client"]()
+    await start_guest(guest)
+    user, _ = await _signed_in(auth_env, "erin")
+    owner, _ = await _signed_in(auth_env, "owner")
+
+    def providers(response) -> set[str]:
+        return {item["provider"] for item in response.json()["models"]}
+
+    assert providers(await guest.get("/models")) == {"gemini"}
+    assert providers(await user.get("/models")) == {"gemini"}
+    assert "ollama" in providers(await owner.get("/models"))
+
+    # Tự gửi llm_provider cục bộ qua API cũng bị chặn ở server, kể cả bí danh "local".
+    for client in (guest, user):
+        for path in ("/chat", "/chat/stream"):
+            denied = await client.post(path, json=ollama_request)
+            assert denied.status_code == 403
+            assert denied.json()["detail"]["code"] == "model_not_allowed"
+    local_alias = await user.post("/chat", json={**ollama_request, "llm_provider": "local"})
+    assert local_alias.json()["detail"]["code"] == "model_not_allowed"
+
+    allowed = await owner.post("/chat", json=ollama_request)
+    assert allowed.status_code == 200
+    assert auth_env["calls"][-1]["llm_provider"] == "ollama"
+    # Khách bị từ chối không mất lượt hỏi.
+    assert (await guest.get("/auth/me")).json()["guest"]["questions_used"] == 0

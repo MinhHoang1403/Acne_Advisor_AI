@@ -1,8 +1,8 @@
 import { useState, useEffect, useRef, useId } from 'react';
 import { fetchModels } from '../api/chatApi.js';
 
-// Gemini 3.1 Flash-Lite chỉ là model dự phòng tự động phía server, không cho người dùng chọn.
-const HIDDEN_MODEL_IDS = new Set(['gemini-3.1-flash-lite']);
+// Mọi model server trả về đều được chọn: Gemini 3.1 Flash-Lite hiện lại để người dùng tự
+// chuyển khi quota Gemini 3.5 hết; Qwen (Ollama) chỉ được server trả cho admin.
 // Tùy chọn bật/tắt fallback cũ đã bỏ: server luôn tự chuyển model dự phòng khi model chính lỗi.
 const LEGACY_FALLBACK_KEY = 'acneAdvisorAllowModelFallback';
 // Khớp chiều rộng .model-picker-list trong styles.css.
@@ -28,6 +28,9 @@ function compactModelLabel(model) {
   if (normalized.includes('gemini') && normalized.includes('3.5') && normalized.includes('lite')) {
     return 'Gemini 3.5 Flash-Lite';
   }
+  if (normalized.includes('gemini') && normalized.includes('3.1') && normalized.includes('lite')) {
+    return 'Gemini 3.1 Flash-Lite';
+  }
   if (normalized.includes('gemini') && normalized.includes('3.5')) return 'Gemini 3.5';
   if (normalized.includes('gemini') && normalized.includes('2.5')) return 'Gemini 2.5';
   if (normalized.includes('qwen') && normalized.includes('3:8b')) return 'Qwen 3:8B';
@@ -36,7 +39,7 @@ function compactModelLabel(model) {
 }
 
 function selectableModels(catalog) {
-  return catalog.filter((m) => m.available && !HIDDEN_MODEL_IDS.has(modelId(m)));
+  return catalog.filter((m) => m.available);
 }
 
 function ModelIcon({ model }) {

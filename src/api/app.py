@@ -54,7 +54,10 @@ from src.api.auth_routes import router as auth_router
 from src.auth import guest_transcript
 from src.auth.identity import (
     Principal,
+    can_use_local_models,
+    ensure_model_allowed,
     get_chat_principal,
+    get_optional_principal,
     release_guest_question,
     require_user,
     reserve_guest_question,
@@ -508,20 +511,13 @@ async def retrieve_endpoint(q: str, top_k: int = 5):
         await retriever.close()
 
 @app.get("/models", response_model=ModelsResponse)
-async def list_models():
-    """List available LLM models."""
+async def list_models(principal: Optional[Principal] = Depends(get_optional_principal)):
+    """Danh sách model người gọi được chọn; model cục bộ (Ollama) chỉ trả cho admin."""
     from src.agent.llm.ollama_client import list_ollama_models
     from src.agent.llm.provider import canonical_gemini_model, parse_google_fallback_models
 
-    ollama_models = await list_ollama_models()
     gemini_model = canonical_gemini_model()
     gemini_fallback_models = parse_google_fallback_models(primary_model=gemini_model)
-    configured_ollama_model = os.getenv("OLLAMA_MODEL", "qwen3:8b").strip() or "qwen3:8b"
-    short_ollama_names = {str(m).split(":")[0] for m in ollama_models if m}
-    ollama_available = (
-        configured_ollama_model in ollama_models
-        or configured_ollama_model in short_ollama_names
-    )
 
     def model_entry(
         *,
@@ -564,19 +560,28 @@ async def list_models():
         )
         for fallback_model in gemini_fallback_models
     )
-    models.append(
-        model_entry(
-            provider="ollama",
-            model_id=configured_ollama_model,
-            display_name=(
-                "Qwen3 8B Local"
-                if configured_ollama_model == "qwen3:8b"
-                else f"{configured_ollama_model} (Local)"
-            ),
-            model_type="local",
-            available=ollama_available,
+    if can_use_local_models(principal):
+        # Chỉ hỏi Ollama khi người gọi được phép chọn, tránh gọi mạng thừa cho khách.
+        ollama_models = await list_ollama_models()
+        configured_ollama_model = os.getenv("OLLAMA_MODEL", "qwen3:8b").strip() or "qwen3:8b"
+        short_ollama_names = {str(m).split(":")[0] for m in ollama_models if m}
+        ollama_available = (
+            configured_ollama_model in ollama_models
+            or configured_ollama_model in short_ollama_names
         )
-    )
+        models.append(
+            model_entry(
+                provider="ollama",
+                model_id=configured_ollama_model,
+                display_name=(
+                    "Qwen3 8B Local"
+                    if configured_ollama_model == "qwen3:8b"
+                    else f"{configured_ollama_model} (Local)"
+                ),
+                model_type="local",
+                available=ollama_available,
+            )
+        )
 
     seen_model_keys: set[tuple[str, str]] = set()
     deduped_models: list[dict[str, Any]] = []
@@ -686,6 +691,7 @@ async def chat_endpoint(
     assistant response to PostgreSQL. Persistence errors remain non-fatal.
     Khách bị giới hạn số câu ở server; chat của khách không lưu PostgreSQL.
     """
+    ensure_model_allowed(principal, request.llm_provider)
     await _authorize_chat_session(principal, request.session_id)
     request_id, session_id, lock_key = _acquire_chat_turn_lock(request, principal)
     reservation = None
@@ -720,6 +726,7 @@ async def chat_stream_endpoint(
     Lượt của khách được giữ chỗ trước khi stream và hoàn lại nếu không tạo được câu trả lời.
     """
 
+    ensure_model_allowed(principal, request.llm_provider)
     await _authorize_chat_session(principal, request.session_id)
     request_id, session_id, lock_key = _acquire_chat_turn_lock(request, principal)
     try:

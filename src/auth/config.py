@@ -13,6 +13,8 @@ import os
 import secrets
 from dataclasses import dataclass
 from functools import lru_cache
+from typing import Optional
+from urllib.parse import urlsplit
 
 logger = logging.getLogger(__name__)
 
@@ -52,7 +54,9 @@ def _parse_networks(raw: str) -> tuple[ipaddress._BaseNetwork, ...]:
 class AuthSettings:
     google_client_id: str
     google_client_secret: str
-    google_redirect_uri: str
+    # Danh sách redirect URI đã khai báo trong Google Cloud Console; phần tử đầu là mặc định.
+    # Nhiều URI cho phép đăng nhập cả ở localhost lẫn domain công khai (Cloudflare Tunnel).
+    google_redirect_uris: tuple[str, ...]
     secret_key: bytes
     secret_key_configured: bool
     cookie_secure: bool
@@ -70,8 +74,29 @@ class AuthSettings:
     public_origins: tuple[str, ...]
 
     @property
+    def google_redirect_uri(self) -> str:
+        """Redirect URI mặc định (phần tử đầu); rỗng khi chưa cấu hình."""
+        return self.google_redirect_uris[0] if self.google_redirect_uris else ""
+
+    @property
     def google_configured(self) -> bool:
         return bool(self.google_client_id and self.google_client_secret and self.google_redirect_uri)
+
+    def redirect_uri_for_host(self, host: Optional[str]) -> str:
+        """Chọn redirect URI cùng host với request (so cả cổng); không khớp thì dùng mặc định.
+
+        ``Host`` do client gửi nên chỉ được dùng để chọn trong danh sách đã khai báo,
+        không bao giờ ghép thành URI mới (tránh open redirect).
+        """
+
+        wanted = (host or "").strip().lower()
+        for uri in self.google_redirect_uris:
+            if urlsplit(uri).netloc.lower() == wanted:
+                return uri
+        return self.google_redirect_uri
+
+    def is_allowed_redirect_uri(self, uri: Optional[str]) -> bool:
+        return bool(uri) and uri in self.google_redirect_uris
 
     def cookie_name(self, base: str) -> str:
         # Tiền tố __Host- buộc trình duyệt chỉ nhận cookie Secure, Path=/ và không có Domain.
@@ -100,7 +125,9 @@ def get_auth_settings() -> AuthSettings:
     return AuthSettings(
         google_client_id=os.getenv("GOOGLE_OAUTH_CLIENT_ID", "").strip(),
         google_client_secret=os.getenv("GOOGLE_OAUTH_CLIENT_SECRET", "").strip(),
-        google_redirect_uri=os.getenv("GOOGLE_OAUTH_REDIRECT_URI", "").strip(),
+        google_redirect_uris=_parse_redirect_uris(
+            os.getenv("GOOGLE_OAUTH_REDIRECT_URI", ""), os.getenv("GOOGLE_OAUTH_REDIRECT_URIS", "")
+        ),
         secret_key=secret,
         secret_key_configured=configured,
         cookie_secure=_env_bool("AUTH_COOKIE_SECURE", True),
@@ -117,6 +144,26 @@ def get_auth_settings() -> AuthSettings:
         ),
         public_origins=origins,
     )
+
+
+def _parse_redirect_uris(primary: str, extra: str) -> tuple[str, ...]:
+    """Gộp URI mặc định và danh sách phụ (cách nhau dấu phẩy), bỏ trùng, giữ thứ tự.
+
+    Chỉ nhận URL tuyệt đối ``http``/``https``; việc bắt buộc HTTPS cho domain công khai
+    do Google kiểm khi khai báo URI trong Cloud Console.
+    """
+
+    uris: list[str] = []
+    for raw in [primary, *extra.split(",")]:
+        uri = (raw or "").strip()
+        if not uri or uri in uris:
+            continue
+        parts = urlsplit(uri)
+        if not parts.netloc or parts.scheme not in {"http", "https"}:
+            logger.warning("Ignoring invalid Google OAuth redirect URI entry.")
+            continue
+        uris.append(uri)
+    return tuple(uris)
 
 
 def _safe_relative_path(value: str) -> str:

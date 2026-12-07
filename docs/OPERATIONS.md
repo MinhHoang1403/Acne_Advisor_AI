@@ -452,8 +452,11 @@ remain local-only. Never print secrets or use destructive global Docker cleanup.
 Keep FastAPI, Qdrant, PostgreSQL, Neo4j, Redis, and the frontend bound to
 `127.0.0.1`/`localhost`. Users authenticate with Google and chat history is
 scoped per account (`docs/AUTH.md`); guests have a server-side question quota.
-Production deployment still requires TLS, a real OAuth redirect domain,
-restrictive CORS/`AUTH_PUBLIC_ORIGINS`, and managed secret storage.
+Public access goes only through the optional Cloudflare Tunnel container
+(`COMPOSE_PROFILES=public`), which opens an outbound connection and publishes no
+port; Cloudflare terminates TLS for `acneadvisorai.xyz`. Nginx trusts
+`CF-Connecting-IP` only from the Docker network and hides `/api/docs`. Runbook,
+decisions and known limits: `docs/DEPLOYMENT.md`.
 
 ## AI Observability
 

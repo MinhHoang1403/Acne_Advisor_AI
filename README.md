@@ -35,11 +35,12 @@ Người dùng đặt câu hỏi tiếng Việt trên giao diện web. Hệ th�
 - **Hiểu câu hỏi nối tiếp:** dùng lịch sử hội thoại (có giới hạn độ dài) để hiểu đúng các câu hỏi phụ thuộc ngữ cảnh.
 - **Agent có kiểm soát:** mô hình ngôn ngữ chọn một trong các hành động `retrieve`, `retry`, `generate`, `abstain` dưới dạng JSON có ràng buộc. Tầng Python kiểm tra chặt số vòng lặp, ngân sách thời gian, danh sách nguồn hợp lệ và điều kiện ghi cache.
 - **An toàn lâm sàng:** 10 luật phát hiện tình huống khẩn cấp (dấu hiệu sốc phản vệ, ý định tự hại, quá liều…) phản hồi ngay mà không gọi LLM. Yêu cầu kê đơn, tính liều cá nhân hóa và câu hỏi ngoài miền da liễu được từ chối lịch sự.
-- **Nhiều nhà cung cấp LLM:** mặc định Gemini `gemini-3.5-flash-lite` (dự phòng `gemini-3.1-flash-lite`); hỗ trợ Ollama cục bộ (`qwen3:8b`, tinh chỉnh cho GPU 6 GB). Người dùng chọn model ngay trong ô chat; khi bật `LLM_PROVIDER_FALLBACK_ENABLED`, lỗi tạm thời của model chính tự chuyển sang model dự phòng.
+- **Nhiều nhà cung cấp LLM:** mặc định Gemini `gemini-3.5-flash-lite` (dự phòng `gemini-3.1-flash-lite`); hỗ trợ Ollama cục bộ (`qwen3:8b`, tinh chỉnh cho GPU 6 GB). Người dùng chọn Gemini 3.5 hoặc 3.1 Flash-Lite ngay trong ô chat (Qwen cục bộ chỉ hiện cho admin vì một câu trả lời chiếm GPU khoảng 90–100 s); khi bật `LLM_PROVIDER_FALLBACK_ENABLED`, lỗi tạm thời của model chính tự chuyển sang model dự phòng.
 - **Quản lý phiên chat:** tạo, đổi tên, ẩn, xóa và đồng bộ lịch sử trong PostgreSQL; Redis exact cache rút ngắn thời gian trả lời câu hỏi lặp lại.
 - **Đăng nhập Google & phân quyền:** khách hỏi tối đa 3 câu và mỗi IP tối đa 20 câu khách/ngày (kiểm soát ở server, chat khách không lưu DB; tắt được bằng `GUEST_LIMITS_ENABLED=false` khi chạy riêng trên máy). Đăng nhập Google (OpenID Connect + PKCE) để chat không giới hạn với lịch sử riêng; không tài khoản nào xem được chat của tài khoản khác. Xem [docs/AUTH.md](docs/AUTH.md).
 - **Trang quản trị:** admin chính (email trong `ADMIN_OWNER_EMAIL`) bổ nhiệm/gỡ admin phụ và xóa tài khoản thường; mọi admin nạp thêm tài liệu PDF/DOCX/TXT/Markdown/JSON (tối đa 25 MB, mỗi lần một job), hệ thống tự parse → chia đoạn → embed → build kho mới, kiểm tra xong mới chuyển (lỗi thì giữ kho cũ). Chỉ admin chính sửa/xóa tài liệu đã nạp; tài liệu gốc luôn bị khóa. Xem [docs/AUTH.md](docs/AUTH.md) và [docs/OPERATIONS.md](docs/OPERATIONS.md).
 - **Giao diện thời gian thực:** React 19 + Vite, nhận tiến trình từng bước và câu trả lời dạng luồng qua SSE.
+- **Deploy công khai không mở cổng:** container Cloudflare Tunnel (profile `public`) đưa web ra domain HTTPS `acneadvisorai.xyz` khi máy đang chạy. Xem [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ---
 
@@ -237,7 +238,7 @@ Khi các container ở trạng thái `Up (healthy)`:
 | Địa chỉ | Chức năng |
 | --- | --- |
 | <http://127.0.0.1:8088> | Giao diện chat |
-| <http://127.0.0.1:8000/docs> | Tài liệu API (Swagger / OpenAPI) |
+| <http://127.0.0.1:8000/docs> | Tài liệu API (Swagger / OpenAPI); bị chặn qua đường `/api/docs` của web |
 | <http://127.0.0.1:8088/api/live> | Tiến trình API còn sống |
 | <http://127.0.0.1:8088/api/ready> | Các phụ thuộc cốt lõi đã sẵn sàng |
 | <http://127.0.0.1:8088/api/health> | Trạng thái chi tiết từng dịch vụ |
@@ -309,9 +310,10 @@ docker compose stop backend frontend
 | Reranker & GraphRAG | `RERANKER_MODEL`, `RERANKER_DEVICE`, `RERANKER_PRECISION`, `GRAPH_RAG_ENABLED` | `BAAI/bge-reranker-v2-m3`, `cuda` / `bfloat16`; kênh Neo4j bật mặc định |
 | Prompt | `PROMPT_VERSION` | Thuộc fingerprint pipeline; đổi giá trị thì cache câu trả lời được tách riêng |
 | Datastore | `DATABASE_URL`, `REDIS_URL`, `QDRANT_URL`, `NEO4J_URI` | Compose tự thay bằng địa chỉ mạng nội bộ Docker |
-| Docker Compose | `COMPOSE_FILE` | Máy có GPU: `docker-compose.yml;docker/compose.gpu.yml` |
+| Docker Compose | `COMPOSE_FILE`, `COMPOSE_PROFILES` | Máy có GPU: `docker-compose.yml;docker/compose.gpu.yml`; `COMPOSE_PROFILES=public` chạy thêm Cloudflare Tunnel |
+| Deploy công khai | `CLOUDFLARE_TUNNEL_TOKEN` | Token tunnel, chỉ đặt trong `.env`. Xem [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) |
 | Frontend & CORS | `VITE_API_URL`, `CORS_ALLOW_ORIGINS` | `VITE_API_URL=/api` (cùng origin để cookie đăng nhập hoạt động) |
-| Đăng nhập & khách | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GOOGLE_OAUTH_REDIRECT_URI`, `AUTH_SECRET_KEY`, `GUEST_LIMITS_ENABLED`, `GUEST_QUESTION_LIMIT`, `GUEST_IP_DAILY_LIMIT` | Hướng dẫn tạo OAuth Client: [docs/AUTH.md](docs/AUTH.md) |
+| Đăng nhập & khách | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GOOGLE_OAUTH_REDIRECT_URI`, `GOOGLE_OAUTH_REDIRECT_URIS`, `AUTH_PUBLIC_ORIGINS`, `AUTH_SECRET_KEY`, `GUEST_LIMITS_ENABLED`, `GUEST_QUESTION_LIMIT`, `GUEST_IP_DAILY_LIMIT` | Hướng dẫn tạo OAuth Client: [docs/AUTH.md](docs/AUTH.md) |
 | Quản trị | `ADMIN_OWNER_EMAIL` | Email Google của admin chính; chỉ đặt trong `.env`, không commit |
 | Đánh giá RAGAS | `NVIDIA_API_KEY`, `NVIDIA_BASE_URL`, `RAGAS_JUDGE_MODEL` | Judge mặc định `nvidia/nemotron-3.5-super-vl-120b-a12b`, cố định trong cả lần chạy |
 | Giám sát & parse | `OBSERVABILITY_ENABLED`, `LANGFUSE_ENABLED`, `LLAMA_CLOUD_API_KEY` | Trace Langfuse tùy chọn; LlamaParse khi nhập PDF mới (không bắt buộc) |
@@ -412,7 +414,7 @@ acne-agent-system/
 │                         # (dữ liệu Qdrant/Neo4j/PostgreSQL/Redis và cache không đưa lên Git)
 ├── docs/                 # Tài liệu kỹ thuật
 ├── docker/               # Dockerfile backend, compose.gpu.yml
-├── docker-compose.yml    # Stack 6 container
+├── docker-compose.yml    # Stack 6 container (+ Cloudflare Tunnel khi bật profile public)
 ├── requirements.txt      # Khóa 213 gói (CI)
 ├── requirements-runtime.txt  # Khóa 127 gói cho image backend
 ├── pyproject.toml        # Phụ thuộc trực tiếp, cấu hình Ruff/Pytest
@@ -437,6 +439,8 @@ acne-agent-system/
 | Trang quản trị báo đang có job (`job_running`) | Mỗi lần chỉ một job cập nhật kho; đợi job hiện tại xong (theo dõi tiến trình trong tab Bộ tài liệu) |
 | `429 RESOURCE_EXHAUSTED` | Gemini Free Tier giới hạn số request mỗi phút và mỗi ngày (mỗi câu hỏi tốn khoảng 3 request); đợi rồi gửi lại |
 | `checks.reranker` báo `degraded` (`device: cpu`) | Backend chưa được cấp GPU: đặt `COMPOSE_FILE` (Mục 5.2) rồi `docker compose up -d backend` |
+| Domain báo lỗi Cloudflare 1033/502 | Máy, Docker hoặc container `acne_cloudflared` chưa chạy: `docker compose up -d` (cần `COMPOSE_PROFILES=public` và `CLOUDFLARE_TUNNEL_TOKEN` trong `.env`), xem `docker compose logs cloudflared` |
+| Đăng nhập trên domain báo `redirect_uri_mismatch` | Thêm `https://acneadvisorai.xyz/api/auth/google/callback` vào OAuth client trên Google Console và vào `GOOGLE_OAUTH_REDIRECT_URIS` |
 | Docker Desktop treo | Thường do thiếu RAM (backend khoảng 1,8 GB); đóng bớt ứng dụng rồi khởi động lại Docker Desktop |
 
 ---
@@ -444,7 +448,7 @@ acne-agent-system/
 ## 11. Giới hạn & tài liệu chuyên sâu
 
 - **Dữ liệu:** kho tri thức gồm 53 nguồn chọn lọc về mụn và chăm sóc da, không bao phủ toàn bộ chuyên ngành da liễu.
-- **Triển khai:** Compose mặc định chỉ mở cổng trên `127.0.0.1`. Triển khai công khai cần thêm HTTPS/TLS, domain thật cho redirect URI và nên có CAPTCHA cho chế độ khách ([docs/AUTH.md](docs/AUTH.md)).
+- **Triển khai:** Compose chỉ mở cổng trên `127.0.0.1`; truy cập từ Internet đi qua Cloudflare Tunnel tới máy cá nhân, nên web chỉ hoạt động khi máy và Docker đang chạy. Bản deploy thử nghiệm tắt giới hạn khách và không có CAPTCHA ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)).
 - **Giấy phép:** mã nguồn theo MIT (`pyproject.toml`); nội dung tài liệu y khoa thuộc bản quyền của từng nhà xuất bản gốc.
 
 | Tài liệu | Nội dung |
@@ -456,4 +460,5 @@ acne-agent-system/
 | [docs/SAFETY.md](docs/SAFETY.md) | Luật an toàn lâm sàng |
 | [docs/OPERATIONS.md](docs/OPERATIONS.md) | Kiểm tra, vận hành Docker, giám sát Langfuse |
 | [docs/AUTH.md](docs/AUTH.md) | Đăng nhập Google, phân quyền, chế độ khách |
+| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Kế hoạch và quy trình deploy công khai qua Cloudflare Tunnel |
 | [evaluation/README.md](evaluation/README.md) | Bộ đánh giá, chỉ số và cách chạy |
