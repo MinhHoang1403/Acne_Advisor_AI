@@ -131,7 +131,7 @@ def test_parse_cors_origins_defaults_and_dedupes():
 
 
 def test_used_retrieval_reflects_actual_runtime_path():
-    from src.api.app import _used_retrieval
+    from src.api.chat_routes import _used_retrieval
 
     assert _used_retrieval({"retrieval_attempt": 1, "retrieval_status": "ok"}, True) is True
     assert _used_retrieval({"cache_hit": True, "retrieval_status": "ok"}, True) is False
@@ -284,9 +284,9 @@ async def test_chat_metadata_exposes_requested_and_actual_model(monkeypatch):
     async def fake_persist_chat_to_db(**kwargs):
         return None
 
-    monkeypatch.setattr("src.api.app.run_clinical_agent", fake_run_clinical_agent)
+    monkeypatch.setattr("src.api.chat_routes.run_clinical_agent", fake_run_clinical_agent)
     monkeypatch.setenv("API_DEBUG_METADATA", "true")
-    monkeypatch.setattr("src.api.app._persist_chat_to_db", fake_persist_chat_to_db)
+    monkeypatch.setattr("src.api.chat_routes._persist_chat_to_db", fake_persist_chat_to_db)
 
     async with AsyncClient(
         transport=ASGITransport(app=app), base_url="http://test"
@@ -367,8 +367,8 @@ async def test_chat_metadata_preserves_non_generation_reason_without_fake_model(
     async def fake_persist_chat_to_db(**kwargs):
         persisted_metadata.append(kwargs["db_metadata"])
 
-    monkeypatch.setattr("src.api.app.run_clinical_agent", fake_run_clinical_agent)
-    monkeypatch.setattr("src.api.app._persist_chat_to_db", fake_persist_chat_to_db)
+    monkeypatch.setattr("src.api.chat_routes.run_clinical_agent", fake_run_clinical_agent)
+    monkeypatch.setattr("src.api.chat_routes._persist_chat_to_db", fake_persist_chat_to_db)
 
     async with AsyncClient(
         transport=ASGITransport(app=app), base_url="http://test"
@@ -444,8 +444,8 @@ async def test_chat_creates_and_propagates_canonical_request_id(monkeypatch, tmp
     async def fake_persist_chat_to_db(**kwargs):
         captured_db.update(kwargs)
 
-    monkeypatch.setattr("src.api.app.run_clinical_agent", fake_run_clinical_agent)
-    monkeypatch.setattr("src.api.app._persist_chat_to_db", fake_persist_chat_to_db)
+    monkeypatch.setattr("src.api.chat_routes.run_clinical_agent", fake_run_clinical_agent)
+    monkeypatch.setattr("src.api.chat_routes._persist_chat_to_db", fake_persist_chat_to_db)
     exported_events: list = []
 
     def capture_export(event, handle=None):
@@ -509,8 +509,8 @@ async def test_observability_sink_failure_does_not_fail_chat(monkeypatch, tmp_pa
     def broken_export(*_args, **_kwargs):
         raise OSError("sink unavailable")
 
-    monkeypatch.setattr("src.api.app.run_clinical_agent", fake_run_clinical_agent)
-    monkeypatch.setattr("src.api.app._persist_chat_to_db", fake_persist_chat_to_db)
+    monkeypatch.setattr("src.api.chat_routes.run_clinical_agent", fake_run_clinical_agent)
+    monkeypatch.setattr("src.api.chat_routes._persist_chat_to_db", fake_persist_chat_to_db)
     monkeypatch.setattr(
         "src.observability.trace_exporter.export_event_to_langfuse",
         broken_export,
@@ -573,9 +573,9 @@ async def test_chat_prefers_client_history_and_uses_recent_db_fallback(monkeypat
     async def fake_persist_chat_to_db(**kwargs):
         return None
 
-    monkeypatch.setattr("src.api.app.run_clinical_agent", fake_run_clinical_agent)
-    monkeypatch.setattr("src.api.app._load_recent_history_from_db", fake_load_recent_history)
-    monkeypatch.setattr("src.api.app._persist_chat_to_db", fake_persist_chat_to_db)
+    monkeypatch.setattr("src.api.chat_routes.run_clinical_agent", fake_run_clinical_agent)
+    monkeypatch.setattr("src.api.chat_routes._load_recent_history_from_db", fake_load_recent_history)
+    monkeypatch.setattr("src.api.chat_routes._persist_chat_to_db", fake_persist_chat_to_db)
 
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         with_client = await client.post(

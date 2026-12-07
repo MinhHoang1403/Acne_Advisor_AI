@@ -231,12 +231,15 @@ version; it performs no semantic lookup.
 
 ## Application Boundary
 
-`src/api/app.py::chat_endpoint` (`POST /chat`) and `chat_stream_endpoint`
+`src/api/chat_routes.py::chat_endpoint` (`POST /chat`) and `chat_stream_endpoint`
 (`POST /chat/stream` SSE) are the primary HTTP entrypoints and call
 `src/agent/graph.py::run_clinical_agent` directly through a shared turn-locking
 execution helper. Retrieval, context packing, prompt assembly, and provider
 dispatch remain internal Python calls; there is no separate project-internal
-context service.
+context service. `src/api/app.py` only builds the FastAPI app (CORS, lifecycle,
+`/live`, `/ready`, `/health`, `/models`, diagnostic `/retrieve`) and mounts the
+routers: `chat_routes` (chat turns), `session_routes` (chat history),
+`auth_routes` (Google login) and `admin_routes` (admin console).
 
 The React client starts at `src/frontend/src/main.jsx`. `App.jsx::sendQuestion`
 calls `chatApi.js::streamChatMessage` (falling back seamlessly to `sendChatMessage`

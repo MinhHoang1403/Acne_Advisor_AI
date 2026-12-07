@@ -199,7 +199,6 @@ test('main top header is removed and stable status lives in the top-right badge'
   const connectionState = readSource('../utils/connectionState.js');
   const styles = readSource('../styles.css');
   const layoutStyles = styles.slice(styles.indexOf('Empty state, brand, fallback popover, and title'));
-  const messageStyles = styles.slice(styles.indexOf('Composer focus and message hierarchy'));
 
   assert.doesNotMatch(chatWindow, /<header className="chat-header">/);
   assert.doesNotMatch(sidebar, /Backend sẵn sàng/);
@@ -211,7 +210,6 @@ test('main top header is removed and stable status lives in the top-right badge'
   assert.match(statusBadge, /compactConnectionLabel/);
   assert.match(app, /<ConnectionStatus connectionState=/);
   assert.doesNotMatch(sidebar, /sidebar-footer/);
-  assert.match(sidebar, /!isConnectionPending/);
   assert.match(styles, /\.connection-status\s*{[^}]*position: fixed;[^}]*right: 16px;/s);
   assert.match(sidebar, /Acne Advisor AI/);
   assert.doesNotMatch(sidebar, /sidebar-brand-mark/);
@@ -221,7 +219,9 @@ test('main top header is removed and stable status lives in the top-right badge'
   assert.match(layoutStyles, /\.sidebar-title\s*{[^}]*font-size: 20px;[^}]*font-weight: 650;/s);
   assert.match(styles, /\.sidebar-reopen-btn/);
   assert.match(styles, /\.sidebar-brand-mark,[\s\S]*?display: none;/);
-  assert.match(messageStyles, /\.sidebar-offline-banner-checking,[\s\S]*?display: none;/);
+  // Ô báo trong sidebar chỉ dành cho lúc mất kết nối; "kết nối hạn chế" chỉ hiện ở nút trạng thái.
+  assert.match(sidebar, /showConnectionBanner = connectionState === 'disconnected'/);
+  assert.doesNotMatch(styles, /sidebar-offline-banner-(checking|recovering|degraded)/);
 });
 
 test('narrow composer keeps a compact row layout and the guest quota sits under the composer', () => {

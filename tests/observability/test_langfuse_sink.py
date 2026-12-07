@@ -474,6 +474,7 @@ async def test_langfuse_export_failure_does_not_change_chat_response(
     from httpx import ASGITransport, AsyncClient
 
     from src.api import app as app_module
+    from src.api import chat_routes
 
     class FailingObservation(FakeObservation):
         def update(self, **_kwargs: Any) -> FakeObservation:
@@ -499,14 +500,14 @@ async def test_langfuse_export_failure_does_not_change_chat_response(
         return None
 
     sink = LangfuseSink(settings, FailingClient())
-    monkeypatch.setattr(app_module, "run_clinical_agent", fake_agent)
-    monkeypatch.setattr(app_module, "_persist_chat_to_db", skip_persist)
+    monkeypatch.setattr(chat_routes, "run_clinical_agent", fake_agent)
+    monkeypatch.setattr(chat_routes, "_persist_chat_to_db", skip_persist)
     monkeypatch.setenv("OBSERVABILITY_ENABLED", "true")
     monkeypatch.setenv("LANGFUSE_ENABLED", "true")
     monkeypatch.setenv("LANGFUSE_BASE_URL", settings.base_url)
     monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", settings.public_key)
     monkeypatch.setenv("LANGFUSE_SECRET_KEY", settings.secret_key)
-    monkeypatch.setattr(app_module, "begin_langfuse_request", sink.begin_request)
+    monkeypatch.setattr(chat_routes, "begin_langfuse_request", sink.begin_request)
 
     async with AsyncClient(
         transport=ASGITransport(app=app_module.app), base_url="http://test"

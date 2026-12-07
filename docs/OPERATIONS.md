@@ -356,10 +356,32 @@ exception messages. Export failures fail open and never change the response.
 
 The effective fingerprint is reported in chat metadata and Langfuse; it
 depends on the active knowledge build and runtime configuration. Do not copy a
-digest from an older report into configuration. The immutable historical formal evaluation artifact
-records fingerprint `f93ad3e8dfb2c39f403b0794` and build
-`94d613bc9b33628de3ef`; it must not be presented as the current system. Never
-hard-code either digest or remove manifest fields to force equality.
+digest from an older report into configuration. The official final evaluation
+(`evaluation/results/`) records fingerprint `a5671c8fe523a4c55781d5a0` and build
+`7f5511b8dda3979a5552`. Never hard-code either digest or remove manifest fields
+to force equality.
+
+Because the fingerprint is assembled from hand-maintained version strings,
+`tests/test_answer_source_lock.py` also hashes the answer-path sources
+(`src/agent`, `src/retrieval`, `src/knowledge`, `src/quality`, `src/cache`,
+`src/integrations`, `src/resilience`, `src/observability/versioning.py`) and
+compares them with `data/answer_source_lock.json`. After editing those files,
+bump the relevant version if answer behaviour changed, then run
+`python scripts/lock_answer_sources.py` and commit the updated lock.
+
+### Đo thời gian tới chữ đầu tiên (TTFT)
+
+Mỗi lượt `POST /chat/stream` thành công ghi một dòng log:
+`Chat stream timing request_id=… first_answer_token_ms=… total_ms=…`, tính từ lúc backend
+nhận request tới lúc gửi mảnh câu trả lời đầu tiên (`none` khi không có mảnh nào, ví dụ
+cache hit hoặc luật an toàn). Xem: `docker compose logs backend | Select-String "Chat stream timing"`.
+
+Đo thật ngày 2026-12-07 qua `https://acneadvisorai.xyz` (Gemini 3.5 Flash-Lite, bỏ qua
+cache, 4 câu sinh trả lời thành công): TTFT phía server 7,0–10,0 s, phía client 7,2–10,2 s
+(trung vị 8,5 s); toàn bộ câu trả lời xong sau 7,8–11,7 s. Phần lớn thời gian nằm trước chữ
+đầu tiên (quyết định → truy xuất → rerank → quyết định lần 2 → bắt đầu sinh). Đây là số đo
+nhỏ (n = 4) trên Gemini Free Tier, chỉ dùng để mô tả, không phải benchmark.
+
 
 Readiness reports provider/model configuration separately from an actual
 generation probe. `generation_probed=false` is truthful evidence that no probe

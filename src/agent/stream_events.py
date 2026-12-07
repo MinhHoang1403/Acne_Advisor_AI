@@ -7,9 +7,10 @@ Thiết kế phi xâm lấn (non-invasive):
   đồng bộ của request để đẩy tức thì:
   1. Tiến độ từng chặng xử lý (``stage``): kiểm tra an toàn, truy xuất 3 kênh, chấm điểm,
      tổng hợp câu trả lời, đối chiếu trích dẫn.
-  2. Từng cụm từ sinh trực tiếp từ LLM (``delta``) giúp giảm thời gian chờ chữ đầu tiên
-     (TTFT) từ ~12 giây xuống còn ~3–4 giây, trong khi chặng ``complete`` cuối cùng vẫn
-     đảm bảo câu trả lời đã qua ``answer_verifier`` kiểm duyệt đầy đủ.
+  2. Từng cụm từ sinh trực tiếp từ LLM (``delta``) để chữ hiện dần thay vì chờ cả câu
+     trả lời, trong khi chặng ``complete`` cuối cùng vẫn đảm bảo câu trả lời đã qua
+     ``answer_verifier`` kiểm duyệt đầy đủ. Thời gian tới chữ đầu tiên (TTFT) đo thật
+     được ghi ở log ``Chat stream timing`` (xem docs/OPERATIONS.md).
 """
 
 from __future__ import annotations
