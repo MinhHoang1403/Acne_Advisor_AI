@@ -60,9 +60,11 @@ Căn cứ:
    hoặc dò luồng OAuth.
 
 Giới hạn còn lại (đã chấp nhận): người đổi IP liên tục (VPN/proxy xoay vòng) kết hợp xóa
-cookie vẫn có thể hỏi thêm. Khi deploy công khai nên bổ sung CAPTCHA (ví dụ Cloudflare
-Turnstile/reCAPTCHA) ở bước cấp cookie khách. Khi chạy local, mọi khách chung một IP nên
-hạn mức IP là tổng cho cả máy.
+cookie vẫn có thể hỏi thêm. Deploy rộng cho người lạ nên bổ sung CAPTCHA (ví dụ Cloudflare
+Turnstile) ở bước cấp cookie khách; bản deploy thử nghiệm hiện tại chủ động không dùng CAPTCHA
+và tắt giới hạn khách ([DEPLOYMENT.md](DEPLOYMENT.md)). Khi chạy local, mọi khách chung một IP
+nên hạn mức IP là tổng cho cả máy; qua Cloudflare Tunnel, Nginx lấy IP thật từ
+`CF-Connecting-IP` nên hạn mức IP tính riêng cho từng người.
 
 ## 5. Chuyển đoạn chat khách vào tài khoản
 
@@ -85,6 +87,7 @@ của trình duyệt đó rồi xóa khỏi Redis. Reload trang tạo đoạn ch
    - **Authorized redirect URIs** (khớp tuyệt đối, kể cả cổng và không có `/` cuối):
      - Docker Compose: `http://localhost:8088/api/auth/google/callback`
      - Vite dev (`scripts/start_local_dev.ps1`): `http://localhost:5173/api/auth/google/callback`
+     - Domain công khai: `https://acneadvisorai.xyz/api/auth/google/callback` ([DEPLOYMENT.md](DEPLOYMENT.md))
    - Authorized JavaScript origins: không bắt buộc (luồng chạy phía server).
 4. Sao chép **Client ID** và **Client secret** vào `.env` (không commit):
 
@@ -114,17 +117,24 @@ của trình duyệt đó rồi xóa khỏi Redis. Reload trang tạo đoạn ch
    .\.venv\Scripts\python.exe scripts\init_chat_schema.py --assign-legacy-to ban@gmail.com
    ```
 
-Khi deploy công khai: dùng HTTPS, đổi redirect URI sang domain thật, đặt
-`AUTH_PUBLIC_ORIGINS` và `CORS_ALLOW_ORIGINS` đúng domain, giữ `AUTH_COOKIE_SECURE=true`,
-và đưa ứng dụng OAuth sang trạng thái **In production** trên Google.
+**Một backend, nhiều domain:** `GOOGLE_OAUTH_REDIRECT_URIS` (phân cách bằng dấu phẩy) bổ sung
+URI cho domain công khai. Khi bắt đầu đăng nhập, backend chọn URI có host trùng header `Host`
+(không khớp thì dùng `GOOGLE_OAUTH_REDIRECT_URI`), lưu URI vào cookie OAuth đã ký và dùng lại
+đúng URI đó khi đổi code lấy token, như RFC 6749 §4.1.3 yêu cầu. Nhờ vậy cùng một `.env` đăng
+nhập được ở cả `http://localhost:8088` và `https://acneadvisorai.xyz`.
+
+Bản deploy thử nghiệm hiện tại ([DEPLOYMENT.md](DEPLOYMENT.md)) giữ OAuth ở chế độ **Testing**
+và thêm email từng người thử vào *Test users*. Deploy rộng hơn cần đưa ứng dụng OAuth sang
+**In production** trên Google.
 
 ## 7. Biến môi trường
 
 | Biến | Mặc định | Ý nghĩa |
 | --- | --- | --- |
 | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GOOGLE_OAUTH_REDIRECT_URI` | trống | Thông tin OAuth client; thiếu thì nút Đăng nhập bị vô hiệu hóa. |
+| `GOOGLE_OAUTH_REDIRECT_URIS` | trống | Redirect URI bổ sung (phân cách bằng dấu phẩy), chọn theo `Host` của request. |
 | `AUTH_SECRET_KEY` | trống | Khóa HMAC cho cookie OAuth tạm và băm IP (≥ 32 ký tự). |
-| `AUTH_PUBLIC_ORIGINS` | trống | Origin frontend được phép khi kiểm tra `Origin` (cộng thêm `CORS_ALLOW_ORIGINS`). |
+| `AUTH_PUBLIC_ORIGINS` | trống | Origin frontend được phép khi kiểm tra `Origin` (cộng thêm `CORS_ALLOW_ORIGINS`); khi deploy thêm `https://acneadvisorai.xyz`. |
 | `AUTH_COOKIE_SECURE` | `true` | Cookie `Secure` + tiền tố `__Host-`. |
 | `AUTH_SESSION_TTL_HOURS` | `168` | Thời hạn phiên đăng nhập. |
 | `AUTH_POST_LOGIN_REDIRECT` | `/` | Đường dẫn tương đối sau đăng nhập (chặn open redirect). |
@@ -159,9 +169,10 @@ và đưa ứng dụng OAuth sang trạng thái **In production** trên Google.
 | --- | --- | --- |
 | **Admin chính** | Email trùng `ADMIN_OWNER_EMAIL` (Google đã xác minh email) | Bổ nhiệm/gỡ admin phụ, xóa tài khoản thường, nạp/sửa/xóa tài liệu đã nạp. Không ai đổi quyền hay xóa được tài khoản này. |
 | **Admin phụ** | Cột `app_users.role = 'admin'`, do admin chính bổ nhiệm | Xóa tài khoản thường, nạp thêm tài liệu. |
-| **Người dùng** | Mặc định | Chỉ chat. |
+| **Người dùng** | Mặc định | Chỉ chat bằng model Gemini. |
 
 - Vai trò tính ở server trên mỗi request từ cookie phiên; giao diện chỉ ẩn/hiện nút.
+- Model cục bộ (Ollama/Qwen) chỉ dành cho admin chính và admin phụ: `GET /models` chỉ liệt kê nó cho admin, `POST /chat` và `/chat/stream` với `llm_provider=ollama` từ khách hoặc người dùng thường trả `403 model_not_allowed` (kiểm tra trước khi trừ lượt khách). Lý do: một câu trả lời Qwen chiếm GPU khoảng 90–100 s.
 - Không ai tự đổi quyền hoặc tự xóa chính mình; admin phụ phải được gỡ quyền trước khi bị xóa.
 - Xóa tài khoản xóa tin nhắn, đoạn chat, phiên đăng nhập rồi bản ghi tài khoản trong **một transaction**: cookie cũ mất hiệu lực ngay, lần đăng nhập Google sau tạo tài khoản mới trống.
 - Giao diện: menu bánh răng → **Quản trị hệ thống**; tài khoản admin có tag nhỏ "Admin" cạnh tên.

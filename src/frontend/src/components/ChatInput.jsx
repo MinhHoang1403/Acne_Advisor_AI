@@ -12,6 +12,7 @@ export default function ChatInput({
   modelConfig: externalModelConfig = null,
   onModelConfigChange: externalOnModelConfigChange = null,
   backendOnline = true,
+  modelCatalogKey = 'guest',
   disabled = false,
   footnote = null,
 }) {
@@ -83,7 +84,9 @@ export default function ChatInput({
               className={`chat-textarea ${isOverLimit ? 'chat-textarea-error' : ''}`}
               rows="1"
             />
+            {/* key đổi khi đăng nhập/đăng xuất/đổi vai trò → tải lại danh sách model theo quyền. */}
             <ModelSelector
+              key={modelCatalogKey}
               onModelConfigChange={handleModelConfigChange}
               backendOnline={backendOnline}
             />

@@ -251,8 +251,12 @@ async def logout(request: Request):
 
 
 @router.get("/google/login")
-async def google_login(claim_session: Optional[str] = None):
-    """Tạo state/nonce/PKCE, lưu trong cookie ký HMAC rồi chuyển sang Google."""
+async def google_login(request: Request, claim_session: Optional[str] = None):
+    """Tạo state/nonce/PKCE, lưu trong cookie ký HMAC rồi chuyển sang Google.
+
+    Redirect URI được chọn theo domain người dùng đang truy cập (localhost hoặc domain
+    công khai) để cookie phiên được đặt đúng domain đó.
+    """
 
     settings = get_auth_settings()
     if not settings.google_configured:
@@ -261,12 +265,15 @@ async def google_login(claim_session: Optional[str] = None):
     nonce = secrets.token_urlsafe(32)
     verifier, challenge = pkce_pair()
     claim = claim_session if valid_session_id(claim_session) else None
+    redirect_uri = settings.redirect_uri_for_host(request.headers.get("host"))
     signed = sign_payload(
         settings.secret_key,
-        {"state": state, "nonce": nonce, "verifier": verifier, "claim": claim},
+        {"state": state, "nonce": nonce, "verifier": verifier, "claim": claim, "redirect_uri": redirect_uri},
         settings.oauth_state_ttl_seconds,
     )
-    url = google_oidc.build_authorization_url(settings, state=state, nonce=nonce, code_challenge=challenge)
+    url = google_oidc.build_authorization_url(
+        settings, state=state, nonce=nonce, code_challenge=challenge, redirect_uri=redirect_uri
+    )
     response = RedirectResponse(url, status_code=303)
     response.headers["Cache-Control"] = "no-store"
     _set_cookie(response, settings, OAUTH_COOKIE, signed, settings.oauth_state_ttl_seconds)
@@ -296,8 +303,16 @@ async def google_callback(
     if not settings.google_configured:
         return fail("not_configured")
 
+    # Dùng lại đúng redirect URI của bước login (nằm trong cookie đã ký); URI không còn
+    # trong danh sách cấu hình thì quay về mặc định.
+    redirect_uri = str(pending.get("redirect_uri") or "")
+    if not settings.is_allowed_redirect_uri(redirect_uri):
+        redirect_uri = settings.google_redirect_uri
+
     try:
-        tokens = await google_oidc.exchange_code_for_tokens(settings, code=code, code_verifier=str(pending["verifier"]))
+        tokens = await google_oidc.exchange_code_for_tokens(
+            settings, code=code, code_verifier=str(pending["verifier"]), redirect_uri=redirect_uri
+        )
         claims = await google_oidc.verify_id_token(settings, tokens["id_token"], expected_nonce=str(pending["nonce"]))
     except google_oidc.GoogleAuthError as exc:
         logger.warning("Google sign-in rejected: reason=%s", exc.code)

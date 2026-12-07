@@ -45,10 +45,12 @@ class GoogleAuthError(Exception):
         self.code = code
 
 
-def build_authorization_url(settings: AuthSettings, *, state: str, nonce: str, code_challenge: str) -> str:
+def build_authorization_url(
+    settings: AuthSettings, *, state: str, nonce: str, code_challenge: str, redirect_uri: str
+) -> str:
     params = {
         "client_id": settings.google_client_id,
-        "redirect_uri": settings.google_redirect_uri,
+        "redirect_uri": redirect_uri,
         "response_type": "code",
         "scope": GOOGLE_SCOPES,
         "state": state,
@@ -60,14 +62,19 @@ def build_authorization_url(settings: AuthSettings, *, state: str, nonce: str, c
     return f"{GOOGLE_AUTHORIZATION_ENDPOINT}?{urlencode(params)}"
 
 
-async def exchange_code_for_tokens(settings: AuthSettings, *, code: str, code_verifier: str) -> dict[str, Any]:
-    """Gọi token endpoint của Google; không log response vì chứa token."""
+async def exchange_code_for_tokens(
+    settings: AuthSettings, *, code: str, code_verifier: str, redirect_uri: str
+) -> dict[str, Any]:
+    """Gọi token endpoint của Google; không log response vì chứa token.
+
+    ``redirect_uri`` phải trùng đúng giá trị đã gửi ở bước authorization (RFC 6749, mục 4.1.3).
+    """
 
     data = {
         "code": code,
         "client_id": settings.google_client_id,
         "client_secret": settings.google_client_secret,
-        "redirect_uri": settings.google_redirect_uri,
+        "redirect_uri": redirect_uri,
         "grant_type": "authorization_code",
         "code_verifier": code_verifier,
     }

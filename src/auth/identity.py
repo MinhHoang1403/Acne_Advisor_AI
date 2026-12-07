@@ -207,6 +207,42 @@ async def require_admin(request: Request) -> Principal:
     return principal
 
 
+# Provider chạy trên GPU của máy chủ (Ollama). Khi web mở ra Internet, một yêu cầu
+# Qwen3 8B chiếm GPU khoảng 90–100 giây; nếu ai cũng chọn được thì người sau phải chờ
+# rất lâu. Vì vậy chỉ admin được chọn trực tiếp; chuỗi dự phòng phía server
+# (Gemini chính → Gemini dự phòng → Ollama) vẫn giữ nguyên cho mọi người.
+LOCAL_MODEL_PROVIDERS = frozenset({"ollama", "local"})
+
+
+def can_use_local_models(principal: Optional[Principal]) -> bool:
+    """Chỉ tài khoản admin chính hoặc admin phụ được chọn model cục bộ."""
+
+    return bool(
+        principal is not None
+        and principal.kind == "user"
+        and user_role(principal.user) in {"owner", "admin"}
+    )
+
+
+def ensure_model_allowed(principal: Optional[Principal], provider: Optional[str]) -> None:
+    """Chặn ở server việc tự gửi ``llm_provider`` cục bộ khi không phải admin."""
+
+    if str(provider or "").strip().lower() in LOCAL_MODEL_PROVIDERS and not can_use_local_models(principal):
+        raise HTTPException(
+            status_code=403,
+            detail={"code": "model_not_allowed", "message": "Model này chỉ dành cho quản trị viên."},
+        )
+
+
+async def get_optional_principal(request: Request) -> Optional[Principal]:
+    """Người gọi nếu có cookie hợp lệ; ``None`` khi chưa có hoặc DB tạm lỗi (không chặn request)."""
+
+    try:
+        return await load_principal(request)
+    except HTTPException:
+        return None
+
+
 async def require_owner(request: Request) -> Principal:
     """Dependency cho thao tác chỉ admin chính được làm (bổ nhiệm / gỡ admin phụ)."""
 

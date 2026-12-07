@@ -200,7 +200,12 @@ async def test_models_exposes_current_qwen3_8b_default(monkeypatch):
     async with AsyncClient(
         transport=ASGITransport(app=app), base_url="http://test"
     ) as client:
+        anonymous = await client.get("/models")
+        # Model cục bộ chỉ trả cho admin (xem test quyền trong test_auth_and_ownership).
+        monkeypatch.setattr("src.api.app.can_use_local_models", lambda principal: True)
         response = await client.get("/models")
+
+    assert {item["provider"] for item in anonymous.json()["models"]} == {"gemini"}
 
     assert response.status_code == 200
     models = response.json()["models"]

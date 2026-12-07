@@ -18,12 +18,17 @@ test('model picker has no fallback option and always lets the server fall back',
   assert.match(chatInput, /onSubmit\(message, modelConfig\)/);
 });
 
-test('model picker hides the server-only fallback model and offline models', () => {
+test('model picker lists every available model the server returns and hides offline ones', () => {
   const modelSelector = readSource('./ModelSelector.jsx');
+  const chatInput = readSource('./ChatInput.jsx');
 
-  assert.match(modelSelector, /HIDDEN_MODEL_IDS = new Set\(\['gemini-3\.1-flash-lite'\]\)/);
-  assert.match(modelSelector, /m\.available && !HIDDEN_MODEL_IDS\.has\(modelId\(m\)\)/);
+  // Gemini 3.1 Flash-Lite chọn được lại; model local (Qwen) do server lọc theo quyền admin.
+  assert.doesNotMatch(modelSelector, /HIDDEN_MODEL_IDS/);
+  assert.match(modelSelector, /catalog\.filter\(\(m\) => m\.available\)/);
+  assert.match(modelSelector, /return 'Gemini 3\.1 Flash-Lite';/);
   assert.doesNotMatch(modelSelector, /Offline/);
+  // Đăng nhập/đăng xuất đổi key để tải lại danh sách model theo quyền mới.
+  assert.match(chatInput, /<ModelSelector\s+key=\{modelCatalogKey\}/);
 });
 
 test('model picker is a keyboard-operable listbox', () => {
