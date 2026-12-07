@@ -42,7 +42,7 @@ Trình duyệt ──HTTPS──► Cloudflare (acneadvisorai.xyz, TLS, chống 
 
 | Thành phần | Trạng thái |
 | --- | --- |
-| Domain | `acneadvisorai.xyz` mua tại **Porkbun** (tháng 12/2026, 1 năm), **đã tắt auto-renew**. Phải xác minh email chủ sở hữu trong 15 ngày; nên bật 2FA cho tài khoản Porkbun. |
+| Domain | `acneadvisorai.xyz` mua tại **Porkbun** (tháng 12/2026, 1 năm), **đã tắt auto-renew**. Đã xác minh email chủ sở hữu và bật 2FA cho tài khoản Porkbun (2026-12-07). |
 | DNS | Zone thêm vào Cloudflare (gói Free); nameserver ở Porkbun đã đổi sang 2 nameserver Cloudflare cấp. |
 | Zero Trust | Bật gói Free (cần phương thức thanh toán nhưng 0 USD). |
 | Tunnel | Tên `acne-advisor`, kiểu cloudflared. Published application route: `acneadvisorai.xyz` → `http://frontend:8080`. Trạng thái *Inactive* cho tới khi container `cloudflared` chạy. |
@@ -144,7 +144,7 @@ Xem log tunnel: `docker compose logs --tail 50 cloudflared`.
 - ~~Dán token tunnel vào `.env` (`CLOUDFLARE_TUNNEL_TOKEN`).~~ Đã xong 2026-12-07.
 - ~~Cập nhật OAuth client và *Test users* trên Google Cloud Console (Mục 6).~~ Đã xong 2026-12-07.
 - Bật Ollama trong *Task Manager → Startup apps* nếu muốn Qwen sẵn sàng sau khi khởi động máy.
-- Xác minh email chủ domain trên Porkbun trong 15 ngày; bật 2FA cho tài khoản Porkbun.
+- ~~Xác minh email chủ domain trên Porkbun trong 15 ngày; bật 2FA cho tài khoản Porkbun.~~ Đã xong 2026-12-07.
 - Trước ngày hết hạn domain (tháng 12/2027): gia hạn thủ công nếu còn dùng.
 
 ## 11. Kết quả triển khai (2026-12-07)
