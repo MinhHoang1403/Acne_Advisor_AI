@@ -11,6 +11,7 @@ from sqlalchemy import text
 from tests.api.chat_db import create_test_database
 
 api = importlib.import_module("src.api.app")
+chat_routes = importlib.import_module("src.api.chat_routes")
 
 
 @pytest.fixture
@@ -26,8 +27,8 @@ async def persisted_api(monkeypatch, tmp_path):
         calls.append(kwargs)
         return {"answer": f"Answer {len(calls)}", "actual_provider": "system", "sources": [], "is_in_domain": False}
 
-    monkeypatch.setattr(api, "_get_db_session", get_session)
-    monkeypatch.setattr(api, "run_clinical_agent", agent)
+    monkeypatch.setattr(chat_routes, "_get_db_session", get_session)
+    monkeypatch.setattr(chat_routes, "run_clinical_agent", agent)
     monkeypatch.setenv("OBSERVABILITY_ENABLED", "false")
     try:
         async with AsyncClient(transport=ASGITransport(app=api.app), base_url="http://test") as client:
@@ -48,7 +49,7 @@ async def test_abstention_does_not_present_related_retrieval_sources(persisted_a
             "vector_contexts": [{"source_id": "synthetic-related", "text": "Related only."}],
         }
 
-    monkeypatch.setattr(api, "run_clinical_agent", abstain)
+    monkeypatch.setattr(chat_routes, "run_clinical_agent", abstain)
     response = await client.post("/chat", json={"session_id": "gap", "message": "A question"})
     assert response.status_code == 200
     assert response.json()["sources"] == []
@@ -94,7 +95,7 @@ async def test_inflight_request_id_is_locked_across_sessions(persisted_api, monk
         await release.wait()
         return {"answer": "One answer", "actual_provider": "system", "is_in_domain": False}
 
-    monkeypatch.setattr(api, "run_clinical_agent", blocked_agent)
+    monkeypatch.setattr(chat_routes, "run_clinical_agent", blocked_agent)
     payload = {"request_id": str(uuid.uuid4()), "session_id": "one", "message": "A question"}
     task = asyncio.create_task(client.post("/chat", json=payload))
     await asyncio.wait_for(started.wait(), 5)
@@ -104,7 +105,7 @@ async def test_inflight_request_id_is_locked_across_sessions(persisted_api, monk
     finally:
         release.set()
         assert (await task).status_code == 200
-    assert payload["request_id"] not in api.active_request_ids
+    assert payload["request_id"] not in chat_routes.active_request_ids
 
 
 @pytest.mark.asyncio
@@ -129,7 +130,7 @@ async def test_stalled_optional_database_work_cannot_stall_chat(persisted_api, m
 def test_chat_history_rejects_roles_other_than_user_and_assistant() -> None:
     import pydantic
 
-    from src.api.app import ChatRequest
+    from src.api.schemas import ChatRequest
 
     ChatRequest(message="x", conversation_history=[{"role": "assistant", "content": "y"}])
     with pytest.raises(pydantic.ValidationError):

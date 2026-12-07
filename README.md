@@ -378,6 +378,8 @@ Pop-Location
 
 Chạy nhanh khi phát triển: `pytest -q` (bỏ test nặng đánh dấu `slow`) hoặc `pytest -q tests/retrieval` (một phân hệ).
 
+**Khóa mã nguồn đường trả lời:** `tests/test_answer_source_lock.py` so mã băm các thư mục quyết định câu trả lời (`src/agent`, `src/retrieval`, `src/knowledge`, `src/quality`, `src/cache`, `src/integrations`, `src/resilience`, `versioning.py`) với [`data/answer_source_lock.json`](data/answer_source_lock.json). Sửa các file này thì test báo lỗi cho tới khi bạn quyết định: đổi hành vi trả lời → đổi version trong `src/observability/versioning.py`; không đổi hành vi (comment, đổi tên nội bộ) → giữ version. Cả hai trường hợp đều chạy lại `python scripts/lock_answer_sources.py`. Nhờ vậy fingerprint luôn phản ánh đúng hệ thống đang chạy.
+
 ### Đánh giá định lượng
 
 ```powershell
@@ -395,7 +397,8 @@ Lệnh đầu chạy toàn bộ: thu thập câu trả lời, chấm RAGAS, đo 
 acne-agent-system/
 ├── src/
 │   ├── frontend/         # Giao diện React 19 / Vite
-│   ├── api/              # FastAPI app, schema, health preflight, endpoint đăng nhập và quản trị
+│   ├── api/              # FastAPI: app.py (khởi tạo, health, models), chat_routes.py (hỏi đáp/SSE),
+│   │                     # session_routes.py (lịch sử chat), auth_routes.py, admin_routes.py
 │   ├── auth/             # Google OpenID Connect, cookie phiên, CSRF, hạn mức khách, vai trò admin
 │   ├── agent/            # LangGraph 8 node, quyết định hành động, prompt, luật an toàn
 │   ├── retrieval/        # Dense + BM25 + Graph, RRF, BGE reranker, đóng gói ngữ cảnh
@@ -422,7 +425,7 @@ acne-agent-system/
 ```
 
 **Thứ tự đọc code của một lượt chat:**
-`src/frontend/src/App.jsx` → `src/frontend/src/api/chatApi.js` → `src/api/app.py` → `src/agent/graph.py` → `src/agent/nodes/workflow.py` → `src/retrieval/service.py` → `src/agent/nodes/reason.py`.
+`src/frontend/src/App.jsx` → `src/frontend/src/api/chatApi.js` → `src/api/chat_routes.py` → `src/agent/graph.py` → `src/agent/nodes/workflow.py` → `src/retrieval/service.py` → `src/agent/nodes/reason.py`.
 
 ---
 
@@ -449,6 +452,9 @@ acne-agent-system/
 
 - **Dữ liệu:** kho tri thức gồm 53 nguồn chọn lọc về mụn và chăm sóc da, không bao phủ toàn bộ chuyên ngành da liễu.
 - **Triển khai:** Compose chỉ mở cổng trên `127.0.0.1`; truy cập từ Internet đi qua Cloudflare Tunnel tới máy cá nhân, nên web chỉ hoạt động khi máy và Docker đang chạy. Bản deploy thử nghiệm tắt giới hạn khách và không có CAPTCHA ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)).
+- **Độ trễ:** mỗi câu hỏi gọi LLM trung bình 2,62 lần (quyết định → truy xuất → quyết định lần 2 → sinh). Đo thật qua domain ngày 2026-12-07: chữ đầu tiên hiện sau khoảng 7–10 s (n = 4, Gemini Free Tier; cách đo ở [docs/OPERATIONS.md](docs/OPERATIONS.md)).
+- **Quy mô:** backend chạy 1 worker; khóa chống gửi trùng và hàng đợi job quản trị nằm trong bộ nhớ của process, reranker BGE chiếm GPU trong cùng process. Phù hợp nhóm người dùng nhỏ trên một máy; muốn chạy nhiều worker phải chuyển khóa sang Redis và tách reranker ra dịch vụ riêng.
+- **Kênh Graph (Neo4j):** trong ablation, cấu hình không Graph (`dense_bm25_rerank`, Recall@3 0.738) và đầy đủ (`full`, 0.713) có khoảng tin cậy 95% chồng nhau, nên Graph **chưa tạo khác biệt có ý nghĩa thống kê** trên kho 965 đoạn; reranker mới là thành phần tăng Recall@3 rõ (0.600 → 0.738). Graph được giữ như kênh cấu trúc fail-open đã đo lường ([evaluation/results/REPORT.md](evaluation/results/REPORT.md)).
 - **Giấy phép:** mã nguồn theo MIT (`pyproject.toml`); nội dung tài liệu y khoa thuộc bản quyền của từng nhà xuất bản gốc.
 
 | Tài liệu | Nội dung |

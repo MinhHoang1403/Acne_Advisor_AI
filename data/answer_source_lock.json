@@ -1,0 +1,15 @@
+{
+  "pipeline_fingerprint": "a5671c8fe523a4c55781d5a0",
+  "source_digest": "f678f6ffd3789b9f857ec5500dcf017a02fceb21b921ce8d3231f18a5d6274d2",
+  "source_roots": [
+    "src/agent",
+    "src/retrieval",
+    "src/knowledge",
+    "src/quality",
+    "src/cache",
+    "src/integrations",
+    "src/resilience",
+    "src/observability/versioning.py"
+  ],
+  "file_count": 58
+}

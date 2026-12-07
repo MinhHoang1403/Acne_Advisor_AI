@@ -1,9 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import {
-  PENDING_CONNECTION_STATES,
-  compactConnectionLabel,
-  resolveConnectionState,
-} from '../utils/connectionState.js';
+import { resolveConnectionState } from '../utils/connectionState.js';
 
 // Chiều cao menu 3 chấm (3 mục + vạch ngăn) kèm khoảng hở, dùng để quyết định mở lên hay xuống.
 const SESSION_MENU_HEIGHT = 150;
@@ -197,15 +193,11 @@ export default function Sidebar({
     .sort((a, b) => b.updatedAt - a.updatedAt);
   const hasVisibleStoredSessions = sessions.some((s) => !s.hidden);
   const connectionState = resolveConnectionState(connectionStatus, backendOnline);
-  const isConnectionPending = PENDING_CONNECTION_STATES.has(connectionState);
-  const showConnectionBanner = connectionState !== 'connected' && !isConnectionPending;
-  const connectionBannerClass = `sidebar-offline-banner sidebar-offline-banner-${connectionState}`;
-  const compactStatusLabel = compactConnectionLabel(connectionState);
+  // Chỉ hiện ô báo khi mất kết nối hẳn (kèm nút xóa lịch sử cục bộ). Trạng thái đang
+  // kiểm tra hay "kết nối hạn chế" đã có nút trạng thái gọn ở góc màn hình (ConnectionStatus).
+  const showConnectionBanner = connectionState === 'disconnected';
   const connectionMessage =
-    (isConnectionPending ? compactStatusLabel : connectionStatus?.message) ||
-    (backendOnline
-      ? 'Backend đã kết nối.'
-      : 'Đang dùng lịch sử cục bộ vì chưa kết nối backend.');
+    connectionStatus?.message || 'Đang dùng lịch sử cục bộ vì chưa kết nối backend.';
 
   useEffect(() => {
     if (!historyMenuOpen && !menuOpenForId) return;
@@ -506,7 +498,7 @@ export default function Sidebar({
 
       {/* Offline banner */}
       {showConnectionBanner && (
-        <div className={connectionBannerClass}>
+        <div className="sidebar-offline-banner">
           <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path
               strokeLinecap="round"
@@ -516,7 +508,7 @@ export default function Sidebar({
             />
           </svg>
           <span>{connectionMessage}</span>
-          {connectionState === 'disconnected' && onClearLocalHistory && (
+          {onClearLocalHistory && (
             <button
               type="button"
               className="sidebar-offline-clear"

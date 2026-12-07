@@ -8,8 +8,9 @@ dùng tên tiếng Anh như trong code.
 
 1. Frontend gửi `POST /chat/stream` (SSE thời gian thực, tự fallback sang `POST /chat`) qua
    [`src/frontend/src/api/chatApi.js`](../src/frontend/src/api/chatApi.js).
-2. [`src/api/app.py`](../src/api/app.py) kiểm input, gọi LangGraph Agent và map lỗi
-   runtime sang HTTP/SSE response.
+2. [`src/api/chat_routes.py`](../src/api/chat_routes.py) kiểm input, khóa chống gửi trùng, gọi
+   LangGraph Agent và map lỗi runtime sang HTTP/SSE response. [`src/api/app.py`](../src/api/app.py)
+   chỉ khởi tạo app, health/models và gắn các router.
 3. [`src/agent/graph.py`](../src/agent/graph.py) chạy workflow tám node với một
    deadline dùng chung.
 4. [`src/agent/action_decision.py`](../src/agent/action_decision.py) yêu cầu model
@@ -42,9 +43,9 @@ dùng tên tiếng Anh như trong code.
 | Structural & Lexical Graph | `src/knowledge/`, `src/retrieval/graph_retriever.py`, Neo4j | EntityCards (32 nút chuẩn) + đồ thị từ vựng/lâm sàng 965 đoạn đồng bộ 1-1 từ Qdrant (fail-open) | Không dùng metadata rời chưa kiểm chứng làm bằng chứng y khoa |
 | Auth & phân quyền | `src/auth/`, `src/api/auth_routes.py`, `repositories/auth.py` | Đăng nhập Google OIDC, cookie phiên, CSRF, hạn mức khách, vai trò owner/admin/user | Không lưu mật khẩu; không tin vai trò do client gửi |
 | Trang quản trị | `src/api/admin_routes.py`, `src/ingestion/library.py` | Quản lý tài khoản; nạp/sửa/xóa tài liệu bằng job nền: build kho mới, kiểm tra rồi mới chuyển, lỗi thì khôi phục kho cũ | Không cho sửa/xóa tài liệu gốc; không đổi build khi kiểm tra thất bại |
-| API | `src/api/app.py` | HTTP validation, orchestration boundary, response metadata | Không sở hữu retrieval/generation algorithms |
+| API | `src/api/app.py` (khởi tạo, health, models), `chat_routes.py` (hỏi đáp, SSE, lưu lịch sử), `session_routes.py` (đọc/đổi tên/ẩn/xóa đoạn chat) | HTTP validation, orchestration boundary, response metadata | Không sở hữu retrieval/generation algorithms |
 | Frontend | `src/frontend/src/App.jsx`, `api/chatApi.js`, `api/adminApi.js`, `components/` (gồm `AdminConsole.jsx`, `KnowledgeLibrary.jsx`) | Session UI, request lifecycle và rendering | Không đánh giá safety/evidence |
-| Operator scripts | `scripts/check_reproducible_environment.py`, `init_*`, `knowledge_build.py`, `sync_knowledge_graph.py`, `clear_redis_cache.py` | Kiểm tra môi trường, khởi tạo schema, build tri thức | Chỉ thay đổi dữ liệu khi script init/build được gọi rõ ràng |
+| Operator scripts | `scripts/check_reproducible_environment.py`, `init_*`, `knowledge_build.py`, `sync_knowledge_graph.py`, `clear_redis_cache.py`, `lock_answer_sources.py` | Kiểm tra môi trường, khởi tạo schema, build tri thức | Chỉ thay đổi dữ liệu khi script init/build được gọi rõ ràng |
 
 ## Knowledge preparation và indexing
 
@@ -230,7 +231,7 @@ message ID để tránh insert lặp; transaction commit/rollback thuộc sessio
 | Đổi exact cache identity | `src/cache/exact_cache.py` | versioning, cache nodes, Redis inspection |
 | Đổi retry/timeout | `src/resilience/` | provider adapter, total deadline tests |
 | Đổi chunking | `src/ingestion/chunking.py` | build identity, provenance, reindex plan |
-| Đổi API contract | `src/api/app.py` | Pydantic models, frontend `chatApi.js` |
+| Đổi API contract | `src/api/schemas.py`, `chat_routes.py`, `session_routes.py` | Pydantic models, frontend `chatApi.js` |
 | Đổi chat persistence | `src/database/repositories/chat_history.py` | schema initializer, API endpoints |
 | Đổi frontend request lifecycle | `src/frontend/src/App.jsx` | connectivity, chat API tests |
 

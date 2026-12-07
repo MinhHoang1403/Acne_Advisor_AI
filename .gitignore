@@ -114,6 +114,7 @@ data/cache/
 
 !data/method_sources.json
 !data/knowledge_build_manifest.json
+!data/answer_source_lock.json
 
 !data/sources/
 data/sources/*

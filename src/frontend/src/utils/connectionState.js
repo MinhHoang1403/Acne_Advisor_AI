@@ -1,5 +1,3 @@
-export const PENDING_CONNECTION_STATES = new Set(['checking', 'recovering']);
-
 // Trạng thái kết nối rút gọn từ health check; mặc định suy ra từ backendOnline.
 export function resolveConnectionState(connectionStatus, backendOnline) {
   return connectionStatus?.state || (backendOnline ? 'connected' : 'disconnected');

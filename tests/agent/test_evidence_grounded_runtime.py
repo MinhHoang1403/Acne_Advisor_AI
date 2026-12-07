@@ -11,7 +11,8 @@ from src.agent.nodes import reason, workflow
 from src.agent.nodes.quality import answer_quality_node
 from src.agent.nodes.respond import finalize_response_node
 from src.agent.prompts.medical_answer import MEDICAL_RAG_SYSTEM_PROMPT
-from src.api.app import _response_origin, retrieve_endpoint
+from src.api.app import retrieve_endpoint
+from src.api.chat_routes import _response_origin
 from src.retrieval.context_packer import pack_context
 from src.retrieval.contracts import NormalizedQuery, RetrievedCandidate
 

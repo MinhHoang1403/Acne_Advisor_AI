@@ -8,6 +8,7 @@ from httpx import ASGITransport, AsyncClient
 from src.agent.llm import provider as llm_provider
 from src.agent.nodes import cache as cache_node
 from src.api import app as app_module
+from src.api import chat_routes
 from src.resilience.budget import DeadlineBudget
 from src.resilience.contracts import RuntimeResilienceSettings, runtime_resilience_settings_from_env
 from src.resilience.exceptions import (
@@ -158,8 +159,8 @@ async def test_chat_endpoint_maps_agent_timeout_to_504(monkeypatch):
     async def fake_run_clinical_agent(**_: object) -> dict:
         raise AgentTimeoutError("fake timeout")
 
-    monkeypatch.setattr(app_module, "run_clinical_agent", fake_run_clinical_agent)
-    app_module.active_requests.clear()
+    monkeypatch.setattr(chat_routes, "run_clinical_agent", fake_run_clinical_agent)
+    chat_routes.active_requests.clear()
     async with AsyncClient(transport=ASGITransport(app=app_module.app), base_url="http://test") as client:
         response = await client.post("/chat", json={"message": "Mụn viêm nên làm gì?"})
     assert response.status_code == 504
@@ -182,8 +183,8 @@ async def test_decision_provider_outage_returns_retryable_503_not_a_fallback_ans
 
     monkeypatch.setenv("CACHE_ENABLED", "false")
     monkeypatch.setattr(decision_module, "generate_llm_response", unavailable)
-    monkeypatch.setattr(app_module, "_persist_chat_to_db", fake_persist)
-    app_module.active_requests.clear()
+    monkeypatch.setattr(chat_routes, "_persist_chat_to_db", fake_persist)
+    chat_routes.active_requests.clear()
     async with AsyncClient(transport=ASGITransport(app=app_module.app), base_url="http://test") as client:
         response = await client.post("/chat", json={"message": "Mụn đầu đen là gì?"})
 

@@ -14,6 +14,7 @@ from sqlalchemy import text
 from tests.api.chat_db import create_test_database
 
 api = importlib.import_module("src.api.app")
+chat_routes = importlib.import_module("src.api.chat_routes")
 CSRF = {"X-Acne-CSRF": "1"}
 
 
@@ -62,7 +63,7 @@ async def auth_env(real_auth, monkeypatch, tmp_path):
     monkeypatch.setattr(identity, "open_db_session", open_session)
     monkeypatch.setattr(auth_routes, "open_db_session", open_session)
     monkeypatch.setattr(admin_routes, "open_db_session", open_session)
-    monkeypatch.setattr(api, "_get_db_session", open_session)
+    monkeypatch.setattr(chat_routes, "_get_db_session", open_session)
 
     redis = FakeRedis()
 
@@ -77,7 +78,7 @@ async def auth_env(real_auth, monkeypatch, tmp_path):
         calls.append(kwargs)
         return {"answer": f"Answer {len(calls)}", "actual_provider": "system", "sources": [], "is_in_domain": False}
 
-    monkeypatch.setattr(api, "run_clinical_agent", agent)
+    monkeypatch.setattr(chat_routes, "run_clinical_agent", agent)
 
     # Mock Google: token endpoint trả id_token, còn bước xác minh chữ ký trả claims
     # với nonce lấy từ authorization URL (hoặc nonce sai khi test yêu cầu).
@@ -397,7 +398,7 @@ async def test_failed_guest_turn_returns_the_question_to_the_quota(auth_env, mon
     async def broken_agent(**kwargs):
         raise RuntimeError("provider down")
 
-    monkeypatch.setattr(api, "run_clinical_agent", broken_agent)
+    monkeypatch.setattr(chat_routes, "run_clinical_agent", broken_agent)
     assert (await guest.post("/chat", json={"message": "Câu"})).status_code == 500
     assert (await guest.get("/auth/me")).json()["guest"]["questions_used"] == 0
 
@@ -645,3 +646,36 @@ async def test_local_models_are_listed_and_usable_only_by_admins(auth_env, monke
     assert auth_env["calls"][-1]["llm_provider"] == "ollama"
     # Khách bị từ chối không mất lượt hỏi.
     assert (await guest.get("/auth/me")).json()["guest"]["questions_used"] == 0
+
+
+async def test_stream_logs_time_to_first_answer_token(auth_env, monkeypatch, caplog):
+    """Luồng SSE ghi một dòng log TTFT; lượt không có mảnh trả lời (ví dụ cache) ghi "none"."""
+    from src.agent.stream_events import emit_stream_delta
+
+    async def streaming_agent(**kwargs):
+        emit_stream_delta("Mụn ")
+        emit_stream_delta("đầu đen")
+        return {"answer": "Mụn đầu đen", "actual_provider": "system", "sources": [], "is_in_domain": False}
+
+    guest = auth_env["new_client"]()
+    await start_guest(guest)
+    caplog.set_level("INFO", logger="src.api.chat_routes")
+
+    monkeypatch.setattr(chat_routes, "run_clinical_agent", streaming_agent)
+    streamed = await guest.post("/chat/stream", json={"session_id": "ttft-1", "message": "Mụn đầu đen?"})
+    assert streamed.status_code == 200
+    assert "event: delta" in streamed.text and "event: complete" in streamed.text
+
+    timing_lines = [r.getMessage() for r in caplog.records if "Chat stream timing" in r.getMessage()]
+    assert len(timing_lines) == 1
+    first_token = timing_lines[0].split("first_answer_token_ms=")[1].split()[0]
+    assert first_token.isdigit()
+
+    async def cached_agent(**kwargs):
+        return {"answer": "Từ cache", "actual_provider": "system", "sources": [], "is_in_domain": False}
+
+    monkeypatch.setattr(chat_routes, "run_clinical_agent", cached_agent)
+    caplog.clear()
+    no_delta = await guest.post("/chat/stream", json={"session_id": "ttft-2", "message": "Câu khác"})
+    assert no_delta.status_code == 200
+    assert any("first_answer_token_ms=none" in r.getMessage() for r in caplog.records)
