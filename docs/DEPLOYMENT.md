@@ -1,5 +1,7 @@
 # Deploy công khai qua Cloudflare Tunnel
 
+> **Trạng thái (2026-12-07):** đã triển khai và chạy được tại <https://acneadvisorai.xyz>. Kết quả kiểm chứng ở Mục 11.
+
 Tài liệu ghi lại **kế hoạch đã chốt**, phần hạ tầng đã dựng, phần code đã đổi và quy trình
 vận hành khi đưa Acne Advisor AI ra Internet cho một nhóm nhỏ người dùng thử (dưới 10 người).
 Đọc tài liệu này trước khi thay đổi bất kỳ thứ gì liên quan tới domain, tunnel hoặc đăng nhập.
@@ -139,8 +141,33 @@ Xem log tunnel: `docker compose logs --tail 50 cloudflared`.
 
 ## 10. Việc người dùng tự làm (không tự động hóa được)
 
-- Dán token tunnel vào `.env` (`CLOUDFLARE_TUNNEL_TOKEN`).
-- Cập nhật OAuth client và *Test users* trên Google Cloud Console (Mục 6).
+- ~~Dán token tunnel vào `.env` (`CLOUDFLARE_TUNNEL_TOKEN`).~~ Đã xong 2026-12-07.
+- ~~Cập nhật OAuth client và *Test users* trên Google Cloud Console (Mục 6).~~ Đã xong 2026-12-07.
 - Bật Ollama trong *Task Manager → Startup apps* nếu muốn Qwen sẵn sàng sau khi khởi động máy.
 - Xác minh email chủ domain trên Porkbun trong 15 ngày; bật 2FA cho tài khoản Porkbun.
 - Trước ngày hết hạn domain (tháng 12/2027): gia hạn thủ công nếu còn dùng.
+
+## 11. Kết quả triển khai (2026-12-07)
+
+Code: PR #195 (merge vào `main`). Tunnel bật bằng `docker compose up -d` với `COMPOSE_PROFILES=public`.
+
+| Hạng mục | Kết quả đo/quan sát |
+| --- | --- |
+| Container `acne_cloudflared` | `healthy`; 4 kết nối QUIC tới Cloudflare (trạm Hồng Kông); nhận cấu hình route `acneadvisorai.xyz → http://frontend:8080` |
+| DNS | `acneadvisorai.xyz` phân giải về IP Cloudflare; HTTPS do Cloudflare cấp |
+| Trang chủ, `/api/ready` | `200` |
+| `/api/docs` qua domain | `404` (vẫn mở ở `127.0.0.1:8000/docs` trên máy) |
+| Khách xem danh sách model | Chỉ Gemini 3.5 Flash-Lite và Gemini 3.1 Flash-Lite |
+| Khách gọi model Ollama | `403 model_not_allowed` |
+| Chat khách qua `/api/chat/stream` | Sự kiện đầu tiên sau 0,7 s, hoàn tất sau 11,1 s (6 sự kiện tiến trình, 5 đoạn trả lời, 1 sự kiện hoàn tất); không bị lỗi 524 |
+| IP trong log Nginx | IP công khai thật của client, không phải `172.x` của container cloudflared |
+| Đăng nhập Google trên domain | Google chấp nhận redirect URI của domain (không `redirect_uri_mismatch`); hai lượt callback về `303`; đăng nhập được cả admin chính và admin phụ |
+| Danh sách model của admin | Có thêm Qwen 3:8B |
+| Fingerprint pipeline | `a5671c8fe523a4c55781d5a0`, không đổi so với bản đánh giá chính thức |
+| Kiểm tra thực tế của chủ dự án | Xác nhận web chạy được qua domain |
+
+Sự cố gặp khi bật: ngay sau `docker compose up -d`, `/api/*` trả `502` khoảng 20 s vì `.env` thay
+đổi khiến backend được tạo lại và đang khởi động; tự hết khi backend `healthy`.
+
+Chưa kiểm tra: đăng nhập bằng một test user **không phải admin** (đã có test tự động và kiểm tra
+API xác nhận người dùng thường chỉ thấy 2 model Gemini).
