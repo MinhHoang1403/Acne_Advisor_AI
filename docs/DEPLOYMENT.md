@@ -128,7 +128,8 @@ Xem log tunnel: `docker compose logs --tail 50 cloudflared`.
 
 ## 9. Rủi ro và giới hạn đã biết
 
-- **Thời gian chờ 100 s của Cloudflare:** request không trả byte nào trong 100 s nhận lỗi `524`.
+- **Thời gian chờ 125 s của Cloudflare:** request không trả byte nào trong 125 s (Proxy Read Timeout
+  mặc định, theo tài liệu Cloudflare về lỗi 524) nhận lỗi `524`.
   Giao diện dùng `/chat/stream` gửi tiến trình ngay từ đầu nên không bị ảnh hưởng; gọi thẳng
   `POST /api/chat` (không luồng) với câu hỏi chậm có thể gặp `524`.
 - **Quota Gemini Free Tier** dùng chung cho mọi người thử (mỗi câu hỏi tốn khoảng 3 request).
