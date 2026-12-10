@@ -37,6 +37,7 @@ Trình duyệt ──HTTPS──► Cloudflare (acneadvisorai.xyz, TLS, chống 
 | 4 | CAPTCHA (Turnstile) | Không thêm | Web chỉ mở trong khung giờ báo trước cho nhóm thử. |
 | 5 | Trang bảo trì | Không thêm | Chủ dự án báo trực tiếp cho người thử khi web hoạt động. |
 | 6 | Domain | Mua domain rẻ nhất: **`acneadvisorai.xyz`** | Chỉ dùng để thử, không cần `.com`. |
+| 7 | Giới hạn tần suất chat | Nginx `limit_req` cho `POST /api/chat` và `/api/chat/stream`: **6 câu/phút mỗi IP, burst 3**, vượt mức trả `429` | Chặn một IP gửi liên tục làm cạn quota Gemini, kể cả tài khoản đăng nhập vẫn chat thoải mái ở nhịp người gõ (một câu trả lời ~5 s). Xem lịch sử, đổi tên, xóa phiên không bị giới hạn. Điều chỉnh theo log thật nếu người dùng chạm ngưỡng. |
 
 ## 3. Hạ tầng đã dựng (thao tác trên web, không nằm trong repo)
 
@@ -54,6 +55,7 @@ Trình duyệt ──HTTPS──► Cloudflare (acneadvisorai.xyz, TLS, chống 
 | --- | --- | --- |
 | Tunnel | `docker-compose.yml` | Service `cloudflared` (image ghim digest), chỉ chạy khi profile `public` bật; đọc `TUNNEL_TOKEN` từ `CLOUDFLARE_TUNNEL_TOKEN`; chạy sau khi frontend healthy; read-only, bỏ mọi capability; healthcheck `cloudflared tunnel ready`. Không publish cổng. |
 | IP thật | `src/frontend/nginx.conf` | `set_real_ip_from 172.16.0.0/12` + `real_ip_header CF-Connecting-IP`: giới hạn tần suất đăng nhập và `X-Real-IP` gửi backend là IP từng người thay vì IP chung của container cloudflared. |
+| Giới hạn chat | `src/frontend/nginx.conf` | Zone `chat_per_ip` (`rate=6r/m`, `burst=3 nodelay`) và `location ~ ^/api/chat(/stream)?$` riêng, chép đủ cấu hình proxy SSE của `/api/`. Nguồn: tài liệu `ngx_http_limit_req_module`. |
 | Ẩn tài liệu API | `src/frontend/nginx.conf` | `/api/docs`, `/api/redoc`, `/api/openapi.json` trả `404` qua web; vẫn xem được ở `http://127.0.0.1:8000/docs` trên máy. |
 | Model local chỉ cho admin | `src/auth/identity.py`, `src/api/app.py`, `src/api/chat_routes.py` | `GET /models` chỉ liệt kê Ollama cho admin chính/admin phụ; `POST /chat`, `/chat/stream` với provider `ollama` từ người khác trả `403 model_not_allowed` (kiểm tra trước khi trừ lượt khách). |
 | Nhiều redirect URI | `src/auth/config.py`, `src/auth/google_oidc.py`, `src/api/auth_routes.py` | `GOOGLE_OAUTH_REDIRECT_URIS` bổ sung URI cho domain. Lúc bắt đầu đăng nhập, backend chọn URI có host trùng `Host` của request (localhost hoặc domain), lưu trong cookie OAuth đã ký và dùng **đúng URI đó** khi đổi code lấy token (RFC 6749 §4.1.3). |

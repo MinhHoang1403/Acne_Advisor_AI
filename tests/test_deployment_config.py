@@ -42,6 +42,18 @@ def test_nginx_uses_cloudflare_client_ip_and_hides_api_docs() -> None:
     assert re.search(r"location ~ \^/api/\(docs\|redoc\|openapi\\\.json\)", conf)
 
 
+def test_nginx_rate_limits_only_answer_generating_chat_endpoints() -> None:
+    conf = (ROOT / "src" / "frontend" / "nginx.conf").read_text(encoding="utf-8")
+
+    assert "zone=chat_per_ip:10m rate=6r/m;" in conf
+    block = conf.split("location ~ ^/api/chat(/stream)?$ {", 1)[1].split("}", 1)[0]
+    assert "limit_req zone=chat_per_ip burst=3 nodelay;" in block
+    # SSE cần tắt buffering và timeout dài như location /api/ chung.
+    assert "proxy_buffering off;" in block
+    assert "proxy_read_timeout 220s;" in block
+    assert "proxy_set_header X-Real-IP $remote_addr;" in block
+
+
 def test_env_example_documents_public_deploy_settings_without_secrets() -> None:
     env = (ROOT / ".env.example").read_text(encoding="utf-8")
 
