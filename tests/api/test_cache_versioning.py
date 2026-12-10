@@ -417,10 +417,10 @@ def test_graph_rag_fingerprint_default_matches_retriever_default(
     monkeypatch.delenv("GRAPH_RAG_ENABLED", raising=False)
     graph = build_pipeline_version_manifest()["graph_rag"]
     assert graph["enabled"] is GRAPH_RAG_ENABLED_DEFAULT
-    assert graph["weight"] == 1.0
+    assert graph["role"] == "candidate_expansion"
 
     disabled = build_pipeline_version_manifest({"GRAPH_RAG_ENABLED": "false"})["graph_rag"]
-    assert disabled == {"enabled": False, "weight": None, "ranking": None}
+    assert disabled == {"enabled": False, "role": None, "ranking": None}
 
 
 def test_retrieval_architecture_label_matches_enabled_channels() -> None:

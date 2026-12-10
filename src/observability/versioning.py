@@ -98,7 +98,7 @@ def build_pipeline_version_manifest(
         "rrf_bm25_weight": 1.0,
         "graph_rag": {
             "enabled": graph_rag_enabled,
-            "weight": 1.0 if graph_rag_enabled else None,
+            "role": "candidate_expansion" if graph_rag_enabled else None,
             "ranking": "distinct_anchor_hits" if graph_rag_enabled else None,
         },
         "reranker": {

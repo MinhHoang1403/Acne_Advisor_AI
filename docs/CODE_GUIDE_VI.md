@@ -16,7 +16,7 @@ dùng tên tiếng Anh như trong code.
 4. [`src/agent/action_decision.py`](../src/agent/action_decision.py) yêu cầu model
    chọn action; Python kiểm schema, state và giới hạn retrieval.
 5. [`src/retrieval/service.py`](../src/retrieval/service.py) chạy Dense, BM25 và
-   Neo4j GraphRAG song song, fuse rank bằng Tri-Channel RRF, rerank bằng BGE, hợp nhất thứ hạng rerank với thứ hạng RRF ban đầu rồi đóng gói context theo thứ tự đó.
+   Neo4j GraphRAG song song, hợp nhất Dense/BM25 bằng RRF rồi nối thêm ứng viên chỉ Graph tìm thấy, rerank bằng BGE, hợp nhất thứ hạng rerank với thứ hạng RRF ban đầu rồi đóng gói context theo thứ tự đó.
 6. [`src/agent/nodes/reason.py`](../src/agent/nodes/reason.py) xây prompt từ packed
    evidence và gọi LLM provider để sinh draft.
 7. Response đi qua presentation, source validation, verifier kỹ thuật, exact cache

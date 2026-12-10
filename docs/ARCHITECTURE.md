@@ -99,7 +99,8 @@ to one retrieval with the user's question; later invalid proposals fail closed t
 abstention.
 
 Each retrieval executes concurrent Dense, native BM25, and Neo4j Lexical/Clinical
-Graph search, Tri-Channel RRF (`1.0 : 1.0 : 1.0`), local BGE cross-encoder
+Graph search, Dense/BM25 RRF (`1.0 : 1.0`) with graph-only chunks appended as extra
+candidates, local BGE cross-encoder
 reranking (augmented with canonical INN active ingredients when commercial brands
 are detected; each passage is prefixed with its document title and section path),
 and whole-chunk context packing in the order of an RRF over the

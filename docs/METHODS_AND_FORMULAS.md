@@ -50,7 +50,7 @@ mirror activated Qdrant chunks (`chunk_id == point_id`) through direct
 (`HAS_ACTIVE_INGREDIENT`, class membership, `CONTRAINDICATED_IN`,
 `CLINICAL_INTERACTION`).
 
-Because only the channel's rank enters RRF, the chunks are ordered
+The channel orders its chunks
 lexicographically without any hand-set weight: number of distinct direct anchors
 matched (descending), then number of distinct expansion paths (descending), then
 text before table, then `point_id`. Labels use Cypher label expressions
@@ -66,16 +66,26 @@ fail-open: timeout or Neo4j failure leaves Dense + BM25 evidence intact.
 
 ## Reciprocal Rank Fusion
 
-Channel results are fused only by rank in `src/retrieval/rrf.py`:
+Dense and BM25 are fused only by rank in `src/retrieval/rrf.py`:
 
 ```text
 RRF(d) = sum_r w_r / (k + rank_r(d))
 ```
 
-The runtime uses `k=60` and equal weights `1.0 : 1.0 : 1.0` for Dense, BM25 and
-Graph, as in the original RRF paper (Cormack et al., 2009). An earlier
-`0.85` graph weight changed nothing in an 80-case ablation and was removed. Raw
-channel scores never modify RRF.
+The runtime uses `k=60` and equal weights `1.0 : 1.0`, as in the original RRF
+paper (Cormack et al., 2009). Raw channel scores never modify RRF.
+
+The graph channel does not add a third RRF list. It only widens the candidate
+pool: chunks it finds that Dense/BM25 missed are appended after the fused list
+(`append_graph_candidates`), so the cross-encoder scores them while the
+first-stage rank stays a Dense/BM25 rank. This follows the expand-then-rerank
+pattern of `VectorCypherRetriever` (neo4j-graphrag) and HippoRAG. Measured on
+2026-12-10 with frozen query embeddings (`evaluation/retrieval_baseline`), against
+the graph as an equal-weight third RRF list it was better on 13 cases and worse on
+4 (official, 80 cases) and 15 / 4 (development, 80 cases); against no graph at
+all it was better on 2 / worse on 1 (official, Recall@3 0.7375 → 0.750) and 3 / 1
+(development, Recall@3 0.650 → 0.663). The gain over no graph is small and not
+statistically established; the graph adds about 5 reranker candidates (~300 ms).
 
 ## Local Cross-Encoder Reranking
 
@@ -98,7 +108,7 @@ with the rank fusion below, the full development set moved from Recall@3 0.700 t
 The model score is not a calibrated probability, semantic-sufficiency threshold,
 or medical-confidence score, so no score threshold is applied. Candidates are
 packed in the order of a second RRF over two rankings: the cross-encoder rank and
-the first-stage (Dense/BM25/Graph RRF) rank, `score = 0.5/(60 + rank_rerank) +
+the first-stage (Dense/BM25 RRF, then graph-only candidates) rank, `score = 0.5/(60 + rank_rerank) +
 0.5/(60 + rank_first_stage)` (`fuse_rerank_with_retrieval_rank` in
 `src/retrieval/rrf.py`). The constants are the RRF defaults (Cormack et al., 2009),
 not tuned values. On the development set (80 answer cases, disjoint from the
@@ -336,8 +346,8 @@ overlap as optimal.
 | Dense dimensions | 3072 | provider/index compatibility contract |
 | BM25 `k1`, `b`, `avg_len` | 1.2, 0.75, 256 | indexed provider configuration |
 | RRF `k` | 60 | runtime engineering policy |
-| channel weights (Dense / BM25 / Graph) | 1.0 / 1.0 / 1.0 | RRF paper default |
-| graph channel order | distinct direct anchors, then expansions | rank-only input to RRF; no weights |
+| channel weights (Dense / BM25) | 1.0 / 1.0 | RRF paper default |
+| graph channel | adds candidates after the Dense/BM25 RRF list | no RRF weight; ordered by distinct direct anchors, then expansions |
 | retrieval candidates | default 16 | runtime resource policy |
 | context items/chars | defaults 9 / 10000 | items from the packing comparison; 10000 chars under ablation (study chose 7000) |
 | retrieval attempts | maximum 2 | bounded safety/latency policy |
@@ -397,8 +407,8 @@ nghĩa phương pháp đã tối ưu hoặc được xác nhận hiệu quả l�
 | Dense retrieval | `src/database/vector_store.py`, `src/retrieval/service.py` | `karpukhin_dpr_2020`, `qdrant_cosine_search_2026` | `IMPLEMENTED_RESEARCH_METHOD` + `OFFICIAL_PROVIDER_CONTRACT` | Gemini Embedding 2 và Qdrant thay DPR encoder/index; không chứng minh chất lượng tiếng Việt hoặc y khoa. |
 | Gemini Embedding 2 | `src/integrations/google_genai.py`, `src/ingestion/embedding.py` | `google_gemini_embedding2_2026` | `OFFICIAL_PROVIDER_CONTRACT` | 3072 chiều, cosine, không dùng `task_type`; document là `title: {title} \| text: {content}`, query là `task: question answering \| query: {content}`. Provider docs không chứng minh format này tối ưu. |
 | Native BM25 | `src/ingestion/bm25.py`, `src/database/vector_store.py` | `robertson_zaragoza_bm25_2009`, `qdrant_bm25_2026` | `IMPLEMENTED_RESEARCH_METHOD` + `OFFICIAL_PROVIDER_CONTRACT` | Qdrant thực thi; tokenizer `word`, lowercase, ASCII folding, language `none`, IDF collection-side. `k1=1.2`, `b=0.75`, `avg_len=256` không được tuyên bố tối ưu. |
-| Reciprocal Rank Fusion | `src/retrieval/rrf.py` | `cormack_clarke_buettcher_rrf_2009` | `IMPLEMENTED_RESEARCH_METHOD` | `k=60`, ba kênh Dense/BM25/Graph trọng số bằng nhau `1.0` như paper; trọng số graph `0.85` cũ không đổi kết quả ablation nên đã gỡ. |
-| Neo4j Graph channel | `src/retrieval/graph_retriever.py`, `src/knowledge/lexical_graph.py` | `cormack_clarke_buettcher_rrf_2009` (chỉ thứ hạng vào RRF) | `ENGINEERING_POLICY` | Kênh fail-open thứ 3, xếp theo số điểm neo khớp trực tiếp rồi số đường mở rộng, không dùng trọng số tự đặt. Truy vấn đo được khoảng 9-25 ms. |
+| Reciprocal Rank Fusion | `src/retrieval/rrf.py` | `cormack_clarke_buettcher_rrf_2009` | `IMPLEMENTED_RESEARCH_METHOD` | `k=60`, hai kênh Dense/BM25 trọng số bằng nhau `1.0` như paper; Graph không vào RRF mà chỉ thêm ứng viên cho reranker (ablation 2026-12-10). |
+| Neo4j Graph channel | `src/retrieval/graph_retriever.py`, `src/knowledge/lexical_graph.py` | `neo4j_graphrag_vector_cypher_retriever`, `hipporag_2024` (mở rộng ứng viên rồi rerank) | `EMPIRICAL_PROJECT_DECISION` | Kênh fail-open thứ 3, chỉ thêm ứng viên cho reranker (ablation 2026-12-10); xếp theo số điểm neo khớp trực tiếp rồi số đường mở rộng, không dùng trọng số tự đặt. Truy vấn đo được khoảng 9-25 ms. |
 | Đóng gói sau rerank | `src/retrieval/rrf.py`, `src/retrieval/service.py` | `cormack_clarke_buettcher_rrf_2009`, `bge_reranker_v2_m3_model_card` (điểm không hiệu chỉnh) | `IMPLEMENTED_RESEARCH_METHOD` + `EMPIRICAL_PROJECT_DECISION` | Đóng gói theo RRF của thứ hạng cross-encoder và thứ hạng tầng truy hồi (k=60, trọng số bằng nhau). Bộ dev: MRR 0.542 -> 0.596, Recall@Pack 0.762 -> 0.825. Đã gỡ `NEXT_CHUNK`, sắp theo độ phủ điểm neo và lọc đuôi theo điểm rerank. |
 | Local cross-encoder | `src/retrieval/reranker.py`, `src/retrieval/service.py` | `bge_reranker_v2_m3_model_card`, `sentence_transformers_cross_encoder_api_2026`, `anthropic_contextual_retrieval_2024` | `OFFICIAL_PROVIDER_CONTRACT` + `ENGINEERING_POLICY` + `EMPIRICAL_PROJECT_DECISION` | Passage = tên tài liệu + mục + chunk (Recall@3 bộ dev 0.700 -> 0.713). API chính thức hỗ trợ `device`, `local_files_only` và `model_kwargs.torch_dtype`. Project dùng BF16 chỉ trên CUDA có hỗ trợ, full candidate union (benchmark đo ở batch 4; cấu hình hiện tại dùng batch 16, chưa đo lại) và fallback FP32 có telemetry trung thực. Model card/API không chứng minh chất lượng BF16 cho miền mụn. |
 | Whole-chunk packing | `src/retrieval/context_packer.py` | `lost_in_the_middle_2024` chỉ là related context | `EMPIRICAL_PROJECT_DECISION` | Giữ nguyên chunk và provenance, tối đa 9 item; nghiên cứu packing chọn 7000 ký tự nhưng runtime hiện dùng 10000 ký tự chưa có số đo (ablation `full_context_7000`). Không tuyên bố semantic sufficiency hoặc optimality. |
