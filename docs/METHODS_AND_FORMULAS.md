@@ -87,6 +87,13 @@ all it was better on 2 / worse on 1 (official, Recall@3 0.7375 → 0.750) and 3 
 (development, Recall@3 0.650 → 0.663). The gain over no graph is small and not
 statistically established; the graph adds about 5 reranker candidates (~300 ms).
 
+Adjacent-chunk expansion over `NEXT_CHUNK` (adding the chunk before/after a hit,
+as in sentence-window or small-to-big retrieval) was checked before being built
+and not adopted: in all 24 cases where the gold chunk never reached the packed
+context (17 development, 7 official), the gold chunk was not adjacent to any
+packed chunk. Neighbours could not have recovered those cases and would only add
+reranker cost. `NEXT_CHUNK` stays in the graph for reading order.
+
 ## Local Cross-Encoder Reranking
 
 After RRF, the enabled runtime sends the retrieval query and fused candidate text
