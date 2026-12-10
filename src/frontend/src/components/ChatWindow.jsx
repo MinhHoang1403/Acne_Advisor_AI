@@ -29,6 +29,7 @@ export default function ChatWindow({
   guestQuota = null,
   loginAvailable = false,
   onLogin,
+  canRateAnswers = false,
 }) {
   const scrollAreaRef = useRef(null);
   const isNearBottomRef = useRef(true);
@@ -140,7 +141,7 @@ export default function ChatWindow({
         ) : (
           <div className="chat-messages-list">
             {chatHistory.map((msg, index) => (
-              <ChatMessage key={msg.id || `${msg.role}-${index}`} msg={msg} />
+              <ChatMessage key={msg.id || `${msg.role}-${index}`} msg={msg} canRate={canRateAnswers} />
             ))}
 
             {/* Trạng thái xử lý thời gian thực & luồng văn bản đang sinh trực tiếp */}

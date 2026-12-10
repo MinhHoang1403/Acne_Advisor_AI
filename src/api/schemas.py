@@ -139,6 +139,19 @@ class MessageResponse(BaseModel):
     sources: Optional[list] = None
     metadata: Optional[dict] = None
     created_at: Optional[str] = None
+    # Đánh giá của chính người gọi cho câu trả lời này (−1, 1 hoặc chưa đánh giá).
+    my_rating: Optional[int] = None
+
+
+class FeedbackRequest(BaseModel):
+    request_id: str = Field(min_length=1, max_length=64)
+    rating: Literal[-1, 1]
+    comment: Optional[str] = Field(default=None, max_length=500)
+
+
+class FeedbackResponse(BaseModel):
+    ok: bool = True
+    rating: int
 
 
 class RenameRequest(BaseModel):

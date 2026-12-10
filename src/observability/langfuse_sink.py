@@ -59,6 +59,8 @@ SUPPORTED_EVALUATION_SCORES = frozenset(
         "Context Recall",
         "Answer Correctness",
         "Safe Abstention Accuracy",
+        # Phản hồi 👍/👎 của người dùng thật (−1 hoặc 1); ghi chú không bao giờ gửi đi.
+        "user_feedback",
     }
 )
 

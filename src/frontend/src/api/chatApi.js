@@ -405,6 +405,19 @@ export async function fetchMessages(sessionId) {
 }
 
 /**
+ * Ghi đánh giá 👍 (1) hoặc 👎 (-1) cho một câu trả lời đã lưu của tài khoản đăng nhập.
+ * @param {{requestId: string, rating: 1|-1, comment?: string|null}} feedback
+ * @returns {Promise<Object>}
+ */
+export async function submitAnswerFeedback({ requestId, rating, comment = null }) {
+  return fetchJson(buildApiUrl('/chat/feedback'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ request_id: requestId, rating, comment: comment || null }),
+  });
+}
+
+/**
  * Đổi tên session ở backend.
  * @param {string} sessionId
  * @param {string} title

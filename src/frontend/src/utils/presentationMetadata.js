@@ -38,6 +38,14 @@ export function historySaveFailed(data) {
 }
 
 
+// Câu trả lời được đánh giá khi đã lưu vào lịch sử và có request_id để server đối chiếu chủ sở hữu.
+export function feedbackRequestId(data) {
+  const metadata = data?.metadata;
+  if (!metadata?.request_id || metadata.history_saved === false) return null;
+  return metadata.request_id;
+}
+
+
 export function sourceDisplayLabels(data) {
   const sourceMetadata = Array.isArray(data?.source_metadata) ? data.source_metadata : [];
   if (sourceMetadata.length > 0) {

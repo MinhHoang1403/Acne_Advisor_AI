@@ -305,3 +305,16 @@ test('destructive actions use the styled confirm dialog and menus stay inside th
   assert.match(styles, /\.app-layout\s*{\s*height: 100dvh;/);
   assert.match(app, /useState\(\(\) => !isOverlaySidebarViewport\(\)\)/);
 });
+
+test('answer feedback is only rendered for signed-in users and never sends identity', () => {
+  const chatWindow = readSource('./ChatWindow.jsx');
+  const chatMessage = readSource('./ChatMessage.jsx');
+  const feedback = readSource('./AnswerFeedback.jsx');
+  const app = readSource('../App.jsx');
+
+  assert.match(app, /canRateAnswers=\{Boolean\(userId\) && backendOnline\}/);
+  assert.match(chatWindow, /canRate=\{canRateAnswers\}/);
+  assert.match(chatMessage, /canRate && !isUser && !msg\.pendingRequest/);
+  assert.match(feedback, /maxLength=\{COMMENT_MAX_LENGTH\}/);
+  assert.match(feedback, /aria-pressed=\{rating === -1\}/);
+});

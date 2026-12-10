@@ -18,6 +18,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+from src.database.locks import KnowledgeLockBusy, knowledge_write_lock  # noqa: E402
 from src.ingestion.pipeline import (  # noqa: E402
     activate_knowledge,
     build_knowledge,
@@ -64,8 +65,23 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+# Lệnh ghi datastore phải giữ khóa ghi kho để không chạy chồng với job của trang quản trị.
+_WRITE_COMMANDS = {"build", "finalize-activation"}
+
+
 async def async_main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
+    if args.command not in _WRITE_COMMANDS:
+        return await _run_command(args)
+    try:
+        async with knowledge_write_lock():
+            return await _run_command(args)
+    except KnowledgeLockBusy as exc:
+        print(str(exc), file=sys.stderr)
+        return 3
+
+
+async def _run_command(args: argparse.Namespace) -> int:
     if args.command == "build":
         if args.activate and args.rollback_root is None and not args.allow_empty_bootstrap:
             raise SystemExit("--activate requires --rollback-root or --allow-empty-bootstrap")

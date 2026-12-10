@@ -25,7 +25,8 @@ Only on a genuinely new, empty PostgreSQL installation, initialize SQL explicitl
 ```
 
 `init_chat_schema.py` is idempotent and also creates the auth tables (`app_users`,
-`auth_sessions`, `guest_visitors`, `guest_ip_usage`) and `chat_sessions.owner_user_id`.
+`auth_sessions`, `guest_visitors`, `guest_ip_usage`), `chat_sessions.owner_user_id` and
+`answer_feedback` (👍/👎 của tài khoản đăng nhập, xóa theo câu trả lời bằng `ON DELETE CASCADE`).
 Run it once after upgrading an existing database. Legacy chats without an owner
 stay hidden until assigned with `--assign-legacy-to <email>` (see `docs/AUTH.md`).
 
@@ -290,6 +291,13 @@ snapshots plus a Neo4j cold backup:
 ```powershell
 .\.venv\Scripts\python.exe scripts\knowledge_build.py build --activate --rollback-root data\backups\<snapshot>
 ```
+
+**Khóa ghi kho.** `build` và `finalize-activation` của CLI cùng job của trang quản trị giữ
+chung một PostgreSQL advisory lock (`src/database/locks.py`) suốt thời gian chạy, nên không
+bao giờ hai tác vụ cùng ghi Qdrant/Neo4j. Lấy khóa không được thì dừng ngay: CLI trả mã
+`3` với thông báo "Đang có tác vụ cập nhật kho khác…", job quản trị chuyển sang thất bại mà
+không chạm kho. Tiến trình chết thì kết nối đóng và PostgreSQL tự nhả khóa. Vì vậy các lệnh
+ghi kho cần PostgreSQL đang chạy.
 
 ### Quản lý bộ tài liệu từ trang quản trị
 

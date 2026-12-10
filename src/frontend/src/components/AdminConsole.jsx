@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ConfirmDialog from './ConfirmDialog.jsx';
+import FeedbackPanel from './FeedbackPanel.jsx';
 import KnowledgeLibrary from './KnowledgeLibrary.jsx';
 import { deleteUser, fetchAdminUsers, setUserRole } from '../api/adminApi.js';
 import {
@@ -11,12 +12,13 @@ import {
   formatNumber,
 } from '../utils/adminFormat.js';
 
-// Trang quản trị mở từ menu bánh răng: quản lý tài khoản và bộ tài liệu của kho tri thức.
+// Trang quản trị mở từ menu bánh răng: tài khoản, bộ tài liệu của kho tri thức và phản hồi 👎.
 // Server quyết định mọi quyền; giao diện chỉ ẩn các nút người xem không dùng được.
 
 const TABS = [
   { id: 'users', label: 'Tài khoản' },
   { id: 'library', label: 'Bộ tài liệu' },
+  { id: 'feedback', label: 'Phản hồi' },
 ];
 
 function initialsOf(name) {
@@ -317,11 +319,9 @@ export default function AdminConsole({ viewer, onClose }) {
           id={`admin-tabpanel-${tab}`}
           aria-labelledby={`admin-tab-${tab}`}
         >
-          {tab === 'users' ? (
-            <UsersPanel viewer={viewer} requestConfirm={requestConfirm} notify={notify} />
-          ) : (
-            <KnowledgeLibrary requestConfirm={requestConfirm} notify={notify} />
-          )}
+          {tab === 'users' && <UsersPanel viewer={viewer} requestConfirm={requestConfirm} notify={notify} />}
+          {tab === 'library' && <KnowledgeLibrary requestConfirm={requestConfirm} notify={notify} />}
+          {tab === 'feedback' && <FeedbackPanel />}
         </div>
 
         {toast && (
