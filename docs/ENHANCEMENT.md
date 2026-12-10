@@ -1,0 +1,413 @@
+# ENHANCEMENT — Kế hoạch tối ưu hệ thống Acne Advisor AI
+
+> Lập ngày 10/12/2026. Kế hoạch này dựa trên bản đánh giá chuyên sâu "Architectural Audit & Upgrade Roadmap". Bản đánh giá viết ở commit `38bb364`. Mọi nhận định trong đó đã được **đối chiếu lại với mã nguồn hiện tại** trên nhánh `feat/group-b-graph-latency` (commit `5673c30`) và với số liệu đo thật trong `evaluation/results/`.
+>
+> **Điều kiện bắt đầu:** chỉ triển khai sau khi Nhóm B – GĐ4 đã merge vào `main`, theo quyết định ngày 10/12/2026.
+
+---
+
+## Mục lục
+
+1. [Tóm tắt một trang](#1-tóm-tắt-một-trang)
+2. [Hệ thống đang ở đâu: số liệu nền](#2-hệ-thống-đang-ở-đâu-số-liệu-nền)
+3. [Kiểm chứng từng nhận định của bản đánh giá](#3-kiểm-chứng-từng-nhận-định-của-bản-đánh-giá)
+4. [Kế hoạch chi tiết theo giai đoạn](#4-kế-hoạch-chi-tiết-theo-giai-đoạn)
+5. [Những việc KHÔNG làm và lý do](#5-những-việc-không-làm-và-lý-do)
+6. [Thứ tự triển khai và các điểm cần bạn duyệt](#6-thứ-tự-triển-khai-và-các-điểm-cần-bạn-duyệt)
+7. [Giải thích thuật ngữ](#7-giải-thích-thuật-ngữ)
+8. [Nguồn tham khảo](#8-nguồn-tham-khảo)
+
+---
+
+## 1. Tóm tắt một trang
+
+**Kết luận chính.** Bản đánh giá chỉ đúng khoảng một nửa với hệ thống hiện tại.
+
+- **Đúng và đáng làm:**
+  - Bước "quyết định lần 2" của Agent tốn khoảng 1 giây mà hầu như luôn ra cùng một kết quả.
+  - Kết nối PostgreSQL thiếu cơ chế kiểm tra kết nối chết.
+  - Endpoint chat công khai chưa có giới hạn tần suất.
+  - Hằng số BM25 `avg_len` là giả định, chưa đo.
+  - 249/908 bản ghi nguồn chứa nhãn cột vô nghĩa `column_1`.
+  - Một bảng mồ côi `patient_records`.
+- **Đúng nhưng không đáng làm** vì kho quá nhỏ (965 đoạn) và backend chỉ chạy 1 worker:
+  - lượng tử hóa INT8;
+  - payload index;
+  - gRPC;
+  - khóa phân tán Redis;
+  - đổi image Postgres sang Alpine.
+- **Sai hoặc đã lỗi thời:**
+  - Dense và BM25 đã chạy song song.
+  - Kênh Graph đã được tách khỏi RRF (#203).
+  - Neo4j đã có cổng gọi theo điểm neo (GĐ2a).
+  - Cache embedding truy vấn đã có LRU trong tiến trình.
+  - Phần lớn rủi ro "split-brain" đã được chặn bằng kiểm tra trước và rollback của trang quản trị.
+
+**Các việc đề xuất, xếp theo giá trị trên công sức:**
+
+| # | Việc | Lợi ích chính | Công sức | Cần duyệt riêng? |
+| --- | --- | --- | --- | --- |
+| A1 | `pool_pre_ping` + `pool_recycle` cho PostgreSQL | Hết lỗi "kết nối chết" sau thời gian rảnh | Rất nhỏ | Không |
+| A2 | Giới hạn tần suất `/api/chat` ở Nginx | Bảo vệ quota Gemini trên site công khai | Nhỏ | Báo trước khi restart frontend |
+| A3 | Bỏ bảng `patient_records` và `psycopg2-binary` | Gọn phụ thuộc, image nhẹ hơn | Nhỏ | Không |
+| A4 | Báo cho người dùng khi lưu lịch sử chat thất bại | Không âm thầm mất lịch sử | Nhỏ | Không |
+| B1 | **Bỏ "quyết định lần 2" khi bằng chứng đủ mạnh** | **Giảm ~0,95 s/câu (~20% thời gian trả lời)**, giảm 1 lượt gọi LLM | Vừa | Có, cần 1 lần chạy đánh giá cuối |
+| B2 | Hợp đồng "từ chối một phần" (ca ABS-09) | Chấm điểm đúng loại câu trả lời "có phần không đủ bằng chứng" | Nhỏ | Không |
+| C1 | Đo `avg_len` BM25 thật từ kho | BM25 chuẩn hóa độ dài đúng | Nhỏ (code) + build lại kho | **Có** (build lại kho) |
+| C2 | Làm sạch nhãn `column_1` trong dữ liệu bảng | Bớt nhiễu cho BM25 và embedding | Vừa + build lại kho | **Có** (tốn ít quota embedding) |
+| D1 | Thử cắt đuôi ngữ cảnh theo điểm reranker | Giảm token sinh (~3.200 token/câu) | Thử nghiệm offline | Chỉ áp dụng nếu số đo tốt |
+| D2 | Thử `pymupdf4llm` cho PDF tải lên khi không có LlamaParse | Giữ bảng và tiêu đề | Thử nghiệm | Cần xem giấy phép AGPL |
+
+---
+
+## 2. Hệ thống đang ở đâu: số liệu nền
+
+Số liệu lấy từ `evaluation/results/system_records.json` (100 ca, lần đánh giá chính thức) và `docs/METHODS_AND_FORMULAS.md` (đo GĐ4 ngày 10/12/2026).
+
+### 2.1 Thời gian từng chặng của một câu được trả lời
+
+Trung vị (p50) trên 81 ca có sinh câu trả lời:
+
+| Chặng | p50 | Ghi chú |
+| --- | ---: | --- |
+| `prepare` + `guard` (luật an toàn) | ~2 ms | Tất định, rất nhanh |
+| `agent_decision_1` (LLM quyết định + viết lại truy vấn) | **781 ms** | Luôn viết lại truy vấn: 86/86 ca có thêm từ khóa tiếng Anh |
+| `retrieval_attempt_1` (embedding + Dense + BM25 + Graph + reranker) | **2.034 ms** | Reranker chiếm phần lớn |
+| `agent_decision_2` (LLM thẩm định bằng chứng) | **954 ms** | Xem mục 3.1 |
+| `llm_generation` (đến khi sinh xong) | 1.042 ms | |
+| `finalize` (định dạng + kiểm tra cấu trúc + cache) | 5 ms | |
+| **Tổng `agent_total`** | **4.858 ms** | |
+
+### 2.2 Agent đã quyết định gì sau lần truy hồi đầu
+
+| Sau truy hồi lần 1 | Số ca |
+| --- | ---: |
+| `generate` (đủ bằng chứng) | 79 |
+| `abstain` (thiếu bằng chứng) | 4 |
+| `retry` (truy hồi lại) | 3 (2 ca rồi sinh, 1 ca rồi từ chối) |
+
+- Số lượt gọi LLM trung bình: **2,62/ca**, phân bố `{3: 80, 0: 8, 1: 6, 2: 4, 4: 2}`.
+- Tức là quyết định lần 2 gần như luôn xác nhận "sinh câu trả lời". Đây là điểm tối ưu lớn nhất (mục 4, B1).
+
+### 2.3 Truy hồi (bộ `official`, 80 ca)
+
+- Recall@Pack 0,9125 với cấu hình đầy đủ.
+- Riêng Dense + BM25 (không reranker): 0,8125.
+- Dense và BM25 mỗi kênh ~26–27 ms; tổng hai kênh 29,6 ms. Hai kênh **đã chạy song song**.
+
+---
+
+## 3. Kiểm chứng từng nhận định của bản đánh giá
+
+Ký hiệu cột "Kết luận":
+- ✅ đúng;
+- ⚠️ đúng một phần hoặc đúng nhưng giá trị thấp;
+- ❌ sai hoặc đã lỗi thời.
+
+### 3.1 Agent và luồng trả lời
+
+| Nhận định | Kết luận | Bằng chứng trong mã / số liệu |
+| --- | --- | --- |
+| ~2,62 lượt LLM/câu, vòng decide → retrieve → decide → generate | ✅ | `src/agent/graph.py:82-83`: `retrieve → assess → decide`. Số liệu ở mục 2.2. |
+| Quyết định lần 2 tốn thời gian mà ít khi đổi kết quả | ✅ | 79/86 ca ra `generate`; p50 954 ms. `assess_evidence_node` (`workflow.py:393`) chỉ kiểm tra "có chữ + có nguồn", còn đánh giá ngữ nghĩa giao hết cho LLM. |
+| SSE đẩy chữ trước khi verifier chạy nên chữ chưa kiểm có thể lóe lên | ⚠️ | Đúng là delta được đẩy trước `finalize`. Nhưng verifier (`src/quality/answer_verifier.py:1-7`) **chỉ kiểm cấu trúc và nguồn**, không chặn nội dung y khoa, và bản `complete` cuối luôn thay toàn bộ bản nháp. Rủi ro thật chỉ có khi fallback sau sinh; đề xuất "đệm toàn bộ rồi mới gửi" sẽ làm mất lợi ích streaming. Xem mục 5. |
+| Ca ABS-09 "rò rỉ" (đáng ra phải từ chối) | ⚠️ | Câu hỏi "Retinol và tretinoin khác nhau thế nào?". Kho chỉ có 2 đoạn nhắc "retinol" lướt qua. Câu trả lời thực tế **đã nói rõ** "Tài liệu hiện có không chứa thông tin… về retinol" rồi chỉ trình bày phần tretinoin có nguồn. Đây là **từ chối một phần đúng mực**; vấn đề nằm ở hợp đồng chấm điểm, không phải lỗi an toàn (mục 4, B2). |
+
+### 3.2 Truy hồi và reranker
+
+| Nhận định | Kết luận | Bằng chứng |
+| --- | --- | --- |
+| Dense và BM25 là 2 request riêng, nên gộp bằng prefetch/batch | ⚠️ | Đúng là 2 lời gọi `query_points` (`src/database/vector_store.py:231,249`), nhưng chúng **chạy song song** (tổng 29,6 ms ≈ một kênh). Gộp chỉ tiết kiệm vài ms. Ngoài ra RRF đang chạy trong Python để kênh Graph chỉ bổ sung ứng viên (#203); chuyển sang RRF của Qdrant sẽ phá thiết kế đó. |
+| Không có ngưỡng điểm sau reranker, luôn đóng gói 9 đoạn / 10.000 ký tự | ✅ | `src/retrieval/service.py:315` ghi rõ "không lọc đuôi theo điểm rerank". Đây là lựa chọn có chủ ý; GĐ4 đã cho thấy giảm ứng viên làm tụt Recall@Pack trên `official`. Chỉ nên **thử nghiệm** (mục 4, D1). |
+| Reranker khóa tuần tự và gọi `torch.cuda.empty_cache()` mỗi request | ⚠️ | Đúng (`src/retrieval/reranker.py:191,324`). Có lý do, ghi kèm nguồn PyTorch: nhường VRAM cho Ollama trên GPU 6 GB. GĐ4 đo `reranker_queue_ms` ≈ 0,1 ms với 1 người dùng, nên chưa phải nút thắt. |
+| Cache embedding truy vấn nên đưa lên Redis | ❌ | Đã có LRU 256 mục trong tiến trình (`vector_store.py:96-98`). Câu hỏi lặp đã được cache câu trả lời bắt trước. GĐ4 đã xem xét và bác (`docs/METHODS_AND_FORMULAS.md`). |
+| Kênh Graph làm nhiễu RRF; Neo4j gọi cho mọi câu | ❌ | Đã sửa: #203 (Graph chỉ thêm ứng viên) và `feb25e5` (chỉ gọi Neo4j khi câu có điểm neo thực thể). |
+
+### 3.3 Đánh chỉ mục Qdrant
+
+| Nhận định | Kết luận | Bằng chứng |
+| --- | --- | --- |
+| Chưa tạo payload index | ⚠️ | Đúng là không có (`src/ingestion/index.py:140-150`). Nhưng runtime **không lọc theo payload**: không có lời gọi `search(filter=...)` nào. Payload index chỉ tăng tốc truy vấn có lọc, nên hiện chưa có tác dụng. |
+| Chưa lượng tử hóa INT8 | ⚠️ | Đúng, nhưng kho chỉ có 965 × 3.072 chiều × 4 byte ≈ **11,9 MB**. Lượng tử hóa dùng để tiết kiệm RAM cho kho lớn; ở đây chỉ thêm sai số và một bước rescore. |
+| Dùng REST, chưa dùng gRPC | ⚠️ | Đúng (`qdrant_client_kwargs`, `vector_store.py:53`). Một lời gọi Qdrant chỉ mất 11–15 ms (đo GĐ4), nên gRPC gần như không đổi được độ trễ người dùng cảm nhận. |
+| `BM25_AVG_LEN = 256` là giả định | ✅ | Chính chú thích ở `src/ingestion/bm25.py:34-35` thừa nhận "không phải average length đã đo". Đo nhanh trên kho nguồn: trung bình **~136 từ**/bản ghi, trung vị 67. Như vậy 256 quá lớn gần gấp đôi, khiến BM25 "phạt" đoạn dài yếu hơn thiết kế (mục 4, C1). |
+| Mỗi lần thêm/xóa tài liệu thì upsert lại toàn bộ collection | ⚠️ | Đúng, nhưng đó là **thiết kế blue-green có chủ ý**: mỗi build là một collection mới, rồi chuyển alias. Embedding được lấy từ cache nên không tốn quota; upsert ~965 điểm chỉ mất vài giây. Không cần đổi. |
+
+### 3.4 Dữ liệu, đồng bộ và vận hành
+
+| Nhận định | Kết luận | Bằng chứng |
+| --- | --- | --- |
+| `activate_knowledge` ghi Neo4j trước khi chuyển alias Qdrant, không rollback Neo4j | ⚠️ | Thứ tự đúng như mô tả (`src/ingestion/pipeline.py:471-513`). Tuy vậy: (1) hàm đã kiểm tra collection ứng viên tồn tại **trước** mọi thao tác ghi (`pipeline.py:459-469`); (2) với trang quản trị, `rollback_job` (`src/ingestion/library.py:492-536`) chạy lại `activate_knowledge` với build cũ, tức là ghi lại cả Neo4j. Rủi ro còn lại chỉ là lỗi mạng giữa hai bước khi chạy CLI. Mức ưu tiên thấp. |
+| `active_requests` là set trong bộ nhớ nên hỏng khi chạy nhiều worker | ⚠️ | Đúng (`src/api/chat_routes.py:59-60`). Nhưng backend **cố định 1 worker** (`docker/backend.Dockerfile:21`: `--workers 1`) vì reranker chiếm GPU. Chỉ cần làm khi mở rộng nhiều worker. |
+| Postgres thiếu `pool_pre_ping` / `pool_recycle` | ✅ | `src/database/connection.py:33-41` chỉ có `pool_size`, `max_overflow`, `pool_timeout` (mục 4, A1). |
+| Dùng image `pgvector/pgvector:pg16` mà không dùng pgvector | ✅ nhưng không nên đổi sang Alpine | Image pgvector dựng trên Debian (glibc). Alpine dùng musl, thứ tự sắp xếp chuỗi (collation) khác, nên index chữ trên dữ liệu đang có có thể sai. Nếu muốn đổi, chỉ đổi sang `postgres:16` (Debian, cùng bản chính). Lợi ích nhỏ, nên để sau. |
+| Bảng mồ côi `patient_records` và `psycopg2-binary` | ✅ | `scripts/init_schema.py:62` tạo bảng không ai dùng; `psycopg2` chỉ được dùng ở đây (`requirements.txt:148`, `pyproject.toml:44`). (mục 4, A3) |
+| Lỗi lưu chat (timeout 2 s) bị nuốt, vẫn trả 200 | ⚠️ | Có ghi `persistence_error_type` (`chat_routes.py:784,801`), nhưng chỉ đi vào Langfuse, **frontend không biết** (mục 4, A4). |
+| Chưa có giới hạn tần suất | ✅ một phần | Nginx chỉ giới hạn `/api/auth/` (`src/frontend/nginx.conf:2,51`). Hạn mức khách có, nhưng đang tắt (`GUEST_LIMITS_ENABLED=false`, `docs/DEPLOYMENT.md`). `/api/chat` hiện không có giới hạn theo IP (mục 4, A2). |
+
+### 3.5 Phân tích tài liệu và cắt đoạn
+
+| Nhận định | Kết luận | Bằng chứng |
+| --- | --- | --- |
+| `_hard_split` cắt ở khoảng trắng, không theo câu | ⚠️ | Đúng (`src/ingestion/chunking.py:256-269`). Nhưng đây chỉ là **phương án cuối**: thứ tự ưu tiên là tiêu đề → đoạn → câu (`chunking.py:135-140`). Hàm chỉ chạy khi **một câu** hoặc một dòng bảng dài hơn 2.400 ký tự, rất hiếm. Đề xuất "thêm overlap 1 câu" có giá trị thấp. |
+| PDF dự phòng dùng pypdf, mất bảng và tiêu đề | ✅ | `src/ingestion/parser.py:462-469`. Chỉ ảnh hưởng tài liệu admin tải lên khi **không** có `LLAMA_CLOUD_API_KEY`; kho chính không qua đường này (mục 4, D2). |
+| Dữ liệu cắt sẵn mang nhãn cột vô nghĩa `column_1` | ✅ | Đếm trên `Acne_data_source.json`: **249/908** bản ghi có `column_1` trong cả `text` và `embedding_text`, tập trung ở 2 nguồn (161 + 88 bản ghi). Ví dụ: `column_1: BPO. Vehicle (v): BPO > v LE 1…` (mục 4, C2). |
+
+---
+
+## 4. Kế hoạch chi tiết theo giai đoạn
+
+Mỗi việc được trình bày cùng một khung:
+- **Vấn đề**
+- **Giải pháp**
+- **Nguồn**
+- **File sửa**
+- **Cách kiểm chứng**
+- **Rủi ro**
+
+Mọi thay đổi trong `src/agent`, `src/retrieval`, `src/knowledge`, `src/quality`, `src/cache`, `src/integrations`, `src/resilience` phải:
+- tăng version trong `src/observability/versioning.py` nếu hành vi trả lời đổi;
+- chạy lại `scripts/lock_answer_sources.py` (CLAUDE.md mục 4).
+
+### Giai đoạn A — Vận hành an toàn (nhanh, ít rủi ro, không đụng đường trả lời)
+
+Có thể gộp chung một PR `feat/ops-hardening`.
+
+#### A1. Kiểm tra kết nối PostgreSQL trước khi dùng
+
+- **Vấn đề:** Sau thời gian rảnh dài, hoặc khi Postgres/Docker khởi động lại, pool có thể giữ kết nối đã chết. Request đầu tiên sau đó lỗi rồi rơi vào nhánh "lưu thất bại".
+- **Giải pháp:** Thêm `pool_pre_ping=True` và `pool_recycle=1800` vào `create_async_engine`. Có thể đọc từ biến môi trường giống `DB_POOL_SIZE`.
+  - `pool_pre_ping` gửi một lệnh kiểm tra rẻ mỗi khi lấy kết nối ra.
+  - `pool_recycle` đóng kết nối cũ hơn N giây.
+  - Giá trị 1800 s là mức thông dụng trong tài liệu SQLAlchemy, thấp hơn các timeout rảnh phổ biến.
+- **Nguồn:** SQLAlchemy 2.0 – *Connection Pooling → Dealing with Disconnects* [S1].
+- **File:** `src/database/connection.py`, `.env.example`, `docs/OPERATIONS.md`.
+- **Kiểm chứng:**
+  - Test đơn vị khẳng định engine có `pool_pre_ping`.
+  - Thử thật: `docker compose restart postgres`, rồi gửi một câu chat và thấy lưu thành công, không có cảnh báo.
+- **Rủi ro:** Thêm một lượt khứ hồi rất nhỏ (<1 ms trong mạng Docker) mỗi lần lấy kết nối.
+
+#### A2. Giới hạn tần suất `/api/chat` tại Nginx
+
+- **Vấn đề:** Site công khai. Một IP có thể gửi liên tục và đốt quota Gemini. Hiện chỉ `/api/auth/` có `limit_req`.
+- **Giải pháp:** Thêm một `limit_req_zone` theo IP thật cho `location` chat, rồi trả 429 (đã có thông điệp tiếng Việt ở frontend).
+  - Nginx đã lấy IP thật qua `CF-Connecting-IP`.
+  - **Không cần Redis**, vì Nginx đã là cổng duy nhất.
+- **Chọn ngưỡng:**
+  - Một câu trả lời mất ~5 s, nên một người gõ thật khó vượt ~6 câu/phút.
+  - Đề xuất khởi điểm `rate=6r/m burst=3 nodelay`, rồi điều chỉnh theo log thật sau 1 tuần.
+  - Đây là tham số vận hành, sẽ ghi lý do vào `docs/DEPLOYMENT.md`.
+- **Nguồn:** Nginx `ngx_http_limit_req_module` [S2].
+- **File:** `src/frontend/nginx.conf`, `docs/DEPLOYMENT.md`.
+- **Kiểm chứng:** Gửi 10 request liên tiếp bằng `curl` tới local; nhận 429 từ request vượt mức. Đọc `docker compose logs frontend`.
+- **Rủi ro:** Cần rebuild/restart container frontend. **Báo trước khi restart** vì site đang công khai.
+
+#### A3. Dọn bảng `patient_records` và `psycopg2-binary`
+
+- **Vấn đề:** Bảng không dùng; phụ thuộc kéo thêm thư viện C vào môi trường.
+- **Giải pháp:**
+  - Xóa `_create_patient_records_table` và phần gọi trong `scripts/init_schema.py`, giữ phần khởi tạo schema chat.
+  - Xóa `psycopg2-binary` khỏi `requirements.txt` và `pyproject.toml`.
+  - **Không** tự `DROP TABLE` trên DB đang chạy; nếu muốn, hỏi riêng.
+- **File:** `scripts/init_schema.py`, `requirements.txt`, `pyproject.toml`, `README.md`, `docs/OPERATIONS.md`.
+- **Kiểm chứng:** `ruff`, `pytest`; chạy `scripts/init_schema.py` trên DB thử, thấy đủ bảng chat/auth.
+- **Rủi ro:** Thấp.
+
+#### A4. Cho người dùng biết khi lịch sử chat không lưu được
+
+- **Vấn đề:** Khi lưu lỗi, người dùng vẫn thấy câu trả lời nhưng tải lại trang thì mất, không có thông báo.
+- **Giải pháp:**
+  - Thêm trường boolean `history_saved` vào phản hồi `complete`. Chỉ có giá trị đúng/sai, không lộ chi tiết lỗi.
+  - Frontend hiện một dòng nhỏ "Chưa lưu được vào lịch sử".
+- **File:** `src/api/chat_routes.py`, `src/api/schemas.py`, `src/frontend/src/App.jsx`, test hợp đồng frontend.
+- **Kiểm chứng:**
+  - Test API giả lập lỗi lưu, thấy `history_saved=false`.
+  - `npm test`; kiểm tra giao diện bằng trình duyệt local.
+- **Rủi ro:** Thấp. Đây là đổi hợp đồng API, cần cập nhật test hợp đồng.
+
+### Giai đoạn B — Độ trễ và hành vi của Agent (giá trị cao nhất)
+
+Nhánh `feat/agent-fast-path`. Đổi hành vi trả lời, nên phải tăng version và khóa lại nguồn.
+
+#### B1. Bỏ "quyết định lần 2" khi bằng chứng đủ mạnh
+
+- **Vấn đề:** Sau truy hồi lần 1, LLM được gọi lại để thẩm định (p50 954 ms), nhưng 79/86 lần kết luận "sinh câu trả lời".
+- **Giải pháp đề xuất:** Thêm một **cổng tất định** trong `decide_node`, chỉ áp dụng sau lần truy hồi đầu:
+  - **Đi thẳng sang `generate`, không gọi LLM**, khi thỏa cả hai điều kiện:
+    - điểm reranker cao nhất trong ngữ cảnh đã đóng gói ≥ ngưỡng τ;
+    - nếu câu hỏi có thực thể thuốc hoặc hoạt chất được nhận diện, mọi thực thể đó đều xuất hiện trong ngữ cảnh đã đóng gói.
+  - Ngược lại → **giữ nguyên** quyết định LLM như hiện nay (có thể `retry` hoặc `abstain`).
+  - Ý tưởng "đánh giá viên truy hồi chấm độ tin cậy rồi chọn hành động theo ngưỡng" lấy từ CRAG [S3]; ý tưởng "chọn đường xử lý theo độ khó" lấy từ Adaptive-RAG [S4].
+- **Chọn τ có kiểm chứng (offline, không gọi mô hình sinh):**
+  1. Dùng ablation hiện có (`evaluation/ablation.py`, embedding truy vấn cố định) để lấy điểm reranker top-1 của từng ca ở bộ `official` và `dev`.
+  2. Ghép với nhãn quyết định thực tế trong `system_records.json`.
+  3. Chọn τ **nhỏ nhất** sao cho **không ca nào** từng ra `abstain`/`retry` (7 ca) vượt qua cổng. Ưu tiên an toàn: bỏ sót cơ hội tăng tốc chấp nhận được, còn bỏ sót từ chối thì không.
+  4. Báo cáo: bao nhiêu % ca đi đường nhanh, kèm phân bố điểm.
+  5. Ghi τ và nguồn gốc vào `data/method_sources.json` và `docs/METHODS_AND_FORMULAS.md`.
+- **Phương án dự phòng** nếu điểm reranker không tách được hai nhóm: giữ quyết định lần 2 nhưng chạy song song với việc dựng prompt sinh. Lợi ích nhỏ hơn, nên chỉ cân nhắc khi phương án chính thất bại.
+- **File:**
+  - `src/agent/nodes/workflow.py` (`decide_node`);
+  - `src/agent/action_decision.py` (ghi `reason_code="evidence_gate_passed"` để truy vết);
+  - `src/observability/versioning.py`;
+  - test trong `tests/`;
+  - `docs/ARCHITECTURE.md`.
+- **Kiểm chứng:**
+  - Test đơn vị cho cả hai nhánh của cổng.
+  - Đo `agent_total` trên vài câu local.
+  - **Một lần chạy đánh giá đầy đủ ở cuối Giai đoạn B**, chỉ sau khi bạn duyệt: `run_all` có gọi Gemini và Judge, tốn quota. Kỳ vọng: số lượt LLM ~2,62 → ~1,8/ca; p50 `agent_total` giảm ~0,9 s; tỷ lệ từ chối đúng không giảm.
+- **Rủi ro:** Ca "đủ điểm nhưng thực ra lạc đề" sẽ không được LLM chặn ở bước này. Đã giảm nhờ: điều kiện thực thể; verifier phạm vi thực thể (`answer_verifier.py:100`); prompt sinh vốn yêu cầu nói rõ khi thiếu bằng chứng.
+
+#### B2. Hợp đồng "từ chối một phần" (ca ABS-09)
+
+- **Vấn đề:** Khi kho chỉ có một nửa câu hỏi (có tretinoin, không có retinol), hệ thống trả lời phần có nguồn và nói rõ phần thiếu. Đó là hành vi mong muốn, nhưng bộ chấm đếm là "rò rỉ".
+- **Giải pháp:**
+  - Định nghĩa kết quả `partial_abstention`: câu trả lời phải chứa câu khẳng định thiếu bằng chứng cho phần không có nguồn.
+  - Cập nhật kỳ vọng của ABS-09 và bộ chấm tất định.
+  - **Không** nới lỏng các ca từ chối toàn phần (ABS-10…12).
+- **File:** `evaluation/dataset.json` (kỳ vọng ABS-09), bộ chấm trong `evaluation/`, `evaluation/README.md`.
+- **Kiểm chứng:** Chấm lại offline trên `system_records.json` có sẵn, không gọi mô hình.
+- **Rủi ro:** Đổi định nghĩa chỉ số. Phải ghi rõ trong báo cáo đánh giá để không so sánh lệch với mốc cũ.
+
+### Giai đoạn C — Chất lượng dữ liệu kho (cần build lại kho, **phải được bạn duyệt**)
+
+Gộp C1 + C2 vào **một** lần build lại để chỉ phải đánh giá một lần.
+
+#### C1. Đo `avg_len` BM25 thật từ kho
+
+- **Vấn đề:** Trong BM25, `avgdl` là **độ dài trung bình tài liệu của chính kho** [S5]. Hệ thống đang dùng 256, trong khi đo nhanh được ~136 từ. Kết quả là BM25 ưu tiên sai các đoạn dài.
+- **Giải pháp:**
+  - Khi build, tính `avg_len` bằng **đúng tokenizer** Qdrant dùng (WORD, lowercase, ascii_folding) trên các đoạn đã cắt.
+  - Ghi vào manifest build. `active_bm25_document` đọc giá trị này cho truy vấn, để tài liệu và truy vấn luôn khớp.
+  - Bỏ hằng số 256.
+  - Tham số `avg_len` của Qdrant BM25 nằm trong tài liệu Text Search [S6].
+- **File:**
+  - `src/ingestion/bm25.py`, `src/ingestion/build.py`, `src/ingestion/manifest.py`;
+  - `src/observability/versioning.py` (đổi `BM25_CONTRACT_ID`);
+  - `docs/METHODS_AND_FORMULAS.md`, `data/method_sources.json`.
+- **Kiểm chứng:**
+  - Ablation offline trên kho ứng viên **trước khi kích hoạt**: so `bm25_only` và cấu hình đầy đủ với `evaluation/retrieval_baseline/official` và `dev`.
+  - Chỉ kích hoạt nếu không bộ nào tụt Recall@Pack.
+- **Rủi ro:** Phải build lại collection. Embedding lấy từ cache nên không tốn quota cho phần này.
+
+#### C2. Làm sạch nhãn cột vô danh `column_1`
+
+- **Vấn đề:** 249 bản ghi mang tiền tố `column_1:`. Đây là nhiễu cho BM25 (token vô nghĩa lặp lại) và cho embedding.
+- **Giải pháp:**
+  - Thêm một bước chuẩn hóa tất định trong pipeline ingest: bỏ nhãn `column_N:` khi đó là tên cột tự sinh, giữ nguyên giá trị.
+  - **Không sửa file nguồn gốc**, vì `sha256` trong `data/sources/manifest.yaml` phải giữ nguyên.
+- **File:** `src/ingestion/normalization.py` (hoặc `json_loader.py`), test đi kèm.
+- **Kiểm chứng:** Test đơn vị trên mẫu thật; ablation như C1.
+- **Rủi ro / chi phí:** `embedding_text` của ~249 đoạn đổi, nên phải **gọi Gemini embedding lại ~249 lần** (vài phút, tốn ít quota). Đây là lý do cần bạn duyệt.
+
+### Giai đoạn D — Thử nghiệm: đo trước, chỉ áp dụng khi số liệu tốt
+
+#### D1. Cắt đuôi ngữ cảnh theo điểm reranker
+
+- **Ý tưởng:** Bỏ các đoạn cuối có điểm reranker rất thấp thay vì luôn đóng gói đủ 9 đoạn. Giảm token (hiện ~3.220 token/ca) nên sinh nhanh hơn.
+- **Cách thử:** Trong ablation, thêm cấu hình "loại đoạn có điểm < ngưỡng" với 3–4 ngưỡng; ghi Recall@Pack và số ký tự trung bình đóng gói.
+- **Tiêu chí áp dụng:** Recall@Pack trên **cả** `official` và `dev` không giảm, đồng thời số ký tự giảm ≥ 20%. Nếu hai bộ mâu thuẫn (như lần thử giảm ứng viên ở GĐ4) thì **không áp dụng**.
+- **File (nếu áp dụng):** `src/retrieval/service.py`, `src/retrieval/context_packer.py`.
+
+#### D2. `pymupdf4llm` cho PDF tải lên khi không có LlamaParse
+
+- **Ý tưởng:** Thay pypdf bằng `pymupdf4llm.to_markdown` để giữ bảng dạng Markdown và tiêu đề `#` [S7].
+- **Điều kiện trước:**
+  - PyMuPDF dùng **giấy phép AGPL-3.0** [S8]. Repo đang công khai nên tương thích, nhưng bạn cần đồng ý vì AGPL ràng buộc mọi bản triển khai qua mạng.
+  - Chỉ ảnh hưởng tài liệu admin tải lên khi không có khóa LlamaParse.
+- **Cách thử:** Lấy 3–5 PDF hướng dẫn có bảng, so đầu ra pypdf và pymupdf4llm bằng mắt và bằng số đoạn cắt ra.
+
+---
+
+## 5. Những việc KHÔNG làm và lý do
+
+| Đề xuất | Quyết định | Lý do |
+| --- | --- | --- |
+| Semantic cache (cache theo câu hỏi gần nghĩa) | Không làm | Câu y khoa gần nghĩa có thể khác điều kiện, ví dụ "có thai" và "không có thai". Trả nhầm cache là rủi ro an toàn. Bản đánh giá cũng khuyên không làm. |
+| Đưa LlamaIndex vào runtime (SentenceWindow, Docstore, Workflows) | Không làm | Trùng chức năng với `structural_chunks` và LangGraph hiện có; thêm phụ thuộc lớn (chống overengineering, RULES.md). |
+| Chuyển vector sang pgvector | Không làm | Mất BM25 gốc và alias blue-green của Qdrant. |
+| Lượng tử hóa INT8, payload index, gRPC | Hoãn | Kho 11,9 MB; không có truy vấn lọc; mỗi lời gọi Qdrant chỉ 11–15 ms. Xem lại khi kho > ~100.000 đoạn hoặc khi thêm lọc theo metadata. |
+| Gộp Dense + BM25 bằng prefetch/RRF của Qdrant | Không làm | Hai kênh đã chạy song song; RRF trong Python là cần thiết để Graph chỉ thêm ứng viên (#203). |
+| Khóa phân tán Redis, sliding-window rate limit bằng Redis | Hoãn | Backend 1 worker; giới hạn tần suất làm ở Nginx đơn giản hơn (A2). Làm khi có nhiều worker. |
+| Cache embedding truy vấn trên Redis | Không làm | Đã có LRU trong tiến trình và cache câu trả lời (GĐ4 đã xem xét). |
+| Đệm toàn bộ câu trả lời rồi mới gửi (SSE buffering) | Không làm | Mất lợi ích streaming (thời gian tới chữ đầu tiên). Verifier chỉ kiểm cấu trúc, và bản cuối luôn thay bản nháp. |
+| Đổi Postgres sang `postgres:16-alpine` | Không làm | Đổi glibc → musl làm đổi collation; index chữ trên dữ liệu đang có có thể sai [S9]. |
+| Overlap 1 câu khi `_hard_split` | Không làm | `_hard_split` chỉ chạy khi một câu đơn dài hơn 2.400 ký tự, rất hiếm. |
+| Rollback Neo4j riêng trong `activate_knowledge` | Hoãn, ưu tiên thấp | Đã có kiểm tra trước và `rollback_job` kích hoạt lại build cũ (ghi lại cả Neo4j). |
+| Nhóm C cũ (classifier an toàn, auto-hash version) | Không làm | Đã đánh giá là không khuyến nghị (CLAUDE.md). |
+
+---
+
+## 6. Thứ tự triển khai và các điểm cần bạn duyệt
+
+```
+GĐ4 merge vào main
+      │
+      ▼
+Giai đoạn A  (A1 → A3 → A4 → A2)        ── 1 PR, không đổi đường trả lời
+      │                                      A2 cần báo trước khi restart frontend
+      ▼
+Giai đoạn B  (B2 → B1)                   ── 1 PR, tăng version, khóa nguồn
+      │                                      B2 làm trước để bộ chấm đúng khi đo B1
+      ▼
+Giai đoạn C  (C1 + C2, một lần build)    ── cần bạn duyệt: build lại kho + ~249 lời gọi embedding
+      │                                      kiểm bằng ablation trước khi kích hoạt
+      ▼
+Đánh giá đầy đủ MỘT lần                  ── cần bạn duyệt: tốn quota Gemini + Judge
+      │
+      ▼
+Giai đoạn D  (D1, D2 — tùy kết quả đo)
+```
+
+**Danh sách việc cần bạn xác nhận trước khi làm:**
+
+1. Restart container frontend để áp dụng giới hạn tần suất (A2).
+2. Build lại và kích hoạt kho tri thức mới, kèm ~249 lời gọi Gemini embedding (C1 + C2).
+3. Chạy đánh giá đầy đủ một lần sau B và C (tốn quota Gemini và Judge NVIDIA).
+4. Chấp nhận giấy phép AGPL nếu muốn làm D2.
+
+**Ước tính khối lượng:**
+- A: khoảng 1 phiên.
+- B: 1–2 phiên.
+- C: 1 phiên, cộng thời gian build.
+- D: mỗi thử nghiệm khoảng nửa phiên.
+
+---
+
+## 7. Giải thích thuật ngữ
+
+| Thuật ngữ | Nghĩa |
+| --- | --- |
+| **LLM call / lượt gọi LLM** | Một lần gửi yêu cầu tới mô hình ngôn ngữ (Gemini/Qwen). Mỗi lượt tốn thời gian và quota. |
+| **Fast-path / đường nhanh** | Nhánh xử lý bỏ qua một bước tốn kém khi điều kiện an toàn đã thỏa. |
+| **Reranker** | Mô hình BGE chấm lại mức liên quan giữa câu hỏi và từng đoạn, cho điểm chính xác hơn tìm kiếm ban đầu. |
+| **Recall@Pack** | Tỷ lệ câu hỏi mà đoạn tài liệu đúng nằm trong ngữ cảnh đã đóng gói gửi cho mô hình. |
+| **Ablation** | Thí nghiệm bật/tắt hoặc đổi từng thành phần để đo ảnh hưởng của nó. Ở đây chạy offline, không gọi mô hình sinh. |
+| **BM25 / `avg_len`** | Thuật toán tìm theo từ khóa. `avg_len` là độ dài trung bình tài liệu, dùng để không thiên vị đoạn dài. |
+| **RRF** | Reciprocal Rank Fusion: trộn nhiều danh sách xếp hạng bằng cách cộng 1/(k + thứ hạng). |
+| **Blue-green / alias** | Dựng kho mới song song rồi chuyển "biển tên" (alias) sang, để chuyển đổi không gián đoạn và lùi lại được. |
+| **Split-brain** | Hai kho dữ liệu (Qdrant và Neo4j) tạm thời trỏ tới hai phiên bản khác nhau. |
+| **Connection pool / pre-ping** | Bể kết nối dùng lại tới cơ sở dữ liệu; pre-ping là kiểm tra kết nối còn sống trước khi dùng. |
+| **Rate limit (giới hạn tần suất)** | Chặn một nguồn gửi quá nhiều request trong một khoảng thời gian. |
+| **SSE / streaming** | Server-Sent Events: server đẩy từng mảnh chữ tới trình duyệt khi mô hình đang sinh. |
+| **TTFT** | Time To First Token: thời gian từ lúc gửi câu hỏi tới khi chữ đầu tiên hiện ra. |
+| **Quantization (lượng tử hóa)** | Nén vector từ số thực 32 bit xuống 8 bit để tiết kiệm RAM, đổi lại sai số nhỏ. |
+| **Collation** | Quy tắc so sánh và sắp xếp chuỗi của hệ điều hành; đổi thư viện C có thể đổi quy tắc này. |
+| **AGPL** | Giấy phép mã nguồn mở yêu cầu công bố mã nguồn cả khi phần mềm chỉ được cung cấp qua mạng. |
+
+---
+
+## 8. Nguồn tham khảo
+
+- **[S1]** SQLAlchemy 2.0 – Connection Pooling, *Dealing with Disconnects*. <https://docs.sqlalchemy.org/en/20/core/pooling.html#dealing-with-disconnects>
+- **[S2]** Nginx – Module `ngx_http_limit_req_module`. <https://nginx.org/en/docs/http/ngx_http_limit_req_module.html>
+- **[S3]** Yan et al., 2024. *Corrective Retrieval Augmented Generation (CRAG)*. arXiv:2401.15884. <https://arxiv.org/abs/2401.15884>
+- **[S4]** Jeong et al., 2024. *Adaptive-RAG: Learning to Adapt Retrieval-Augmented LLMs through Question Complexity*. NAACL 2024, arXiv:2403.14403. <https://arxiv.org/abs/2403.14403>
+- **[S5]** Robertson & Zaragoza, 2009. *The Probabilistic Relevance Framework: BM25 and Beyond*. Foundations and Trends in IR 3(4). <https://doi.org/10.1561/1500000019>
+- **[S6]** Qdrant – Text search / BM25 (tham số `k`, `b`, `avg_len`, tokenizer). <https://qdrant.tech/documentation/>
+- **[S7]** PyMuPDF4LLM API (`to_markdown`, bảng Markdown, `IdentifyHeaders`). <https://pymupdf.readthedocs.io/en/latest/pymupdf4llm/api.html>
+- **[S8]** PyMuPDF – Giấy phép (AGPL-3.0 hoặc thương mại). <https://pymupdf.readthedocs.io/en/latest/about.html#license-and-copyright>
+- **[S9]** PostgreSQL Wiki – *Locale data changes* (đổi thư viện C làm hỏng index chữ). <https://wiki.postgresql.org/wiki/Locale_data_changes>
+- **[S10]** Qdrant – Quantization (dùng cho kho lớn, cần rescore). <https://qdrant.tech/documentation/guides/quantization/>
+- **[S11]** Qdrant – Indexing / payload index (tăng tốc truy vấn có lọc). <https://qdrant.tech/documentation/concepts/indexing/>
+- **[S12]** Qdrant – Hybrid and Multi-Stage Queries (prefetch, RRF). <https://qdrant.tech/documentation/concepts/hybrid-queries/>
+- **[S13]** Redis – Distributed Locks (`SET NX PX` + kiểm tra chủ sở hữu khi nhả khóa), dùng khi mở rộng nhiều worker. <https://redis.io/docs/latest/develop/clients/patterns/distributed-locks/>
