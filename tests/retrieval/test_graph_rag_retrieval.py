@@ -606,3 +606,49 @@ def test_api_startup_registers_graph_warm_up() -> None:
     from src.retrieval.service import warm_graph_channel
 
     assert warm_graph_channel in app.router.on_startup
+
+
+def test_clinical_graph_catalog_loads_from_yaml() -> None:
+    from src.knowledge import lexical_graph
+
+    facets, interactions, brands = lexical_graph.load_clinical_graph_catalog()
+    assert (facets, interactions, brands) == (
+        lexical_graph.CLINICAL_FACET_CATALOG,
+        lexical_graph.CLINICAL_INTERACTION_CATALOG,
+        lexical_graph.EXTENDED_CLINICAL_BRAND_SYNONYMS,
+    )
+    assert len(facets) == 26 and len(interactions) == 9 and len(brands) == 15
+
+
+@pytest.mark.parametrize(
+    ("broken", "message"),
+    [
+        ("facets: []\ninteractions: []\n", "ba mục"),
+        (
+            "facets:\n  - {facet_key: a, facet_group: g, display_name: A, aliases: [x]}\n"
+            "  - {facet_key: a, facet_group: g, display_name: B, aliases: [y]}\n"
+            "interactions: []\nbrand_bridges: []\n",
+            "bị trùng",
+        ),
+        (
+            "facets: []\ninteractions: []\nbrand_bridges:\n"
+            "  - {brand: X, aliases: [x], targets: [[condition, acne]]}\n",
+            "nhóm thực thể",
+        ),
+        (
+            "facets: []\nbrand_bridges: []\ninteractions:\n"
+            "  - {source_label: Condition, source_name: a, target_label: DrugClass,"
+            " target_name: b, interaction_type: t, clinical_note: n}\n",
+            "nhãn thực thể",
+        ),
+        ("facets:\n  - {facet_key: a, facet_group: g, display_name: A, aliases: []}\n"
+         "interactions: []\nbrand_bridges: []\n", "không rỗng"),
+    ],
+)
+def test_clinical_graph_catalog_rejects_broken_data(tmp_path, broken: str, message: str) -> None:
+    from src.knowledge.lexical_graph import load_clinical_graph_catalog
+
+    path = tmp_path / "catalog.yaml"
+    path.write_text(broken, encoding="utf-8")
+    with pytest.raises(ValueError, match=message):
+        load_clinical_graph_catalog(path)

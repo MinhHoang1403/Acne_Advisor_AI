@@ -29,9 +29,12 @@ from collections import Counter, defaultdict
 from dataclasses import asdict, dataclass, field
 import hashlib
 import json
+from pathlib import Path
 import re
 from typing import Any, Iterable, Mapping
 import unicodedata
+
+import yaml
 
 from src.knowledge.graph_schema import NEO4J_SCHEMA_VERSION
 from src.knowledge.normalizer import (
@@ -96,500 +99,116 @@ class ClinicalFacetSpec:
     metadata_matches: tuple[tuple[str, str], ...] = ()
 
 
-# Danh mục khía cạnh lâm sàng song ngữ (Việt - Anh) bám sát metadata và thuật ngữ
-# xuất hiện thực tế trong 53 nguồn y khoa đã kiểm duyệt (AAD 2024, NICE NG198, Bộ Y tế).
-CLINICAL_FACET_CATALOG: tuple[ClinicalFacetSpec, ...] = (
-    # --- Phân thể mụn & biến thể đặc hiệu (acne_subtype) ---
-    ClinicalFacetSpec(
-        facet_key="comedonal_acne",
-        facet_group="acne_subtype",
-        display_name="Mụn nhân (đầu trắng / đầu đen)",
-        aliases=(
-            "comedonal acne",
-            "mụn đầu đen",
-            "mụn đầu trắng",
-            "mụn ẩn",
-            "nhân mụn đóng",
-            "nhân mụn mở",
-            "open comedone",
-            "closed comedone",
-        ),
-        metadata_matches=(("acne_type", "Comedonal acne"),),
-    ),
-    ClinicalFacetSpec(
-        facet_key="papular_pustular_acne",
-        facet_group="acne_subtype",
-        display_name="Mụn sẩn viêm và mụn mủ",
-        aliases=(
-            "papular/pustular acne",
-            "papulopustular acne",
-            "mụn sẩn",
-            "mụn mủ",
-            "sẩn mủ",
-        ),
-        metadata_matches=(("acne_type", "Papular/Pustular acne"),),
-    ),
-    ClinicalFacetSpec(
-        facet_key="nodulocystic_acne",
-        facet_group="acne_subtype",
-        display_name="Mụn cục / mụn bọc / mụn nang nặng",
-        aliases=(
-            "nodular acne",
-            "nodulocystic acne",
-            "mụn bọc",
-            "mụn nang",
-            "mụn cục",
-            "nốt nang",
-        ),
-        metadata_matches=(("acne_type", "Nodular/Nodulocystic acne"),),
-    ),
-    ClinicalFacetSpec(
-        facet_key="acne_conglobata",
-        facet_group="acne_subtype",
-        display_name="Trứng cá mạch lươn (Acne conglobata)",
-        aliases=(
-            "acne conglobata",
-            "trứng cá mạch lươn",
-            "mụn mạch lươn",
-        ),
-        metadata_matches=(("acne_type", "Acne conglobata"),),
-    ),
-    ClinicalFacetSpec(
-        facet_key="acne_fulminans",
-        facet_group="acne_subtype",
-        display_name="Trứng cá tối cấp (Acne fulminans)",
-        aliases=(
-            "acne fulminans",
-            "trứng cá tối cấp",
-            "mụn tối cấp",
-        ),
-        metadata_matches=(("acne_type", "Acne fulminans"),),
-    ),
-    ClinicalFacetSpec(
-        facet_key="steroid_acne",
-        facet_group="acne_subtype",
-        display_name="Trứng cá do thuốc / Steroid acne",
-        aliases=(
-            "steroid acne",
-            "trứng cá do steroid",
-            "mụn do steroid",
-            "mụn do corticoid",
-            "trứng cá do thuốc",
-            "drug-induced acne",
-            "corticosteroid đường toàn thân",
-            "hội chứng cushing",
-            "cushing",
-            "steroid đồng hóa",
-            "anabolic steroid",
-        ),
-    ),
-    ClinicalFacetSpec(
-        facet_key="gram_negative_folliculitis",
-        facet_group="acne_subtype",
-        display_name="Viêm nang lông do vi khuẩn Gram âm",
-        aliases=(
-            "gram-negative folliculitis",
-            "viêm nang lông do vi khuẩn gram âm",
-            "viêm nang lông gram âm",
-            "vi khuẩn gram âm",
-        ),
-        metadata_matches=(("differential", "Folliculitis"),),
-    ),
-    ClinicalFacetSpec(
-        facet_key="acne_excoriee",
-        facet_group="acne_subtype",
-        display_name="Trứng cá do cào gãi (Acne excoriée)",
-        aliases=(
-            "acne excoriee",
-            "acne excoriée",
-            "trứng cá do cào gãi",
-            "tự cào gãi mụn",
-        ),
-    ),
-    ClinicalFacetSpec(
-        facet_key="neonatal_pediatric_acne",
-        facet_group="acne_subtype",
-        display_name="Mụn sơ sinh, nhũ nhi và trẻ nhỏ",
-        aliases=(
-            "neonatal acne",
-            "infantile acne",
-            "mid-childhood acne",
-            "preadolescent acne",
-            "pediatric acne",
-            "trứng cá sơ sinh",
-            "mụn sơ sinh",
-            "trứng cá nhũ nhi",
-            "mụn mủ đầu mặt sơ sinh",
-            "neonatal cephalic pustulosis",
-            "malassezia",
-        ),
-        metadata_matches=(
-            ("acne_type", "Pediatric acne"),
-            ("special_group", "Pediatric"),
-        ),
-    ),
-    ClinicalFacetSpec(
-        facet_key="truncal_acne",
-        facet_group="acne_subtype",
-        display_name="Mụn thân mình (lưng, ngực, vai)",
-        aliases=(
-            "truncal acne",
-            "mụn lưng",
-            "mụn ngực",
-            "mụn thân mình",
-            "vùng lưng và ngực",
-        ),
-        metadata_matches=(("acne_type", "Truncal acne"),),
-    ),
-    # --- Chăm sóc da hỗ trợ & lối sống (care_topic) ---
-    ClinicalFacetSpec(
-        facet_key="cleansing_care",
-        facet_group="care_topic",
-        display_name="Làm sạch da và sữa rửa mặt dịu nhẹ",
-        aliases=(
-            "sữa rửa mặt",
-            "rửa mặt",
-            "làm sạch da",
-            "gentle cleanser",
-            "cân bằng ph",
-            "chà xát mạnh",
-        ),
-        metadata_matches=(("care_topic", "cleaning"),),
-    ),
-    ClinicalFacetSpec(
-        facet_key="moisturizing_barrier",
-        facet_group="care_topic",
-        display_name="Dưỡng ẩm không gây bít tắc (Non-comedogenic / Oil-free)",
-        aliases=(
-            "kem dưỡng ẩm",
-            "dưỡng ẩm",
-            "moisturizer",
-            "non-comedogenic",
-            "không gây nhân mụn",
-            "không gây bít tắc",
-            "oil-free",
-            "không chứa dầu",
-            "hàng rào bảo vệ da",
-        ),
-        metadata_matches=(
-            ("care_topic", "moisturizing"),
-            ("care_topic", "recommended_ingredients"),
-        ),
-    ),
-    ClinicalFacetSpec(
-        facet_key="care_during_acne_therapy",
-        facet_group="care_topic",
-        display_name="Chăm sóc da khô / kích ứng khi đang dùng thuốc trị mụn",
-        aliases=(
-            "đang điều trị mụn",
-            "khi điều trị mụn",
-            "trong quá trình điều trị mụn",
-            "khô da bong tróc",
-            "giảm kích ứng khi bôi",
-            "thoa kem dưỡng ẩm sau",
-        ),
-        metadata_matches=(("care_topic", "with_acne_treatment"),),
-    ),
-    ClinicalFacetSpec(
-        facet_key="comedogenic_ingredients_avoid",
-        facet_group="care_topic",
-        display_name="Thành phần và mỹ phẩm gây bít tắc cần tránh",
-        aliases=(
-            "thành phần cần tránh",
-            "mỹ phẩm gây mụn",
-            "acne cosmetica",
-            "dầu khoáng đặc",
-            "lanolin",
-            "isopropyl myristate",
-            "dầu dừa",
-        ),
-        metadata_matches=(("care_topic", "ingredients_to_avoid"),),
-    ),
-    ClinicalFacetSpec(
-        facet_key="sun_protection_photosensitivity",
-        facet_group="care_topic",
-        display_name="Chống nắng và nhạy cảm ánh sáng",
-        aliases=(
-            "kem chống nắng",
-            "chống nắng",
-            "sunscreen",
-            "nhạy cảm ánh sáng",
-            "nhạy cảm với ánh nắng",
-            "photosensitivity",
-            "tia uv",
-            "spf 30",
-        ),
-        metadata_matches=(("care_topic", "sun_protection"),),
-    ),
-    ClinicalFacetSpec(
-        facet_key="comedone_extraction_picking",
-        facet_group="care_topic",
-        display_name="Lấy nhân mụn và tác hại tự nặn mụn",
-        aliases=(
-            "lấy nhân mụn",
-            "nặn mụn",
-            "tự nặn mụn",
-            "comedone extraction",
-            "dụng cụ lấy nhân mụn",
-        ),
-    ),
-    ClinicalFacetSpec(
-        facet_key="sensitive_skin_fragrance_free",
-        facet_group="care_topic",
-        display_name="Chăm sóc da nhạy cảm / không hương liệu",
-        aliases=(
-            "da nhạy cảm",
-            "sensitive skin",
-            "không hương liệu",
-            "fragrance-free",
-            "không chứa cồn",
-        ),
-    ),
-    ClinicalFacetSpec(
-        facet_key="diet_glycemic_dairy",
-        facet_group="care_topic",
-        display_name="Chế độ ăn, chỉ số đường huyết và sữa",
-        aliases=(
-            "chỉ số đường huyết",
-            "glycemic index",
-            "high glycemic",
-            "sô cô la",
-            "sô-cô-la",
-            "chocolate",
-            "sữa tách béo",
-            "skim milk",
-            "whey protein",
-            "đồ ngọt",
-        ),
-    ),
-    # --- Nhóm bệnh nhân đặc biệt & nội tiết (special_group) ---
-    ClinicalFacetSpec(
-        facet_key="hormonal_pcos_androgen",
-        facet_group="special_group",
-        display_name="Mụn nội tiết, PCOS và cường androgen",
-        aliases=(
-            "mụn nội tiết",
-            "hormonal acne",
-            "buồng trứng đa nang",
-            "đa nang buồng trứng",
-            "pcos",
-            "cường androgen",
-            "hyperandrogenism",
-            "chu kỳ kinh nguyệt",
-            "rậm lông",
-        ),
-        metadata_matches=(
-            ("acne_type", "Adult/Hormonal acne"),
-            ("special_group", "Hormonal"),
-            ("special_group", "Adult female"),
-        ),
-    ),
-    ClinicalFacetSpec(
-        facet_key="pregnancy_teratogenicity",
-        facet_group="special_group",
-        display_name="An toàn thai kỳ và nguy cơ quái thai",
-        aliases=(
-            "mang thai",
-            "thai kỳ",
-            "phụ nữ có thai",
-            "dự định mang thai",
-            "quái thai",
-            "dị tật thai nhi",
-            "teratogenic",
-            "ipledge",
-            "biện pháp tránh thai",
-        ),
-        metadata_matches=(("special_group", "Pregnancy"),),
-    ),
-    ClinicalFacetSpec(
-        facet_key="breastfeeding_lactation",
-        facet_group="special_group",
-        display_name="An toàn thời kỳ cho con bú",
-        aliases=(
-            "cho con bú",
-            "phụ nữ đang cho con bú",
-            "sữa mẹ",
-            "breastfeeding",
-            "lactation",
-        ),
-        metadata_matches=(("special_group", "Breastfeeding"),),
-    ),
-    # --- Khái niệm lâm sàng chuyên sâu (clinical_concept) ---
-    ClinicalFacetSpec(
-        facet_key="antibiotic_stewardship",
-        facet_group="clinical_concept",
-        display_name="Phòng ngừa kháng kháng sinh và giới hạn đơn trị liệu",
-        aliases=(
-            "kháng kháng sinh",
-            "kháng thuốc",
-            "antibiotic resistance",
-            "đơn trị liệu",
-            "monotherapy",
-            "tối đa 3-4 tháng",
-            "12 tuần",
-        ),
-    ),
-    ClinicalFacetSpec(
-        facet_key="intracranial_hypertension_interaction",
-        facet_group="clinical_concept",
-        display_name="Tăng áp lực nội sọ lành tính (Pseudotumor cerebri)",
-        aliases=(
-            "tăng áp lực nội sọ",
-            "u giả não",
-            "pseudotumor cerebri",
-            "intracranial hypertension",
-        ),
-    ),
-    ClinicalFacetSpec(
-        facet_key="isotretinoin_lab_monitoring",
-        facet_group="clinical_concept",
-        display_name="Theo dõi xét nghiệm gan và lipid máu khi dùng Isotretinoin",
-        aliases=(
-            "chức năng gan",
-            "men gan",
-            "alt",
-            "ast",
-            "mỡ máu",
-            "triglyceride",
-            "cholesterol",
-            "lipid máu",
-            "công thức máu",
-        ),
-    ),
-    ClinicalFacetSpec(
-        facet_key="acne_scarring_sequelae",
-        facet_group="clinical_concept",
-        display_name="Sẹo mụn (Ice pick, Boxcar, Rolling, Sẹo lồi) và tăng sắc tố sau viêm",
-        aliases=(
-            "sẹo rỗ",
-            "sẹo lõm",
-            "ice pick",
-            "sẹo đáy nhọn",
-            "boxcar",
-            "sẹo đáy vuông",
-            "sẹo đáy phẳng",
-            "rolling",
-            "sẹo lượn sóng",
-            "sẹo lòng chảo",
-            "sẹo phì đại",
-            "sẹo lồi",
-            "keloid",
-            "tăng sắc tố sau viêm",
-            "thâm mụn",
-            "pih",
-        ),
-    ),
-    ClinicalFacetSpec(
-        facet_key="pathogenesis_four_pillars",
-        facet_group="clinical_concept",
-        display_name="Bốn cơ chế bệnh sinh cốt lõi của mụn trứng cá",
-        aliases=(
-            "cơ chế bệnh sinh",
-            "sinh bệnh học",
-            "bốn cơ chế",
-            "4 cơ chế",
-            "tăng tiết bã nhờn",
-            "dày sừng cổ nang lông",
-            "sừng hóa cổ nang lông",
-            "cutibacterium acnes",
-            "propionibacterium acnes",
-            "c. acnes",
-            "p. acnes",
-        ),
-    ),
+CLINICAL_GRAPH_CATALOG_PATH = (
+    Path(__file__).resolve().parents[2] / "data" / "taxonomy" / "clinical_graph_catalog.yaml"
 )
+_INTERACTION_FIELDS = (
+    "source_label",
+    "source_name",
+    "target_label",
+    "target_name",
+    "interaction_type",
+    "clinical_note",
+)
+
+BrandBridge = tuple[str, tuple[str, ...], tuple[tuple[str, str], ...]]
+
+
+def _require_text(value: Any, where: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"{where}: phải là chuỗi không rỗng.")
+    return value
+
+
+def _require_texts(value: Any, where: str) -> tuple[str, ...]:
+    if not isinstance(value, list) or not value:
+        raise ValueError(f"{where}: phải là danh sách không rỗng.")
+    return tuple(_require_text(item, f"{where}[{index}]") for index, item in enumerate(value))
+
+
+def _require_pairs(value: Any, where: str) -> tuple[tuple[str, str], ...]:
+    if not isinstance(value, list):
+        raise ValueError(f"{where}: phải là danh sách các cặp [khóa, giá trị].")
+    pairs = []
+    for index, item in enumerate(value):
+        if not isinstance(item, list) or len(item) != 2:
+            raise ValueError(f"{where}[{index}]: phải là cặp [khóa, giá trị].")
+        pairs.append(
+            (_require_text(item[0], f"{where}[{index}][0]"), _require_text(item[1], f"{where}[{index}][1]"))
+        )
+    return tuple(pairs)
+
+
+def load_clinical_graph_catalog(
+    path: Path = CLINICAL_GRAPH_CATALOG_PATH,
+) -> tuple[tuple[ClinicalFacetSpec, ...], tuple[dict[str, str], ...], tuple[BrandBridge, ...]]:
+    """Nạp danh mục facet, tương tác thuốc và cầu nối biệt dược; sai cấu trúc thì dừng ngay.
+
+    Danh mục quyết định điểm neo truy xuất nên lỗi dữ liệu phải làm tiến trình không khởi động
+    được, thay vì âm thầm bỏ qua mục sai và làm đồ thị thiếu cạnh.
+    """
+
+    raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+    if not isinstance(raw, dict) or set(raw) != {"facets", "interactions", "brand_bridges"}:
+        raise ValueError(f"{path.name}: cần đúng ba mục facets, interactions, brand_bridges.")
+
+    facets: list[ClinicalFacetSpec] = []
+    for index, item in enumerate(raw["facets"] or []):
+        where = f"facets[{index}]"
+        if not isinstance(item, dict) or not {"facet_key", "facet_group", "display_name", "aliases"} <= set(item):
+            raise ValueError(f"{where}: thiếu facet_key, facet_group, display_name hoặc aliases.")
+        facets.append(
+            ClinicalFacetSpec(
+                facet_key=_require_text(item["facet_key"], f"{where}.facet_key"),
+                facet_group=_require_text(item["facet_group"], f"{where}.facet_group"),
+                display_name=_require_text(item["display_name"], f"{where}.display_name"),
+                aliases=_require_texts(item["aliases"], f"{where}.aliases"),
+                metadata_matches=_require_pairs(item.get("metadata_matches", []), f"{where}.metadata_matches"),
+            )
+        )
+    duplicated = sorted(key for key, count in Counter(f.facet_key for f in facets).items() if count > 1)
+    if duplicated:
+        raise ValueError(f"facets: facet_key bị trùng {duplicated}.")
+
+    entity_labels = set(ENTITY_GROUP_TO_LABEL.values())
+    interactions: list[dict[str, str]] = []
+    for index, item in enumerate(raw["interactions"] or []):
+        where = f"interactions[{index}]"
+        if not isinstance(item, dict) or set(item) != set(_INTERACTION_FIELDS):
+            raise ValueError(f"{where}: cần đúng các trường {list(_INTERACTION_FIELDS)}.")
+        record = {key: _require_text(item[key], f"{where}.{key}") for key in _INTERACTION_FIELDS}
+        if not {record["source_label"], record["target_label"]} <= entity_labels:
+            raise ValueError(f"{where}: nhãn thực thể phải thuộc {sorted(entity_labels)}.")
+        interactions.append(record)
+
+    brands: list[BrandBridge] = []
+    for index, item in enumerate(raw["brand_bridges"] or []):
+        where = f"brand_bridges[{index}]"
+        if not isinstance(item, dict) or set(item) != {"brand", "aliases", "targets"}:
+            raise ValueError(f"{where}: cần đúng các trường brand, aliases, targets.")
+        targets = _require_pairs(item["targets"], f"{where}.targets")
+        if not targets or any(group not in SPECIFIC_ENTITY_GROUPS for group, _ in targets):
+            raise ValueError(f"{where}.targets: nhóm thực thể phải thuộc {list(SPECIFIC_ENTITY_GROUPS)}.")
+        brands.append(
+            (
+                _require_text(item["brand"], f"{where}.brand"),
+                _require_texts(item["aliases"], f"{where}.aliases"),
+                targets,
+            )
+        )
+    return tuple(facets), tuple(interactions), tuple(brands)
+
+
+# Danh mục nằm ở data/taxonomy/clinical_graph_catalog.yaml (kèm nguồn trích dẫn của từng phần).
+(
+    CLINICAL_FACET_CATALOG,
+    CLINICAL_INTERACTION_CATALOG,
+    EXTENDED_CLINICAL_BRAND_SYNONYMS,
+) = load_clinical_graph_catalog()
 
 FACET_BY_KEY: dict[str, ClinicalFacetSpec] = {
     spec.facet_key: spec for spec in CLINICAL_FACET_CATALOG
 }
-
-
-# Các tương tác / phối hợp thuốc chuẩn hóa theo guideline lâm sàng (AAD / NICE / Bộ Y tế).
-# Dùng kiểu quan hệ riêng CLINICAL_INTERACTION để không làm thay đổi bộ đếm 27 quan hệ gốc.
-# Nguồn:
-# - Isotretinoin + tetracycline đường uống (tăng áp lực nội sọ lành tính): Medication
-#   Guide isotretinoin (DAILYMED_ISOTRETINOIN_MEDICATION_GUIDE trong safety policy).
-#   Chỉ khai báo cho từng tetracycline cụ thể, không cho cả nhóm ``oral_antibiotic`` vì
-#   nhóm đó còn gồm erythromycin, không thuộc nhóm cyclin.
-# - Kháng sinh bôi/uống luôn phối hợp benzoyl peroxide hoặc retinoid bôi để hạn chế đề
-#   kháng: aad_acne_guideline_2024 (Reynolds et al., JAAD 2024) và nice_ng198_2026_08.
-# - Adapalene ổn định hóa học khi phối hợp benzoyl peroxide; benzoyl peroxide có thể oxy
-#   hóa tretinoin dạng thường: aad_acne_guideline_2024.
-# Cạnh chỉ dùng để mở rộng truy xuất; nội dung câu trả lời vẫn chỉ đến từ evidence.
-CLINICAL_INTERACTION_CATALOG: tuple[dict[str, str], ...] = (
-    {
-        "source_label": "ActiveIngredient",
-        "source_name": "isotretinoin",
-        "target_label": "ActiveIngredient",
-        "target_name": "doxycycline",
-        "interaction_type": "contraindicated_cotherapy",
-        "clinical_note": "Chống chỉ định phối hợp do nguy cơ tăng áp lực nội sọ lành tính (pseudotumor cerebri).",
-    },
-    {
-        "source_label": "ActiveIngredient",
-        "source_name": "isotretinoin",
-        "target_label": "ActiveIngredient",
-        "target_name": "minocycline",
-        "interaction_type": "contraindicated_cotherapy",
-        "clinical_note": "Chống chỉ định phối hợp do nguy cơ tăng áp lực nội sọ lành tính (pseudotumor cerebri).",
-    },
-    {
-        "source_label": "ActiveIngredient",
-        "source_name": "isotretinoin",
-        "target_label": "ActiveIngredient",
-        "target_name": "sarecycline",
-        "interaction_type": "contraindicated_cotherapy",
-        "clinical_note": "Chống chỉ định phối hợp kháng sinh nhóm tetracycline (sarecycline) đường uống với isotretinoin do nguy cơ tăng áp lực nội sọ lành tính.",
-    },
-    {
-        "source_label": "ActiveIngredient",
-        "source_name": "benzoyl_peroxide",
-        "target_label": "ActiveIngredient",
-        "target_name": "clindamycin",
-        "interaction_type": "antiresistance_synergy",
-        "clinical_note": "Phối hợp bắt buộc để ngăn ngừa kháng kháng sinh của C. acnes.",
-    },
-    {
-        "source_label": "ActiveIngredient",
-        "source_name": "benzoyl_peroxide",
-        "target_label": "ActiveIngredient",
-        "target_name": "erythromycin",
-        "interaction_type": "antiresistance_synergy",
-        "clinical_note": "Phối hợp bắt buộc để giảm đề kháng kháng sinh tại chỗ.",
-    },
-    {
-        "source_label": "ActiveIngredient",
-        "source_name": "benzoyl_peroxide",
-        "target_label": "DrugClass",
-        "target_name": "topical_antibiotic",
-        "interaction_type": "antiresistance_synergy",
-        "clinical_note": "Không dùng kháng sinh bôi đơn trị liệu; luôn phối hợp Benzoyl Peroxide.",
-    },
-    {
-        "source_label": "ActiveIngredient",
-        "source_name": "benzoyl_peroxide",
-        "target_label": "ActiveIngredient",
-        "target_name": "doxycycline",
-        "interaction_type": "antiresistance_synergy",
-        "clinical_note": "Kháng sinh đường uống cần phối hợp Benzoyl Peroxide hoặc retinoid bôi tại chỗ.",
-    },
-    {
-        "source_label": "ActiveIngredient",
-        "source_name": "benzoyl_peroxide",
-        "target_label": "ActiveIngredient",
-        "target_name": "adapalene",
-        "interaction_type": "fixed_dose_synergy",
-        "clinical_note": "Adapalene bền vững hóa học khi dùng chung với Benzoyl Peroxide.",
-    },
-    {
-        "source_label": "ActiveIngredient",
-        "source_name": "tretinoin",
-        "target_label": "ActiveIngredient",
-        "target_name": "benzoyl_peroxide",
-        "interaction_type": "oxidation_timing_caution",
-        "clinical_note": "Benzoyl Peroxide có thể oxy hóa tretinoin thường nếu bôi cùng thời điểm.",
-    },
-)
 
 
 def fold_ascii_text(value: str | None) -> str:
@@ -635,98 +254,6 @@ def _build_compiled_facet_patterns() -> list[tuple[ClinicalFacetSpec, tuple[re.P
 
 
 _COMPILED_FACET_PATTERNS = _build_compiled_facet_patterns()
-
-
-# Cầu nối biệt dược thương mại phổ biến tại Việt Nam & quốc tế sang thực thể chuẩn
-# trên Neo4j mà KHÔNG sửa đổi file đóng băng data/taxonomy/drug_aliases.yaml
-# (sửa file taxonomy sẽ đổi mã định danh build và buộc phải build lại toàn bộ kho).
-# Thành phần hoạt chất lấy theo nhãn/hồ sơ sản phẩm. Các biệt dược ít phổ biến đã
-# được đối chiếu ngày 2026-11-29:
-# - Azaduo (adapalene 0,1% + benzoyl peroxide 2,5%, SĐK QLĐB-684-18):
-#   https://www.pharmacity.vn/azaduo-hop-1-tuyp-15g.html
-# - Derma Forte (thành phần chính azelaic acid):
-#   https://www.pharmacity.vn/derma-forte-gel-ho-tro-giam-mun-ngua-vet-tham-15g.html
-# - Acnelyse (tretinoin): https://incidecoder.com/products/acnelyse-tretinoin-0-025
-# - Tretiheal (tretinoin): https://skinsort.com/products/healing-pharma/tretiheal-0-025
-# Bảng chỉ dùng để tìm điểm neo truy xuất và mở rộng rerank query; nội dung y khoa
-# của câu trả lời vẫn chỉ đến từ evidence đã truy xuất.
-EXTENDED_CLINICAL_BRAND_SYNONYMS: tuple[tuple[str, tuple[str, ...], tuple[tuple[str, str], ...]], ...] = (
-    (
-        "Klenzit-C",
-        ("klenzit-c", "klenzit c"),
-        (("active_ingredient", "adapalene"), ("active_ingredient", "clindamycin")),
-    ),
-    (
-        "Klenzit-MS",
-        ("klenzit-ms", "klenzit ms"),
-        (("active_ingredient", "adapalene"),),
-    ),
-    (
-        "Azaduo",
-        ("azaduo",),
-        (("active_ingredient", "adapalene"), ("active_ingredient", "benzoyl_peroxide")),
-    ),
-    (
-        "Dermaforte",
-        ("dermaforte", "derma forte"),
-        (("active_ingredient", "azelaic_acid"),),
-    ),
-    (
-        "Skinoren",
-        ("skinoren", "finacea"),
-        (("active_ingredient", "azelaic_acid"),),
-    ),
-    (
-        "Roaccutane",
-        ("roaccutane", "accutane", "acnotin", "nimegen", "curacne"),
-        (("active_ingredient", "isotretinoin"),),
-    ),
-    (
-        "Retacnyl",
-        ("retacnyl", "retin-a", "retin a", "acnelyse", "tretiheal", "locacid"),
-        (("active_ingredient", "tretinoin"),),
-    ),
-    (
-        "Benzac AC",
-        ("benzac ac", "benzac", "panoxyl", "oxy 5", "oxy 10"),
-        (("active_ingredient", "benzoyl_peroxide"),),
-    ),
-    (
-        "Erylik",
-        ("erylik",),
-        (("active_ingredient", "erythromycin"), ("active_ingredient", "tretinoin")),
-    ),
-    (
-        "Zineryt",
-        ("zineryt", "eryfluid"),
-        (("active_ingredient", "erythromycin"),),
-    ),
-    (
-        "Tazorac",
-        ("tazorac", "tazret"),
-        (("active_ingredient", "tazarotene"),),
-    ),
-    (
-        "Aldactone",
-        ("aldactone",),
-        (("active_ingredient", "spironolactone"),),
-    ),
-    (
-        "Winlevi",
-        ("winlevi",),
-        (("active_ingredient", "clascoterone"),),
-    ),
-    (
-        "Duac",
-        ("duac", "benzaclin"),
-        (("active_ingredient", "clindamycin"), ("active_ingredient", "benzoyl_peroxide")),
-    ),
-    (
-        "Diane-35",
-        ("diane-35", "diane 35", "yaz", "yasmin"),
-        (("drug_class", "combined_oral_contraceptive"),),
-    ),
-)
 
 
 @dataclass(frozen=True)
