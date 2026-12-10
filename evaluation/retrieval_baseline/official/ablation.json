@@ -3,7 +3,7 @@
   "query_source": "agent_acquisition_query",
   "agent_query_cases": 80,
   "embedding_batch_calls": 0,
-  "frozen_embeddings_sha256": "94d67ee74ab1966098b080fbc2be1c5860a57342c7d6851ae0cc2e187b42237f",
+  "query_embeddings_sha256": "94d67ee74ab1966098b080fbc2be1c5860a57342c7d6851ae0cc2e187b42237f",
   "configs": [
     {
       "config": "dense_bm25",
