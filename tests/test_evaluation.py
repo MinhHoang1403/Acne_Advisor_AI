@@ -351,3 +351,11 @@ def test_ablation_reuses_stored_query_embeddings(tmp_path, monkeypatch) -> None:
     # Truy vấn mới được nhúng thêm và ghi bổ sung vào tệp.
     assert prewarm_embeddings(["adapalene"], stored_path=stored) == 1
     assert len(json.loads(stored.read_text(encoding="utf-8"))["vectors"]) == 3
+
+
+def test_context_pruning_keeps_first_item_and_packing_order() -> None:
+    from evaluation.context_pruning_ablation import prune
+
+    items = [{"chunk_id": c, "rerank_score": s} for c, s in (("a", 0.001), ("b", 0.4), ("c", 0.03), ("d", 0.2))]
+    assert [i["chunk_id"] for i in prune(items, 0.05)] == ["a", "b", "d"]
+    assert [i["chunk_id"] for i in prune(items, 0.0)] == ["a", "b", "c", "d"]
