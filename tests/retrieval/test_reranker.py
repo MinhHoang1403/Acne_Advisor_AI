@@ -566,6 +566,36 @@ async def test_candidate_reranker_initializes_model_once_under_concurrency(
 
 
 @pytest.mark.asyncio
+async def test_queue_wait_is_reported_per_request(monkeypatch: pytest.MonkeyPatch) -> None:
+    import sentence_transformers
+
+    class SlowCrossEncoder:
+        def __init__(self, *_args, **_kwargs) -> None:
+            pass
+
+        def predict(self, pairs, **_kwargs):
+            time.sleep(0.1)
+            return [0.5] * len(pairs)
+
+    monkeypatch.setattr(sentence_transformers, "CrossEncoder", SlowCrossEncoder)
+    reranker = CandidateReranker(
+        RerankerSettings(enabled=True, model_name="fake-local-model", device="cpu")
+    )
+    await reranker.prepare()
+
+    first, second = await asyncio.gather(
+        rerank_candidates("query one", [_candidate("a", 1)], scorer=reranker, enabled=True),
+        rerank_candidates("query two", [_candidate("b", 1)], scorer=reranker, enabled=True),
+    )
+
+    waits = sorted([first.queue_wait_ms, second.queue_wait_ms])
+    # Request vào sau phải chờ trọn lượt suy luận của request trước; mỗi request giữ số của mình.
+    assert waits[0] < 50
+    assert waits[1] >= 80
+    assert first.elapsed_ms >= first.queue_wait_ms
+
+
+@pytest.mark.asyncio
 async def test_timeout_does_not_allow_overlapping_background_inference() -> None:
     reranker = CandidateReranker(
         RerankerSettings(
@@ -758,7 +788,7 @@ class FakeChannelRetriever(EvidenceRetriever):
         self.dense = dense
         super().__init__(FakeStore(bm25), reranker=scorer)
 
-    async def _dense_search(self, _query: str, limit: int) -> list[dict[str, object]]:
+    async def _dense_search(self, _query: str, limit: int, *, timings: dict[str, float] | None = None) -> list[dict[str, object]]:
         return self.dense[:limit]
 
 
@@ -849,6 +879,20 @@ async def test_service_reranks_rrf_union_before_packing() -> None:
     assert [item["id"] for item in result.vector_contexts] == ["bm25-only", "dense-only"]
     assert trace["reranker"]["status"] == "succeeded"
     assert trace["packer"]["selected_ids"] == ["bm25-only", "dense-only"]
+
+
+@pytest.mark.asyncio
+async def test_retrieval_timings_report_reranker_load_and_packing() -> None:
+    dense = [_evidence("dense-only", "Dense evidence")]
+    bm25 = [_evidence("bm25-only", "BM25 direct evidence")]
+    retriever = FakeChannelRetriever(dense, bm25, FakeScorer([0.1, 0.9]))
+
+    timings = (await retriever.retrieve("direct query", top_k=2)).metadata["timings"]
+
+    assert timings["reranker_candidates"] == 2
+    assert timings["packing_ms"] >= 0
+    # Scorer giả không có cổng suy luận nên không có thời gian chờ để báo.
+    assert timings["reranker_queue_ms"] is None
 
 
 @pytest.mark.asyncio

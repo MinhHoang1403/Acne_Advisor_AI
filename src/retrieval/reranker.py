@@ -8,6 +8,7 @@ local cache/path; lỗi vận hành có kiểu để caller có thể giữ nguy
 from __future__ import annotations
 
 import asyncio
+from contextvars import ContextVar
 import logging
 import math
 import os
@@ -31,6 +32,11 @@ logger = logging.getLogger(__name__)
 _inference_executor: ThreadPoolExecutor | None = None
 _inference_executor_lock = threading.Lock()
 _running_native_inference = 0
+
+# Thời gian một request phải chờ cổng suy luận (mỗi lúc chỉ một lượt chạy model).
+# ContextVar gắn với request đang await nên các request đồng thời không ghi đè lẫn nhau;
+# số này cho biết khi nào hàng chờ reranker đủ lớn để cần tách thành dịch vụ riêng.
+_QUEUE_WAIT_MS: ContextVar[float | None] = ContextVar("reranker_queue_wait_ms", default=None)
 
 
 def _get_inference_executor() -> ThreadPoolExecutor:
@@ -156,6 +162,8 @@ class RerankOutcome:
     model_name: str
     fallback_reason: str | None
     elapsed_ms: float
+    # Phần của elapsed_ms dùng để chờ cổng suy luận; None khi scorer không có hàng chờ.
+    queue_wait_ms: float | None = None
 
     @property
     def fallback_used(self) -> bool:
@@ -209,12 +217,15 @@ class CandidateReranker:
             else self.settings.timeout_seconds
         )
         deadline = loop.time() + effective_timeout
+        wait_started = time.perf_counter()
         try:
             await asyncio.wait_for(
                 self._inference_gate.acquire(),
                 timeout=effective_timeout,
             )
+            _QUEUE_WAIT_MS.set(round((time.perf_counter() - wait_started) * 1000, 3))
         except TimeoutError as exc:
+            _QUEUE_WAIT_MS.set(round((time.perf_counter() - wait_started) * 1000, 3))
             raise RerankerOperationalError(
                 "timeout", "Local reranker exceeded its bounded timeout."
             ) from exc
@@ -353,6 +364,7 @@ async def rerank_candidates(
         raise TypeError("Enabled reranking requires a CandidateScorer.")
 
     started = time.perf_counter()
+    _QUEUE_WAIT_MS.set(None)
     try:
         raw_scores = await scorer.score(query, original)
         scores = _validated_scores(raw_scores, len(original))
@@ -364,6 +376,7 @@ async def rerank_candidates(
             model_name,
             exc.reason,
             round((time.perf_counter() - started) * 1000, 3),
+            _QUEUE_WAIT_MS.get(),
         )
 
     original_positions = {
@@ -388,6 +401,7 @@ async def rerank_candidates(
         model_name,
         None,
         round((time.perf_counter() - started) * 1000, 3),
+        _QUEUE_WAIT_MS.get(),
     )
 
 

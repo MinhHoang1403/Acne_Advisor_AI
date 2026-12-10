@@ -179,7 +179,7 @@ class EvidenceRetriever:
         channel_timings: dict[str, float] = {}
         dense_task = asyncio.create_task(
             _run_channel_with_timeout(
-                self._dense_search(clean_query, candidate_limit),
+                self._dense_search(clean_query, candidate_limit, timings=channel_timings),
                 timeout_seconds,
                 timings=channel_timings,
                 name="dense",
@@ -315,12 +315,14 @@ class EvidenceRetriever:
             original_query=rerank_query or query,
             normalized_text=effective_rerank_query,
         )
+        packing_started = time.perf_counter()
         packed = pack_context(
             normalized,
             reranked_candidates,
             max_items=context_items,
             max_chars=context_chars,
         )
+        packing_ms = round((time.perf_counter() - packing_started) * 1000, 3)
         contexts = packed_context_to_response_contexts(packed)
         sources = list(
             dict.fromkeys(_source_id(context) for context in contexts if _source_id(context))
@@ -468,15 +470,24 @@ class EvidenceRetriever:
                 "timings": {
                     "retrieval_total_ms": elapsed_ms,
                     "reranker_ms": rerank_outcome.elapsed_ms,
+                    "reranker_queue_ms": rerank_outcome.queue_wait_ms,
+                    "reranker_candidates": len(candidates),
+                    "packing_ms": packing_ms,
                     **channel_timings,
                 },
             },
         )
 
-    async def _dense_search(self, query: str, limit: int) -> list[dict[str, Any]]:
+    async def _dense_search(
+        self, query: str, limit: int, *, timings: dict[str, float] | None = None
+    ) -> list[dict[str, Any]]:
         """Nhận vector từ Gemini rồi yêu cầu Qdrant thực thi cosine search."""
 
+        started = time.perf_counter()
         vector = await embed_query(query)
+        if timings is not None:
+            # Tách phần gọi embedding khỏi dense_ms để biết thời gian mạng so với Qdrant.
+            timings["embedding_ms"] = round((time.perf_counter() - started) * 1000, 3)
         return await self._vector_store.search(vector, top_k=limit)
 
     async def close(self) -> None:

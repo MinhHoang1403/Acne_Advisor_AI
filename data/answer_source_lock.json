@@ -1,6 +1,6 @@
 {
   "pipeline_fingerprint": "a5671c8fe523a4c55781d5a0",
-  "source_digest": "f678f6ffd3789b9f857ec5500dcf017a02fceb21b921ce8d3231f18a5d6274d2",
+  "source_digest": "8681b6efe4a81418eba8e23ed698d818936154484178052f31276b6ba5c25738",
   "source_roots": [
     "src/agent",
     "src/retrieval",
