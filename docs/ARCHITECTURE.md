@@ -68,7 +68,7 @@ share a finite request deadline.
 | --- | --- |
 | Knowledge compilation and activation | `src/ingestion/`, `scripts/knowledge_build.py`, `scripts/sync_knowledge_graph.py` |
 | Tri-Channel Dense + BM25 + GraphRAG + RRF | `src/retrieval/service.py`, `src/retrieval/graph_retriever.py`, `src/retrieval/rrf.py` |
-| Neo4j Lexical & Clinical Graph builder | `src/knowledge/lexical_graph.py`, `src/knowledge/graph_index.py` |
+| Neo4j Lexical & Clinical Graph builder | `src/knowledge/lexical_graph.py`, `src/knowledge/graph_index.py`; danh mục facet, tương tác thuốc, cầu nối biệt dược: `data/taxonomy/clinical_graph_catalog.yaml` |
 | Local candidate reranking | `src/retrieval/reranker.py` |
 | Bounded context packing | `src/retrieval/context_packer.py` |
 | LangGraph orchestration and decisions | `src/agent/graph.py`, `src/agent/nodes/workflow.py` |
