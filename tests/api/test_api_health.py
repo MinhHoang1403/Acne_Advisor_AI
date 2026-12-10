@@ -394,6 +394,36 @@ async def test_chat_metadata_preserves_non_generation_reason_without_fake_model(
     assert metadata["used_retrieval"] is True
     assert persisted_metadata[0]["fallback_reason_code"] == "insufficient_evidence"
     assert persisted_metadata[0]["agent_decision"]["reason_code"] == "evidence_gap"
+    assert metadata["history_saved"] is True
+
+
+@pytest.mark.asyncio
+async def test_chat_reports_history_not_saved_but_still_answers(monkeypatch):
+    # Lưu lịch sử lỗi không được làm mất câu trả lời, nhưng client phải biết để cảnh báo.
+    async def fake_run_clinical_agent(**kwargs):
+        return {
+            "answer": "Benzoyl peroxide không phải kháng sinh.",
+            "session_id": kwargs["session_id"],
+            "sources": [],
+            "retrieval_status": "ok",
+            "is_in_domain": True,
+            "actual_provider": "gemini",
+            "actual_model": "gemini-3.5-flash-lite",
+            "pipeline_manifest": {"phase": "production", "answer_cache_version": "v10"},
+        }
+
+    async def failing_persist_chat_to_db(**kwargs):
+        raise ConnectionError("database unavailable")
+
+    monkeypatch.setattr("src.api.chat_routes.run_clinical_agent", fake_run_clinical_agent)
+    monkeypatch.setattr("src.api.chat_routes._persist_chat_to_db", failing_persist_chat_to_db)
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        response = await client.post("/chat", json={"message": "Benzoyl peroxide có phải kháng sinh không?"})
+
+    assert response.status_code == 200
+    assert response.json()["answer"] == "Benzoyl peroxide không phải kháng sinh."
+    assert response.json()["metadata"]["history_saved"] is False
 
 
 @pytest.mark.asyncio

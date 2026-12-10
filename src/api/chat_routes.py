@@ -864,6 +864,7 @@ async def _execute_locked_chat_turn(
                 safety_severity=result.get("safety_severity"),
                 safety_decision=result.get("safety_decision"),
                 agent_decision=result.get("agent_decision"),
+                history_saved=persistence_error_type is None,
             )
         )
         

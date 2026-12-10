@@ -40,10 +40,6 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# Khởi tạo schema PostgreSQL bằng driver đồng bộ.
-ingestion = [
-    "psycopg2-binary>=2.9.9,<3.0.0",
-]
 # Bộ đánh giá RAGAS và notebook.
 evaluation = [
     "ragas>=0.4.4,<1.0.0",

@@ -87,6 +87,8 @@ class ChatMetadata(BaseModel):
     safety_severity: Optional[str] = None
     safety_decision: Optional[dict[str, Any]] = None
     agent_decision: Optional[dict[str, Any]] = None
+    # False khi lưu lượt chat vào lịch sử thất bại; câu trả lời vẫn được trả về.
+    history_saved: Optional[bool] = None
 
 
 class ChatResponse(BaseModel):

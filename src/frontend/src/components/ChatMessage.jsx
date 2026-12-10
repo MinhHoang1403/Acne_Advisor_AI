@@ -2,6 +2,7 @@ import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from '
 import { formatText } from '../utils/markdown.js';
 import {
   answerModelDisplayName,
+  historySaveFailed,
   nonGeneratedResponseDetails,
   sourceDisplayLabels,
 } from '../utils/presentationMetadata.js';
@@ -16,6 +17,7 @@ function ChatMessage({ msg }) {
   const sourceLabels = useMemo(() => sourceDisplayLabels(data), [data]);
   const answerModelName = useMemo(() => answerModelDisplayName(data), [data]);
   const nonGeneratedDetails = useMemo(() => nonGeneratedResponseDetails(data), [data]);
+  const historyNotSaved = historySaveFailed(data);
   const formattedAssistantBody = useMemo(
     () => (isUser ? null : formatText(msg.content)),
     [isUser, msg.content],
@@ -55,6 +57,11 @@ function ChatMessage({ msg }) {
 
               {/* Source label dùng display metadata; raw source IDs vẫn ở response data. */}
               <div className="chat-message-extras">
+                {historyNotSaved && (
+                  <p className="answer-history-warning" role="status">
+                    Chưa lưu được vào lịch sử. Hãy sao chép câu trả lời nếu cần giữ lại.
+                  </p>
+                )}
                 <div className="answer-toolbar-row">
                   <button
                     type="button"

@@ -32,6 +32,12 @@ export function nonGeneratedResponseDetails(data) {
 }
 
 
+// Backend báo lưu lịch sử thất bại: câu trả lời vẫn hiện nhưng có thể mất khi tải lại trang.
+export function historySaveFailed(data) {
+  return data?.metadata?.history_saved === false;
+}
+
+
 export function sourceDisplayLabels(data) {
   const sourceMetadata = Array.isArray(data?.source_metadata) ? data.source_metadata : [];
   if (sourceMetadata.length > 0) {

@@ -22,6 +22,20 @@ def test_null_pool_environment_imports_without_queue_pool_options():
     assert result.returncode == 0, result.stderr
 
 
+def test_queue_pool_checks_connections_before_use():
+    # Pool dài hạn phải pre-ping và recycle để kết nối bị cắt khi rảnh không làm lỗi request.
+    result = subprocess.run(
+        [sys.executable, "-c", (
+            "from src.database.connection import engine; "
+            "assert engine.pool._pre_ping is True; "
+            "assert engine.pool._recycle == 3600"
+        )],
+        env={**os.environ, "DB_USE_NULL_POOL": "false", "DB_POOL_RECYCLE": "3600"},
+        capture_output=True, text=True, timeout=30,
+    )
+    assert result.returncode == 0, result.stderr
+
+
 @pytest.mark.asyncio
 async def test_zero_history_budget_really_disables_history(monkeypatch):
     monkeypatch.setenv("MAX_CONVERSATION_HISTORY_MESSAGES", "0")
