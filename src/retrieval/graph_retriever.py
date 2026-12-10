@@ -242,6 +242,18 @@ class Neo4jGraphStore:
                 status="no_anchors",
                 elapsed_ms=round((time.perf_counter() - started) * 1000, 3),
             )
+        # Câu hỏi chỉ khớp khía cạnh lâm sàng (vd "mụn đầu đen") mà không nêu thuốc, hoạt
+        # chất hay đối tượng an toàn thì bỏ qua đồ thị. Ablation 2026-12-10 (160 ca): ở 26
+        # câu loại này đồ thị thêm 8-9 ứng viên, làm chậm 415-477 ms mà không đổi kết quả
+        # ca nào; mọi ca đồ thị giúp được đều có điểm neo thực thể.
+        if not anchors.entity_names:
+            return GraphSearchResult(
+                candidates=[],
+                anchors=anchor_trace,
+                paths=[],
+                status="no_entity_anchors",
+                elapsed_ms=round((time.perf_counter() - started) * 1000, 3),
+            )
 
         driver = self._get_driver()
         clean_kb = str(kb_version or "").strip()

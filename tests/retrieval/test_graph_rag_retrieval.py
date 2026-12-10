@@ -397,6 +397,12 @@ async def test_neo4j_graph_store_executes_cypher_and_skips_generic_queries() -> 
     assert no_anchor_res.status == "no_anchors"
     assert no_anchor_res.candidates == []
 
+    # Chỉ có khía cạnh lâm sàng, không có thực thể: bỏ qua đồ thị, không gửi truy vấn.
+    facet_only = await store.search_graph("Mụn đầu đen nên chăm sóc thế nào?")
+    assert facet_only.status == "no_entity_anchors"
+    assert facet_only.anchors["facets"] and not facet_only.anchors["entities"]
+    assert facet_only.candidates == []
+
     hit_res = await store.search_graph("Dùng Epiduo thế nào để giảm kháng thuốc?", top_k=8)
     assert hit_res.status == "ok"
     assert len(hit_res.candidates) == 1

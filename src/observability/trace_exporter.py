@@ -355,7 +355,7 @@ def _build_stage_telemetry(
             graph_status_raw = str(graph_channel.get("status") or "")
             if graph_err:
                 g_stage_status = "degraded"
-            elif graph_status_raw in {"disabled", "no_anchors"}:
+            elif graph_status_raw in {"disabled", "no_anchors", "no_entity_anchors"}:
                 g_stage_status = "skipped"
             else:
                 g_stage_status = "success"

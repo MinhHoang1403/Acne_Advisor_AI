@@ -87,6 +87,15 @@ all it was better on 2 / worse on 1 (official, Recall@3 0.7375 → 0.750) and 3 
 (development, Recall@3 0.650 → 0.663). The gain over no graph is small and not
 statistically established; the graph adds about 5 reranker candidates (~300 ms).
 
+The graph is queried only when the question names a specific entity (active
+ingredient, brand, drug class or safety context). Questions that match only a
+clinical facet (for example "blackheads") skip the graph with status
+`no_entity_anchors`: across both 80-case sets, on the 26 such questions the graph
+added 8-9 reranker candidates and 415-477 ms without changing any case, while
+every case the graph improved had an entity anchor. Skipping them kept all
+metrics (official Recall@3 0.750 → 0.7625, one case better, none worse) and cut
+retrieval time on those questions from about 1.8 s to 1.3-1.5 s.
+
 Adjacent-chunk expansion over `NEXT_CHUNK` (adding the chunk before/after a hit,
 as in sentence-window or small-to-big retrieval) was checked before being built
 and not adopted: in all 24 cases where the gold chunk never reached the packed
