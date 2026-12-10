@@ -509,6 +509,50 @@ Vì sao theo thứ tự này:
 - `docs/METHODS_AND_FORMULAS.md` có nguồn cho τ, `avg_len` và mọi ngưỡng mới.
 - `evaluation/retrieval_baseline/` được đo lại sau khi kho mới được kích hoạt.
 
+### 6.4 Kết quả thực hiện (10/12/2026)
+
+| Bước | Kết quả |
+| ---: | --- |
+| 1–4 | Đã merge (#208–#211). |
+| 5 | Đã merge (#212). τ hiệu chỉnh = 0,72 trên 21 câu phải từ chối. Bộ chính thức có 41/80 ca trả lời đi đường nhanh. |
+| 6 | **Không đạt, không kích hoạt, không merge mã.** Chi tiết bên dưới. |
+| 7 | **Không đạt, không áp dụng.** Giữ script thí nghiệm. Chi tiết bên dưới. |
+
+**Bước 6 (C1 + C2).**
+
+- Đã build kho ứng viên `6649af09520d846544ba`. Embedding lại đúng 289 đoạn qua 19 lô; 676 đoạn còn lại lấy từ cache.
+- `avg_len` đo được 127,13 token. Ánh xạ đúng 17 mã đáp án (9 `official`, 8 `dev`) theo vị trí đoạn.
+- Ablation không có Graph, vì kho ứng viên chưa có đồ thị Neo4j riêng. Cùng mã đo, cùng vector truy vấn. Recall@Pack:
+
+| Bộ / cấu hình | Build `7f55…` | Chỉ C1 | Chỉ C2 | C1 + C2 |
+| --- | ---: | ---: | ---: | ---: |
+| official `dense_bm25` | 0,8125 | 0,8125 | 0,8125 | 0,8125 |
+| official `dense_bm25_rerank` | 0,9 | **0,8875** | 0,9125 | **0,8875** |
+| dev `dense_bm25` | 0,7375 | 0,7375 | **0,725** | **0,725** |
+| dev `dense_bm25_rerank` | 0,7875 | 0,7875 | 0,7875 | 0,7875 |
+
+- C1 và C2, mỗi thay đổi khi đứng riêng, đều tụt ở đúng một bộ (1 ca/80). Như vậy chúng không đạt tiêu chí "không bộ nào tụt Recall@Pack".
+- Ca đổi với C1 + C2:
+  - tệ đi: `SAF-14`, `SYM-07` (official, có reranker) và `CAR-103` (dev, không reranker);
+  - tốt lên: `CMP-04`.
+- Mức chênh nằm trong nhiễu 1 ca, nhưng tiêu chí không được nới. Kho vẫn ở build `7f5511b8dda3979a5552`. Collection ứng viên và collection thử đã xóa. Embedding của 289 đoạn mới vẫn còn trong cache.
+- Nếu làm lại: nên đo trên bộ ca lớn hơn, hoặc kèm Graph sau khi có cách dựng đồ thị ứng viên riêng, trước khi quyết định.
+
+**Bước 7 (D1).**
+
+- `python -m evaluation.context_pruning_ablation` chạy cấu hình `full`. Mốc khớp `evaluation/retrieval_baseline`: Recall@Pack 0,9125 (official) và 0,7875 (dev).
+- Bỏ đoạn đã đóng gói có điểm reranker < τ, luôn giữ đoạn đầu. Kết quả ở `evaluation/results/context_pruning_ablation.json`:
+
+| τ | Recall@Pack official | Recall@Pack dev | Giảm ký tự official / dev |
+| ---: | ---: | ---: | ---: |
+| không cắt | 0,9125 | 0,7875 | — |
+| 0,01 | 0,9 | 0,775 | 8,2% / 6,4% |
+| 0,02 | 0,875 | 0,775 | 13,3% / 11,6% |
+| 0,05 | 0,875 | 0,7375 | 25,3% / 23,7% |
+| 0,1 | 0,8375 | 0,6875 | 34,6% / 32,6% |
+
+- Ngay ngưỡng thấp nhất cũng làm mất đoạn đáp án ở cả hai bộ. Các ngưỡng giảm được ≥ 20% ký tự thì mất 3–8 ca. Vì vậy không áp dụng.
+
 ---
 
 ## 7. Giải thích thuật ngữ
