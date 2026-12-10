@@ -652,3 +652,26 @@ def test_clinical_graph_catalog_rejects_broken_data(tmp_path, broken: str, messa
     path.write_text(broken, encoding="utf-8")
     with pytest.raises(ValueError, match=message):
         load_clinical_graph_catalog(path)
+
+
+def test_graph_candidates_expand_pool_without_changing_fused_order() -> None:
+    from src.retrieval.rrf import append_graph_candidates
+
+    dense = [{"id": "c1", "score": 0.9}, {"id": "c2", "score": 0.8}]
+    sparse = [{"id": "c2", "score": 5.0}]
+    fused = reciprocal_rank_fusion(dense, sparse)
+    before = [(item["id"], item["rrf_score"]) for item in fused]
+    graph = [
+        {"id": "c3", "score": 2.0, "graph_evidence": {"anchors": ["isotretinoin"]}},
+        {"id": "c1", "score": 1.0, "graph_evidence": {"anchors": ["adapalene"]}},
+    ]
+
+    expanded = append_graph_candidates(fused, graph)
+
+    # Dense/BM25 giữ nguyên thứ hạng và điểm; đoạn chỉ Graph tìm thấy nằm cuối.
+    assert [(item["id"], item["rrf_score"]) for item in expanded[:2]] == before
+    assert [item["id"] for item in expanded] == ["c2", "c1", "c3"]
+    by_id = {item["id"]: item for item in expanded}
+    assert by_id["c3"]["graph_rank"] == 1 and by_id["c3"]["rrf_score"] == 0.0
+    assert by_id["c1"]["graph_rank"] == 2
+    assert by_id["c1"]["graph_evidence"] == {"anchors": ["adapalene"]}

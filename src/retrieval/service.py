@@ -1,7 +1,7 @@
 """Điều phối Dense/BM25/Neo4j Graph, RRF, local reranking và whole-chunk packing.
 
 Data flow của một lần retrieval:
-``query -> Dense, BM25 và Graph song song -> RRF -> reranker -> packer -> evidence``.
+``query -> Dense, BM25 và Graph song song -> RRF(Dense, BM25) + ứng viên Graph -> reranker -> packer -> evidence``.
 Project gửi query tới Gemini để nhận Dense vector; Qdrant thực thi cosine search
 và BM25 search; Neo4j trả các ``KnowledgeChunk`` khớp điểm neo của câu hỏi; Python
 hợp nhất rank và áp resource budget cho context.
@@ -55,16 +55,21 @@ from src.retrieval.reranker import (
     RerankerSettings,
     rerank_candidates,
 )
-from src.retrieval.rrf import fuse_rerank_with_retrieval_rank, reciprocal_rank_fusion
+from src.retrieval.rrf import (
+    append_graph_candidates,
+    fuse_rerank_with_retrieval_rank,
+    reciprocal_rank_fusion,
+)
 
 logger = logging.getLogger(__name__)
 
 RRF_K = 60
 RRF_DENSE_WEIGHT = 1.0
 RRF_BM25_WEIGHT = 1.0
-RRF_GRAPH_WEIGHT = 1.0
-# RRF gốc (Cormack et al., SIGIR 2009) cộng 1/(k + rank) với k = 60 và mọi kênh ngang nhau;
-# ablation 80 ca cho thấy trọng số graph 0.85 không đổi Recall@Pack nên dùng 1:1:1.
+# RRF gốc (Cormack et al., SIGIR 2009) cộng 1/(k + rank) với k = 60, hai kênh ngang nhau.
+# Kênh Graph không cộng điểm RRF mà chỉ thêm ứng viên cho reranker (append_graph_candidates):
+# ablation 2026-12-10 trên hai bộ 80 ca, so với Graph là kênh RRF thứ ba, cách này tốt hơn
+# 13 ca / tệ hơn 4 ca (official) và 15 / 4 (dev), và không kém cấu hình bỏ hẳn Graph.
 
 _process_reranker: CandidateScorer | None = None
 _process_reranker_settings: RerankerSettings | None = None
@@ -139,14 +144,15 @@ class EvidenceRetriever:
         top_k: int = 8,
         dense_weight: float = RRF_DENSE_WEIGHT,
         sparse_weight: float = RRF_BM25_WEIGHT,
-        graph_weight: float | None = None,
         rrf_k: int = RRF_K,
         retained_retrieval_candidates: Sequence[RetrievedCandidate | dict[str, Any]] | None = None,
         rerank_query: str | None = None,
         retrieval_attempt: int = 1,
         **_: Any,
     ) -> RetrievalResult:
-        """Chạy ba kênh độc lập (Dense, BM25, Neo4j Graph), hợp nhất RRF và đóng gói chứng cứ.
+        """Chạy ba kênh độc lập (Dense, BM25, Neo4j Graph), hợp nhất và đóng gói chứng cứ.
+
+        Dense và BM25 hợp nhất bằng RRF; Graph chỉ bổ sung ứng viên cho reranker.
 
         ``top_k`` giới hạn số item context cuối cùng; nó không phải relevance
         threshold. Empty list là kết quả channel hợp lệ, còn exception/timeout
@@ -162,9 +168,6 @@ class EvidenceRetriever:
         context_items = min(top_k, _bounded_env("RETRIEVAL_CONTEXT_MAX_ITEMS", 9, 1, 20))
         context_chars = _bounded_env(
             "RETRIEVAL_CONTEXT_MAX_CHARS", RETRIEVAL_CONTEXT_MAX_CHARS_DEFAULT, 512, 20000
-        )
-        effective_graph_weight = (
-            float(graph_weight) if graph_weight is not None else RRF_GRAPH_WEIGHT
         )
         retained_candidates = _load_retained_candidates(
             retained_retrieval_candidates,
@@ -265,12 +268,12 @@ class EvidenceRetriever:
         fused = reciprocal_rank_fusion(
             dense_results,
             bm25_results,
-            graph_results=graph_results if self._graph_enabled else None,
             dense_weight=dense_weight,
             sparse_weight=sparse_weight,
-            graph_weight=effective_graph_weight,
             k=rrf_k,
         )
+        if self._graph_enabled and graph_results:
+            fused = append_graph_candidates(fused, graph_results)
         acquired_candidates = [_to_candidate(item, rank) for rank, item in enumerate(fused, 1)]
         candidates, duplicate_ids = merge_retrieval_candidates(
             retained_candidates,
@@ -379,7 +382,7 @@ class EvidenceRetriever:
                 "paths": graph_paths,
             }
             candidate_trace["graph"] = _channel_candidate_trace(graph_results)
-            rrf_trace["graph_weight"] = effective_graph_weight
+            rrf_trace["graph_role"] = "candidate_expansion"
 
         candidate_trace["fused"] = _fused_candidate_trace(reranked_candidates, packed)
 

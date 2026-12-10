@@ -84,6 +84,43 @@ def reciprocal_rank_fusion(
     return fused
 
 
+def append_graph_candidates(
+    fused: list[dict[str, Any]],
+    graph_results: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Dùng kênh Graph để mở rộng tập ứng viên cho reranker, không cộng điểm RRF.
+
+    Đoạn đã có từ Dense/BM25 giữ nguyên thứ hạng, chỉ được gắn ``graph_rank`` và
+    ``graph_evidence`` để truy vết. Đoạn chỉ Graph tìm thấy được nối vào cuối theo thứ tự
+    của Graph, nên reranker vẫn chấm chúng nhưng thứ hạng truy hồi không bị đồ thị kéo lệch.
+    Cách dùng đồ thị để mở rộng ứng viên rồi để reranker quyết định theo hướng của
+    VectorCypherRetriever (neo4j-graphrag) và HippoRAG.
+    """
+
+    documents = {str(item.get("id", "")): item for item in fused}
+    expanded = list(fused)
+    rank = 0
+    for document in graph_results:
+        document_id = str(document.get("id", ""))
+        if not document_id:
+            continue
+        rank += 1
+        existing = documents.get(document_id)
+        if existing is None:
+            existing = dict(document)
+            existing["rrf_score"] = 0.0
+            existing["score"] = 0.0
+            documents[document_id] = existing
+            expanded.append(existing)
+        elif "graph_rank" in existing:
+            continue
+        elif "graph_evidence" in document:
+            existing.setdefault("graph_evidence", document["graph_evidence"])
+        existing["graph_rank"] = rank
+        existing["graph_score"] = document.get("score", 0.0)
+    return expanded
+
+
 def fuse_rerank_with_retrieval_rank(
     candidates: list[RetrievedCandidate],
     *,
@@ -126,4 +163,4 @@ def fuse_rerank_with_retrieval_rank(
     )
 
 
-__all__ = ["fuse_rerank_with_retrieval_rank", "reciprocal_rank_fusion"]
+__all__ = ["append_graph_candidates", "fuse_rerank_with_retrieval_rank", "reciprocal_rank_fusion"]

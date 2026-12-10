@@ -112,7 +112,7 @@ flowchart TD
     API --> P["prepare: chuẩn hóa câu hỏi, giới hạn lịch sử"]
     P --> G["guard: luật an toàn, tra Redis exact cache"]
     G --> D["decide: chọn hành động tiếp theo"]
-    D -->|"retrieve / retry"| R["retrieve: Dense + BM25 + Graph → RRF → BGE → RRF hạng → đóng gói"]
+    D -->|"retrieve / retry"| R["retrieve: Dense + BM25 → RRF, Graph thêm ứng viên → BGE → RRF hạng → đóng gói"]
     R --> A["assess: kiểm tra văn bản & định danh nguồn"]
     A --> D
     D -->|"generate"| L["generate: viết câu trả lời từ bằng chứng"]
@@ -146,7 +146,7 @@ flowchart LR
 | --- | :---: | --- |
 | Số lần truy xuất tối đa | **2** | 1 lần chính + tối đa 1 lần tìm bổ sung (`retry`) |
 | Ứng viên mỗi kênh | **16** | Đầu vào từ Dense, BM25 và Graph trước khi hợp nhất |
-| Hợp nhất 3 kênh | **RRF `k=60`, trọng số `1:1:1`** | Cộng nghịch đảo thứ hạng, không phụ thuộc thang điểm từng kênh (Cormack et al., 2009) |
+| Hợp nhất kênh | **RRF `k=60` cho Dense và BM25 (`1:1`); Graph chỉ thêm ứng viên** | Cộng nghịch đảo thứ hạng (Cormack et al., 2009); đồ thị không kéo lệch thứ hạng mà để reranker chấm đoạn nó tìm thêm |
 | Thứ tự đóng gói | **RRF của hạng rerank và hạng truy hồi** (`k=60`, `0.5:0.5`) | Một lần chấm sai của reranker không đủ để loại đoạn đúng |
 | Ngữ cảnh đưa vào LLM | **Tối đa 9 đoạn / 10.000 ký tự** | Giữ nguyên vẹn đoạn văn kèm metadata nguồn |
 | Timeout mỗi kênh | **20 s (Qdrant) / 8 s (Neo4j)** | Các kênh chạy song song; một kênh lỗi thì giữ kết quả các kênh còn lại |

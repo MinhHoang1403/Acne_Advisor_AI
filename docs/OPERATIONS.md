@@ -338,7 +338,7 @@ Qdrant collections and counts, Neo4j, PostgreSQL, Redis and the optional Langfus
 status. The runtime uses exact normalized answer cache `v10`. Cache identity
 includes provider, model, pipeline fingerprint, and the normalized question; no
 semantic-similarity lookup is performed. Runtime retrieval is read-only
-Dense + native BM25 + Neo4j Lexical/Clinical Graph, equal-weight RRF, local BGE
+Dense + native BM25 (equal-weight RRF) + Neo4j Lexical/Clinical Graph candidates, local BGE
 reranking and whole-chunk packing over `acne_knowledge` (with fail-open
 degradation when Neo4j is unavailable). Knowledge compilation, activation,
 reindexing, and embedding are separate maintenance operations rather than

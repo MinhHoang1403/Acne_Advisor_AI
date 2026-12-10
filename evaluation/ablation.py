@@ -38,7 +38,7 @@ ABLATION_CONFIGS: dict[str, dict[str, Any]] = {
         "reranker_enabled": True,
     },
     "full": {
-        "description": "Cấu hình sản phẩm: Dense + BM25 + Neo4j Graph → RRF → BGE reranker → RRF hạng rerank + hạng truy hồi → đóng gói",
+        "description": "Cấu hình sản phẩm: Dense + BM25 → RRF, Neo4j Graph thêm ứng viên → BGE reranker → RRF hạng rerank + hạng truy hồi → đóng gói",
         "graph_enabled": True,
         "reranker_enabled": True,
     },
