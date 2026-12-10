@@ -47,6 +47,20 @@ có `GOOGLE_API_KEY` (System LLM và embeddings) và `NVIDIA_API_KEY` (Judge). C
 5. **Ablation**: `dense_bm25` → `dense_bm25_rerank` → `full` (thêm Neo4j Graph). Truy vấn đầu
    vào là câu truy vấn song ngữ agent thật đã dùng ở lượt truy hồi đầu (từ bước collect).
    Recall@3/@5/@Pack (Manning et al., 2008), MRR (Voorhees, 1999), NDCG (Järvelin & Kekäläinen, 2002).
+   Mỗi cấu hình kèm: so từng ca với cấu hình liền trước (`comparisons`: ca nào đoạn chuẩn lên
+   hoặc tụt hạng), chỉ số theo nhóm câu hỏi (`by_category`) và trung vị thời gian từng chặng
+   (`stage_ms_p50`: embedding, dense, BM25, graph, reranker, chờ cổng reranker, đóng gói).
+
+   Đo riêng ablation mà không ghi đè kết quả chính thức:
+
+   ```powershell
+   # Bộ chính thức, dùng lại truy vấn thật của agent từ lần collect đã có
+   python -m evaluation.run_all --stages ablation --results-dir evaluation/retrieval_baseline/official --records evaluation/results/system_records.json
+   # Bộ dev (chưa có truy vấn của agent nên dùng câu hỏi gốc)
+   python -m evaluation.run_all --stages ablation --dataset evaluation/dev_dataset.json --results-dir evaluation/retrieval_baseline/dev
+   ```
+
+   `--ablation-configs dense_bm25_rerank,full` chỉ chạy các cấu hình được chọn.
 
 Mọi trung bình kèm CI95 bootstrap percentile (Efron & Tibshirani, 1993; 2.000 lần, seed `20261130`).
 

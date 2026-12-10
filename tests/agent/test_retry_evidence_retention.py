@@ -115,7 +115,7 @@ class StaticRetriever(EvidenceRetriever):
         self.dense = dense
         super().__init__(StaticStore(bm25), reranker=scorer)
 
-    async def _dense_search(self, _query: str, limit: int) -> list[dict[str, Any]]:
+    async def _dense_search(self, _query: str, limit: int, *, timings: dict[str, float] | None = None) -> list[dict[str, Any]]:
         return self.dense[:limit]
 
 
@@ -137,7 +137,7 @@ class FailedAcquisitionRetriever(EvidenceRetriever):
         self.dense_calls = 0
         super().__init__(self.store, reranker=scorer)
 
-    async def _dense_search(self, _query: str, limit: int) -> list[dict[str, Any]]:
+    async def _dense_search(self, _query: str, limit: int, *, timings: dict[str, float] | None = None) -> list[dict[str, Any]]:
         self.dense_calls += 1
         raise RuntimeError("dense unavailable")
 

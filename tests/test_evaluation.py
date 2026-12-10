@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from evaluation.ablation import ablation_queries, ir_metrics
+from evaluation.ablation import _by_category, _stage_p50, ablation_queries, compare_rows, ir_metrics
 from evaluation.collect import build_record, context_ids, first_acquisition_query, llm_call_count
 from evaluation.common import DATASET_PATH, bootstrap_ci, describe, load_dataset
 from evaluation.report import build_summary, render_markdown
@@ -232,3 +232,45 @@ def test_dev_dataset_is_disjoint_from_official_benchmark() -> None:
     official_gold = {g for c in official for g in c.reference_context_ids}
     dev_gold = {g for c in dev for g in c.reference_context_ids}
     assert official_gold.isdisjoint(dev_gold)
+
+
+def _ablation_row(case_id: str, category: str, rank: int | None, **stage: float) -> dict:
+    return {
+        "case_id": case_id,
+        "category": category,
+        "first_hit_rank": rank,
+        "recall_at_3": 1.0 if rank and rank <= 3 else 0.0,
+        "recall_packed": 1.0 if rank else 0.0,
+        "mrr": round(1 / rank, 4) if rank else 0.0,
+        "stage_ms": stage,
+    }
+
+
+def test_compare_rows_lists_cases_that_moved() -> None:
+    base = {"config": "a", "rows": [_ablation_row("X", "c1", 4), _ablation_row("Y", "c1", 1), _ablation_row("Z", "c2", None)]}
+    other = {"config": "b", "rows": [_ablation_row("X", "c1", 1), _ablation_row("Y", "c1", 1), _ablation_row("Z", "c2", None)]}
+    worse = {"config": "c", "rows": [_ablation_row("X", "c1", None), _ablation_row("Y", "c1", 2), _ablation_row("Z", "c2", 3)]}
+
+    gained = compare_rows(base, other)
+    assert [e["case_id"] for e in gained["better"]] == ["X"]
+    assert gained["worse"] == [] and gained["unchanged"] == 2
+
+    mixed = compare_rows(base, worse)
+    # Mất hẳn đoạn chuẩn (None) tính là tệ hơn mọi hạng; tìm ra đoạn chuẩn từ None là tốt hơn.
+    assert {e["case_id"] for e in mixed["worse"]} == {"X", "Y"}
+    assert [e["case_id"] for e in mixed["better"]] == ["Z"]
+
+
+def test_ablation_groups_metrics_by_category_and_stage() -> None:
+    rows = [
+        _ablation_row("A", "safety", 1, reranker_ms=100.0),
+        _ablation_row("B", "safety", None, reranker_ms=300.0),
+        _ablation_row("C", "care", 2, reranker_ms=200.0),
+    ]
+
+    groups = _by_category(rows)
+    assert groups["safety"]["cases"] == 2 and groups["safety"]["recall_packed"] == 0.5
+    assert groups["care"]["mrr"] == 0.5
+    stages = _stage_p50(rows)
+    assert stages["reranker_ms"] == 200.0
+    assert stages["graph_ms"] is None

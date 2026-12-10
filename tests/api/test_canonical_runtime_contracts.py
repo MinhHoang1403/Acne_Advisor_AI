@@ -160,7 +160,7 @@ async def test_service_query_identity_matches_dense_bm25_and_reranker_calls() ->
             return [1.0 for _ in candidates]
 
     class Retriever(EvidenceRetriever):
-        async def _dense_search(self, query: str, limit: int) -> list[dict[str, Any]]:
+        async def _dense_search(self, query: str, limit: int, *, timings: dict[str, float] | None = None) -> list[dict[str, Any]]:
             dense_queries.append(query)
             return [
                 {

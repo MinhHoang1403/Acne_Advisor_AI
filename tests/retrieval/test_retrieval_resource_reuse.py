@@ -33,7 +33,7 @@ def _retriever(dense_channel: Channel, bm25_channel: Channel) -> EvidenceRetriev
             return None
 
     class ChannelRetriever(EvidenceRetriever):
-        async def _dense_search(self, query: str, limit: int) -> list[dict[str, Any]]:
+        async def _dense_search(self, query: str, limit: int, *, timings: dict[str, float] | None = None) -> list[dict[str, Any]]:
             return await dense_channel()
 
     return ChannelRetriever(FakeStore())

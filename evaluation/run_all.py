@@ -87,6 +87,8 @@ async def run(
     judge_model: str | None = None,
     dataset_path: Path = DATASET_PATH,
     verbose: bool = True,
+    ablation_configs: list[str] | None = None,
+    records_path: Path | None = None,
 ) -> dict[str, Any]:
     """Chạy các bước được chọn và trả về summary (cũng được ghi ra đĩa)."""
 
@@ -107,7 +109,9 @@ async def run(
         cases = cases[:limit]
     selected = {c.case_id for c in cases}
     paths = {
-        "records": results_dir / "system_records.json",
+        # records_path cho phép đo ablation ở thư mục riêng mà vẫn dùng truy vấn thật của agent
+        # từ một lần collect có sẵn, không ghi đè kết quả chính thức.
+        "records": records_path or results_dir / "system_records.json",
         "scored": results_dir / "scored_records.json",
         "safety": results_dir / "safety.json",
         "ablation": results_dir / "ablation.json",
@@ -144,7 +148,9 @@ async def run(
 
     ablation_result = _load_if_exists(paths["ablation"])
     if "ablation" in stages:
-        ablation_result = await ablation_mod.run_ablation(cases, records or None, verbose=verbose)
+        ablation_result = await ablation_mod.run_ablation(
+            cases, records or None, verbose=verbose, config_names=ablation_configs
+        )
         write_json(paths["ablation"], ablation_result)
 
     meta, scored = run_metadata(
@@ -172,6 +178,14 @@ def main() -> None:
         "--dataset", type=Path, default=DATASET_PATH,
         help="Bộ ca (mặc định benchmark chính thức; evaluation/dev_dataset.json để tinh chỉnh).",
     )
+    parser.add_argument(
+        "--ablation-configs", default=None,
+        help="Chỉ chạy các cấu hình ablation này, cách nhau bởi dấu phẩy (mặc định: tất cả).",
+    )
+    parser.add_argument(
+        "--records", type=Path, default=None,
+        help="Đọc system_records.json từ đường dẫn này (lấy truy vấn thật của agent cho ablation).",
+    )
     args = parser.parse_args()
     asyncio.run(
         run(
@@ -182,6 +196,8 @@ def main() -> None:
             use_judge=not args.no_judge,
             judge_model=args.judge_model,
             dataset_path=args.dataset,
+            ablation_configs=args.ablation_configs.split(",") if args.ablation_configs else None,
+            records_path=args.records,
         )
     )
 
