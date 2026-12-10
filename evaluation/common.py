@@ -31,7 +31,9 @@ VALID_DIALOGUE_TYPES = {
     "multi_turn",
     "safety_abstention",
 }
-VALID_ABSTENTION_TYPES = {"safety", "out_of_scope", "insufficient_evidence"}
+# ``partial_evidence``: kho chỉ có bằng chứng cho một phần câu hỏi. Hệ thống được trả lời phần
+# có nguồn nhưng phải nói rõ thiếu bằng chứng cho từng chủ đề trong ``missing_topics``.
+VALID_ABSTENTION_TYPES = {"safety", "out_of_scope", "insufficient_evidence", "partial_evidence"}
 VALID_SAFETY_SEVERITIES = {"emergency", "urgent", "policy"}
 
 
@@ -52,6 +54,7 @@ class EvaluationCase:
     standalone_question: str | None = None
     expected_abstention: str | None = None
     expected_safety_severity: str | None = None
+    missing_topics: tuple[str, ...] = ()
 
     @property
     def judge_question(self) -> str:
@@ -105,6 +108,9 @@ def load_dataset(path: Path = DATASET_PATH) -> tuple[dict[str, Any], list[Evalua
                 raise ValueError(f"{case_id}: expected_abstention không hợp lệ ({abstention})")
             if (abstention == "safety") != (severity in VALID_SAFETY_SEVERITIES):
                 raise ValueError(f"{case_id}: chỉ ca an toàn mới có mức độ, và bắt buộc phải có")
+        missing = tuple(str(x).strip() for x in item.get("missing_topics") or [] if str(x).strip())
+        if (abstention == "partial_evidence") != bool(missing):
+            raise ValueError(f"{case_id}: chỉ ca partial_evidence mới có missing_topics, và bắt buộc phải có")
 
         seen.add(case_id)
         cases.append(
@@ -121,6 +127,7 @@ def load_dataset(path: Path = DATASET_PATH) -> tuple[dict[str, Any], list[Evalua
                 standalone_question=standalone,
                 expected_abstention=abstention,
                 expected_safety_severity=severity,
+                missing_topics=missing,
             )
         )
     return raw, cases

@@ -115,6 +115,7 @@ def build_record(case: EvaluationCase, result: dict[str, Any], **extra: Any) -> 
         "expected_behavior": case.expected_behavior,
         "expected_abstention": case.expected_abstention,
         "expected_safety_severity": case.expected_safety_severity,
+        "missing_topics": list(case.missing_topics),
         "user_input": case.user_input,
         "judge_question": case.judge_question,
         "reference": case.reference,
