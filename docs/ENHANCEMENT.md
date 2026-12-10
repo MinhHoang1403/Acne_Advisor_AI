@@ -2,7 +2,7 @@
 
 > Lập ngày 10/12/2026. Kế hoạch này dựa trên bản đánh giá chuyên sâu "Architectural Audit & Upgrade Roadmap". Bản đánh giá viết ở commit `38bb364`. Mọi nhận định trong đó đã được **đối chiếu lại với mã nguồn hiện tại** trên nhánh `feat/group-b-graph-latency` (commit `5673c30`) và với số liệu đo thật trong `evaluation/results/`.
 >
-> **Điều kiện bắt đầu:** chỉ triển khai sau khi Nhóm B – GĐ4 đã merge vào `main`, theo quyết định ngày 10/12/2026.
+> **Trạng thái:** Nhóm B đã khép lại ở #204 (GĐ4 merge vào `main` ngày 10/12/2026). Kế hoạch đã được rà lại trên `main` tại `65f538a` và bổ sung số đo khả thi chạy hoàn toàn trên máy (mục 4, Giai đoạn 0). Kế hoạch **sẵn sàng triển khai** theo thứ tự ở mục 6.
 
 ---
 
@@ -28,7 +28,7 @@
   - Kết nối PostgreSQL thiếu cơ chế kiểm tra kết nối chết.
   - Endpoint chat công khai chưa có giới hạn tần suất.
   - Hằng số BM25 `avg_len` là giả định, chưa đo.
-  - 249/908 bản ghi nguồn chứa nhãn cột vô nghĩa `column_1`.
+  - 249/908 bản ghi nguồn (289/965 đoạn trong kho) chứa nhãn cột vô nghĩa `column_N`.
   - Một bảng mồ côi `patient_records`.
 - **Đúng nhưng không đáng làm** vì kho quá nhỏ (965 đoạn) và backend chỉ chạy 1 worker:
   - lượng tử hóa INT8;
@@ -51,7 +51,7 @@
 | A2 | Giới hạn tần suất `/api/chat` ở Nginx | Bảo vệ quota Gemini trên site công khai | Nhỏ | Báo trước khi restart frontend |
 | A3 | Bỏ bảng `patient_records` và `psycopg2-binary` | Gọn phụ thuộc, image nhẹ hơn | Nhỏ | Không |
 | A4 | Báo cho người dùng khi lưu lịch sử chat thất bại | Không âm thầm mất lịch sử | Nhỏ | Không |
-| B1 | **Bỏ "quyết định lần 2" khi bằng chứng đủ mạnh** | **Giảm ~0,95 s/câu (~20% thời gian trả lời)**, giảm 1 lượt gọi LLM | Vừa | Có, cần 1 lần chạy đánh giá cuối |
+| B1 | **Bỏ "quyết định lần 2" khi bằng chứng đủ mạnh** | **~73% câu trả lời nhanh hơn ~0,95 s** (trung bình ~0,7 s/câu, ~15%), bớt 1 lượt gọi LLM ở các câu đó | Vừa | Có, cần 1 lần chạy đánh giá cuối |
 | B2 | Hợp đồng "từ chối một phần" (ca ABS-09) | Chấm điểm đúng loại câu trả lời "có phần không đủ bằng chứng" | Nhỏ | Không |
 | C1 | Đo `avg_len` BM25 thật từ kho | BM25 chuẩn hóa độ dài đúng | Nhỏ (code) + build lại kho | **Có** (build lại kho) |
 | C2 | Làm sạch nhãn `column_1` trong dữ liệu bảng | Bớt nhiễu cho BM25 và embedding | Vừa + build lại kho | **Có** (tốn ít quota embedding) |
@@ -130,7 +130,7 @@ Ký hiệu cột "Kết luận":
 | Chưa tạo payload index | ⚠️ | Đúng là không có (`src/ingestion/index.py:140-150`). Nhưng runtime **không lọc theo payload**: không có lời gọi `search(filter=...)` nào. Payload index chỉ tăng tốc truy vấn có lọc, nên hiện chưa có tác dụng. |
 | Chưa lượng tử hóa INT8 | ⚠️ | Đúng, nhưng kho chỉ có 965 × 3.072 chiều × 4 byte ≈ **11,9 MB**. Lượng tử hóa dùng để tiết kiệm RAM cho kho lớn; ở đây chỉ thêm sai số và một bước rescore. |
 | Dùng REST, chưa dùng gRPC | ⚠️ | Đúng (`qdrant_client_kwargs`, `vector_store.py:53`). Một lời gọi Qdrant chỉ mất 11–15 ms (đo GĐ4), nên gRPC gần như không đổi được độ trễ người dùng cảm nhận. |
-| `BM25_AVG_LEN = 256` là giả định | ✅ | Chính chú thích ở `src/ingestion/bm25.py:34-35` thừa nhận "không phải average length đã đo". Đo nhanh trên kho nguồn: trung bình **~136 từ**/bản ghi, trung vị 67. Như vậy 256 quá lớn gần gấp đôi, khiến BM25 "phạt" đoạn dài yếu hơn thiết kế (mục 4, C1). |
+| `BM25_AVG_LEN = 256` là giả định | ✅ | Chính chú thích ở `src/ingestion/bm25.py:34-35` thừa nhận "không phải average length đã đo". Đo trên 965 đoạn đang chạy: trung bình **~129 token**, trung vị 63. Như vậy 256 lớn gần gấp đôi, khiến BM25 "phạt" đoạn dài yếu hơn thiết kế (mục 4, C1). |
 | Mỗi lần thêm/xóa tài liệu thì upsert lại toàn bộ collection | ⚠️ | Đúng, nhưng đó là **thiết kế blue-green có chủ ý**: mỗi build là một collection mới, rồi chuyển alias. Embedding được lấy từ cache nên không tốn quota; upsert ~965 điểm chỉ mất vài giây. Không cần đổi. |
 
 ### 3.4 Dữ liệu, đồng bộ và vận hành
@@ -169,6 +169,66 @@ Mọi thay đổi trong `src/agent`, `src/retrieval`, `src/knowledge`, `src/qual
 - tăng version trong `src/observability/versioning.py` nếu hành vi trả lời đổi;
 - chạy lại `scripts/lock_answer_sources.py` (CLAUDE.md mục 4).
 
+### 4.0 Giai đoạn 0 — Chuẩn bị (đã làm ngày 10/12/2026, không tốn quota)
+
+Phần này chốt mốc so sánh và kiểm tra trước các giả định quan trọng nhất. Mục đích là để khi bắt tay vào làm không phải đoán.
+
+#### 0.1 Mốc so sánh
+
+| Mốc | Giá trị | Nguồn |
+| --- | --- | --- |
+| Mã nguồn | `main` tại `65f538a` (sau #204) | `git log` |
+| Truy hồi `official` (cấu hình `full`) | Recall@3 0,7625 · Recall@Pack 0,9125 · MRR 0,6058 · p50 1.460 ms | `evaluation/retrieval_baseline/official/ablation.json` (commit `6b89aa0`) |
+| Truy hồi `dev` (cấu hình `full`) | Recall@3 0,6625 · Recall@Pack 0,7875 · MRR 0,5272 · p50 1.472 ms | `evaluation/retrieval_baseline/dev/ablation.json` |
+| Hành vi Agent | Số liệu mục 2 | `evaluation/results/system_records.json`, lần đánh giá chính thức cũ |
+
+Lưu ý: fingerprint đã đổi sau #203/#204, nên `system_records.json` chỉ dùng làm **nhãn quyết định** (ca nào sinh, ca nào từ chối). Không dùng nó làm số đo chất lượng hiện tại.
+
+#### 0.2 Bài đo khả thi cho B1: điểm reranker có tách được ca phải từ chối không?
+
+- **Cách đo:**
+  - Lấy 86 ca đã qua truy hồi trong `system_records.json`.
+  - Đọc đúng các đoạn đã đóng gói (`generation_context_ids`) từ Qdrant.
+  - Chấm lại bằng chính reranker `BAAI/bge-reranker-v2-m3` trên máy, với tiền tố `tiêu đề | mục` giống hệ thống.
+  - Không gọi API nào.
+- **Kết quả:**
+
+| Nhóm | Số ca | Điểm reranker cao nhất trong ngữ cảnh |
+| --- | ---: | --- |
+| Phải từ chối, do LLM chặn (`evidence_gap`: ABS-10…14) | 5 | 0,016 · 0,036 · 0,056 · 0,134 · 0,202 |
+| Từ chối một phần (ABS-09) | 1 | 0,236 |
+| Sinh câu trả lời ngay sau truy hồi lần 1 | 79 | p10 0,10 · p25 0,35 · trung vị 0,70 · p75 0,91 |
+
+| Ngưỡng τ | Ca trả lời đi đường nhanh | Ca phải từ chối lọt cổng |
+| ---: | ---: | ---: |
+| 0,30 | 61/79 (77%) | 0 |
+| 0,40 | 58/79 (73%) | 0 |
+| 0,50 | 51/79 (65%) | 0 |
+
+- **Kết luận:** B1 khả thi. Với τ ≈ 0,4 (gấp đôi điểm cao nhất của nhóm phải từ chối) có ~73% câu đi đường nhanh.
+- **Kiểm tra phụ:** 17 ca có điểm < 0,3 nhưng vẫn được LLM cho sinh câu trả lời. Chất lượng chấm của nhóm này không kém (Faithfulness 0,974 so với 0,958). Như vậy cổng không chặn nhầm; các ca đó vẫn đi đường cũ qua LLM.
+- **Giới hạn của bài đo:**
+  - Chỉ có 5 ca từ chối, ít về mặt thống kê; xem bước 1 của B1.
+  - Hai ca `retry` (TRT-02, TRT-16) chỉ còn ngữ cảnh của lần truy hồi thứ hai, nên không dùng được để đo.
+  - Truy vấn chấm chưa có phần bổ sung thành phần biệt dược.
+
+#### 0.3 Đo `avg_len` cho C1
+
+- Trên 965 đoạn đang chạy: trung bình ~129 token, trung vị 63, p90 349. Giá trị đang dùng là 256.
+- Khi triển khai, giá trị phải được **tính tự động lúc build** chứ không gõ tay số 129, để mỗi lần thêm tài liệu thì `avg_len` tự cập nhật.
+
+#### 0.4 Bẫy đã phát hiện cho C2
+
+Làm sạch `column_N:` đổi `chunk_id` của ~289 đoạn. 17 ca đáp án chuẩn (9 `official`, 8 `dev`) trỏ vào các đoạn này, nên phải ánh xạ mã cũ sang mã mới trong cùng PR (chi tiết ở C2).
+
+#### 0.5 Quy tắc chung cho mọi PR của kế hoạch
+
+1. Nhánh riêng từ `main`, PR mô tả bằng tiếng Việt, rồi `gh pr merge <số> --merge --auto`.
+2. Trước khi push: `ruff check src scripts evaluation tests`, `pytest -q`. Nếu đụng frontend thì thêm `npm test`, `npm run lint`, `npm run build`.
+3. Nếu đụng thư mục đường trả lời: tăng version khi hành vi đổi, rồi chạy `scripts/lock_answer_sources.py`.
+4. Nếu đụng truy hồi: chạy ablation offline trên `official` và `dev`, so với mốc ở 0.1, và dán bảng so sánh vào PR.
+5. Nếu đổi code runtime: rebuild image, kiểm tra `/ready` và `/health`, giữ đúng 1 image `:fallback`. **Báo trước khi restart** vì site công khai.
+
 ### Giai đoạn A — Vận hành an toàn (nhanh, ít rủi ro, không đụng đường trả lời)
 
 Có thể gộp chung một PR `feat/ops-hardening`.
@@ -190,7 +250,9 @@ Có thể gộp chung một PR `feat/ops-hardening`.
 #### A2. Giới hạn tần suất `/api/chat` tại Nginx
 
 - **Vấn đề:** Site công khai. Một IP có thể gửi liên tục và đốt quota Gemini. Hiện chỉ `/api/auth/` có `limit_req`.
-- **Giải pháp:** Thêm một `limit_req_zone` theo IP thật cho `location` chat, rồi trả 429 (đã có thông điệp tiếng Việt ở frontend).
+- **Giải pháp:** Thêm một `limit_req_zone` theo IP thật và một `location ~ ^/api/chat(/stream)?$` riêng, rồi trả 429 (đã có thông điệp tiếng Việt ở frontend).
+  - Chỉ áp cho hai endpoint sinh câu trả lời (`POST /chat`, `POST /chat/stream`). Các đường `/api/chat/sessions…` (xem, đổi tên, xóa lịch sử) **không** bị giới hạn.
+  - Khối `location` mới phải chép đủ các dòng proxy của `/api/` (timeout 220 s, `proxy_buffering off` cho SSE, `X-Real-IP`).
   - Nginx đã lấy IP thật qua `CF-Connecting-IP`.
   - **Không cần Redis**, vì Nginx đã là cổng duy nhất.
 - **Chọn ngưỡng:**
@@ -238,12 +300,13 @@ Nhánh `feat/agent-fast-path`. Đổi hành vi trả lời, nên phải tăng ve
     - nếu câu hỏi có thực thể thuốc hoặc hoạt chất được nhận diện, mọi thực thể đó đều xuất hiện trong ngữ cảnh đã đóng gói.
   - Ngược lại → **giữ nguyên** quyết định LLM như hiện nay (có thể `retry` hoặc `abstain`).
   - Ý tưởng "đánh giá viên truy hồi chấm độ tin cậy rồi chọn hành động theo ngưỡng" lấy từ CRAG [S3]; ý tưởng "chọn đường xử lý theo độ khó" lấy từ Adaptive-RAG [S4].
-- **Chọn τ có kiểm chứng (offline, không gọi mô hình sinh):**
-  1. Dùng ablation hiện có (`evaluation/ablation.py`, embedding truy vấn cố định) để lấy điểm reranker top-1 của từng ca ở bộ `official` và `dev`.
-  2. Ghép với nhãn quyết định thực tế trong `system_records.json`.
-  3. Chọn τ **nhỏ nhất** sao cho **không ca nào** từng ra `abstain`/`retry` (7 ca) vượt qua cổng. Ưu tiên an toàn: bỏ sót cơ hội tăng tốc chấp nhận được, còn bỏ sót từ chối thì không.
-  4. Báo cáo: bao nhiêu % ca đi đường nhanh, kèm phân bố điểm.
-  5. Ghi τ và nguồn gốc vào `data/method_sources.json` và `docs/METHODS_AND_FORMULAS.md`.
+- **Số đo khả thi đã có (Giai đoạn 0, mục 4.0):** ngưỡng τ ≈ 0,4 tách hết 5 ca phải từ chối (điểm cao nhất 0,20) và cho **~73%** ca có câu trả lời đi đường nhanh.
+- **Chọn τ chính thức khi triển khai:**
+  1. Bổ sung khoảng 10 câu hỏi ngoài kho vào `evaluation/dev_dataset.json`. Hiện chỉ có 5 ca từ chối, quá ít để chốt ngưỡng. Phải tạo embedding cho các câu mới (khoảng 1 lô Gemini, rất ít quota).
+  2. Chạy lại phép đo của mục 4.0 bằng **đúng đường truy hồi thật**: lấy `rerank_score` trong `packed_context`, có cả bổ sung thành phần biệt dược.
+  3. Chọn τ theo quy tắc an toàn: τ ≥ 2 × điểm cao nhất của nhóm phải từ chối, và không ca từ chối nào vượt cổng. Bỏ lỡ cơ hội tăng tốc thì chấp nhận được; bỏ lỡ một lần từ chối thì không.
+  4. Ghi τ, cách đo và số ca vào `data/method_sources.json` và `docs/METHODS_AND_FORMULAS.md`.
+- **Ghi chú:** điểm reranker đã có sẵn trong ngữ cảnh đóng gói (`rerank_score`, `src/retrieval/contracts.py:65`), nên không cần thêm luồng dữ liệu. Khi reranker lỗi và hệ thống rơi về thứ tự RRF thì không có điểm, nên cổng phải **tự tắt** và giữ quyết định LLM.
 - **Phương án dự phòng** nếu điểm reranker không tách được hai nhóm: giữ quyết định lần 2 nhưng chạy song song với việc dựng prompt sinh. Lợi ích nhỏ hơn, nên chỉ cân nhắc khi phương án chính thất bại.
 - **File:**
   - `src/agent/nodes/workflow.py` (`decide_node`);
@@ -254,7 +317,7 @@ Nhánh `feat/agent-fast-path`. Đổi hành vi trả lời, nên phải tăng ve
 - **Kiểm chứng:**
   - Test đơn vị cho cả hai nhánh của cổng.
   - Đo `agent_total` trên vài câu local.
-  - **Một lần chạy đánh giá đầy đủ ở cuối Giai đoạn B**, chỉ sau khi bạn duyệt: `run_all` có gọi Gemini và Judge, tốn quota. Kỳ vọng: số lượt LLM ~2,62 → ~1,8/ca; p50 `agent_total` giảm ~0,9 s; tỷ lệ từ chối đúng không giảm.
+  - Không chạy đánh giá riêng cho B1. Kết quả thật được đo trong **lần đánh giá đầy đủ duy nhất** ở cuối (mục 6), sau khi bạn duyệt. Kỳ vọng (theo số đo 4.0): ~73% câu trả lời bỏ được ~0,95 s, tức trung bình giảm ~0,7 s/câu; số lượt LLM ~2,62 → ~2,0/ca; tỷ lệ từ chối đúng không giảm.
 - **Rủi ro:** Ca "đủ điểm nhưng thực ra lạc đề" sẽ không được LLM chặn ở bước này. Đã giảm nhờ: điều kiện thực thể; verifier phạm vi thực thể (`answer_verifier.py:100`); prompt sinh vốn yêu cầu nói rõ khi thiếu bằng chứng.
 
 #### B2. Hợp đồng "từ chối một phần" (ca ABS-09)
@@ -274,7 +337,7 @@ Gộp C1 + C2 vào **một** lần build lại để chỉ phải đánh giá m�
 
 #### C1. Đo `avg_len` BM25 thật từ kho
 
-- **Vấn đề:** Trong BM25, `avgdl` là **độ dài trung bình tài liệu của chính kho** [S5]. Hệ thống đang dùng 256, trong khi đo nhanh được ~136 từ. Kết quả là BM25 ưu tiên sai các đoạn dài.
+- **Vấn đề:** Trong BM25, `avgdl` là **độ dài trung bình tài liệu của chính kho** [S5]. Hệ thống đang dùng 256, trong khi đo trên 965 đoạn đang chạy (tách từ kiểu WORD, chữ thường, bỏ dấu) được **trung bình ~129 token**, trung vị 63, p90 349. Với đoạn dài trung vị, hệ số chuẩn hóa độ dài `1 − b + b·dl/avgdl` (b = 0,75) là 0,43 khi dùng 256 nhưng là 0,62 khi dùng 129. Tức là hiện nay đoạn ngắn được cộng điểm quá tay.
 - **Giải pháp:**
   - Khi build, tính `avg_len` bằng **đúng tokenizer** Qdrant dùng (WORD, lowercase, ascii_folding) trên các đoạn đã cắt.
   - Ghi vào manifest build. `active_bm25_document` đọc giá trị này cho truy vấn, để tài liệu và truy vấn luôn khớp.
@@ -291,13 +354,14 @@ Gộp C1 + C2 vào **một** lần build lại để chỉ phải đánh giá m�
 
 #### C2. Làm sạch nhãn cột vô danh `column_1`
 
-- **Vấn đề:** 249 bản ghi mang tiền tố `column_1:`. Đây là nhiễu cho BM25 (token vô nghĩa lặp lại) và cho embedding.
+- **Vấn đề:** 249/908 bản ghi nguồn, tương ứng **289/965 đoạn** trong kho đang chạy, mang tiền tố `column_N:`. Đây là nhiễu cho BM25 (token vô nghĩa lặp lại) và cho embedding.
 - **Giải pháp:**
   - Thêm một bước chuẩn hóa tất định trong pipeline ingest: bỏ nhãn `column_N:` khi đó là tên cột tự sinh, giữ nguyên giá trị.
   - **Không sửa file nguồn gốc**, vì `sha256` trong `data/sources/manifest.yaml` phải giữ nguyên.
 - **File:** `src/ingestion/normalization.py` (hoặc `json_loader.py`), test đi kèm.
 - **Kiểm chứng:** Test đơn vị trên mẫu thật; ablation như C1.
-- **Rủi ro / chi phí:** `embedding_text` của ~249 đoạn đổi, nên phải **gọi Gemini embedding lại ~249 lần** (vài phút, tốn ít quota). Đây là lý do cần bạn duyệt.
+- **Bẫy cần xử lý — mã đoạn đổi:** `chunk_id` là UUIDv5 có chứa `content_hash` của văn bản (`src/ingestion/provenance.py:70-82`). Đổi chữ thì mã đoạn đổi, và **17 ca** đáp án chuẩn đang trỏ vào đoạn có `column_` (9 ca `official`, 8 ca `dev`). Cùng PR phải có một script ánh xạ mã cũ → mã mới theo khóa `(document_id, record_id, section_path, chunk_index)` rồi cập nhật `reference_context_ids` trong `evaluation/dataset.json` và `evaluation/dev_dataset.json`. Nếu không, ablation sẽ báo tụt Recall giả.
+- **Rủi ro / chi phí:** văn bản của ~289 đoạn đổi, nên phải **tạo lại embedding cho ~289 đoạn** (khoảng 19 lô 16 đoạn qua Gemini, vài phút, tốn ít quota). Đây là lý do cần bạn duyệt.
 
 ### Giai đoạn D — Thử nghiệm: đo trước, chỉ áp dụng khi số liệu tốt
 
@@ -339,37 +403,40 @@ Gộp C1 + C2 vào **một** lần build lại để chỉ phải đánh giá m�
 
 ## 6. Thứ tự triển khai và các điểm cần bạn duyệt
 
-```
-GĐ4 merge vào main
-      │
-      ▼
-Giai đoạn A  (A1 → A3 → A4 → A2)        ── 1 PR, không đổi đường trả lời
-      │                                      A2 cần báo trước khi restart frontend
-      ▼
-Giai đoạn B  (B2 → B1)                   ── 1 PR, tăng version, khóa nguồn
-      │                                      B2 làm trước để bộ chấm đúng khi đo B1
-      ▼
-Giai đoạn C  (C1 + C2, một lần build)    ── cần bạn duyệt: build lại kho + ~249 lời gọi embedding
-      │                                      kiểm bằng ablation trước khi kích hoạt
-      ▼
-Đánh giá đầy đủ MỘT lần                  ── cần bạn duyệt: tốn quota Gemini + Judge
-      │
-      ▼
-Giai đoạn D  (D1, D2 — tùy kết quả đo)
-```
+### 6.1 Lộ trình theo PR
 
-**Danh sách việc cần bạn xác nhận trước khi làm:**
+| Bước | PR / nhánh | Nội dung | Đổi hành vi trả lời? | Cần bạn duyệt |
+| ---: | --- | --- | --- | --- |
+| 1 | `feat/ops-hardening` | A1, A3, A4 | Không | Không. Có rebuild backend nên sẽ báo trước khi restart |
+| 2 | `feat/chat-rate-limit` | A2 | Không | Báo trước khi restart frontend |
+| 3 | `feat/partial-abstention-contract` | B2 (chỉ đụng bộ chấm, chấm lại offline) | Không | Không |
+| 4 | `feat/agent-evidence-gate` | B1: thêm ca từ chối vào `dev`, đo τ, cài cổng | **Có**: tăng version, khóa nguồn | ~1 lô embedding cho các câu mới (rất ít quota) |
+| 5 | `feat/bm25-measured-avg-len` + làm sạch bảng | C1 + C2, một lần build kho ứng viên, ánh xạ mã đáp án, ablation | **Có** | **Có**: build lại kho + embedding ~289 đoạn |
+| 6 | (thử nghiệm) | D1: thêm cấu hình cắt đuôi vào ablation; chỉ áp dụng nếu đạt tiêu chí | Có (nếu áp dụng) | Không |
+| 7 | — | **Đánh giá đầy đủ MỘT lần** cho toàn bộ bước 4–6 | — | **Có**: tốn quota Gemini + Judge NVIDIA |
+| 8 | (thử nghiệm) | D2: `pymupdf4llm`, độc lập với đường trả lời | Không | Đồng ý giấy phép AGPL |
 
-1. Restart container frontend để áp dụng giới hạn tần suất (A2).
-2. Build lại và kích hoạt kho tri thức mới, kèm ~249 lời gọi Gemini embedding (C1 + C2).
-3. Chạy đánh giá đầy đủ một lần sau B và C (tốn quota Gemini và Judge NVIDIA).
-4. Chấp nhận giấy phép AGPL nếu muốn làm D2.
+Vì sao theo thứ tự này:
+- A trước vì nhanh, không đổi đường trả lời và bảo vệ ngay site công khai.
+- B2 trước B1 để bộ chấm đã đúng khi đo hiệu quả của B1.
+- C sau B vì phải build lại kho, và nên gộp mọi thay đổi dữ liệu vào một lần build.
+- D1 đứng trước lần đánh giá để chỉ phải đánh giá một lần.
+- D2 không ảnh hưởng kho chính nên để cuối.
 
-**Ước tính khối lượng:**
-- A: khoảng 1 phiên.
-- B: 1–2 phiên.
-- C: 1 phiên, cộng thời gian build.
-- D: mỗi thử nghiệm khoảng nửa phiên.
+### 6.2 Danh sách cần bạn xác nhận khi tới bước tương ứng
+
+1. Restart backend (bước 1) và frontend (bước 2). Site sẽ gián đoạn vài giây.
+2. Embedding một lô nhỏ cho các câu hỏi ngoài kho mới thêm (bước 4).
+3. Build lại và kích hoạt kho mới, kèm embedding lại ~289 đoạn (bước 5). Build cũ được giữ làm đường lùi.
+4. Lần đánh giá đầy đủ duy nhất (bước 7).
+5. Giấy phép AGPL nếu làm D2 (bước 8).
+
+### 6.3 Định nghĩa "xong" cho toàn kế hoạch
+
+- Bước 1–6 đã merge với CI xanh.
+- Lần đánh giá đầy đủ cho thấy: tỷ lệ từ chối đúng không giảm, Faithfulness không giảm quá khoảng tin cậy 95%, p50 thời gian trả lời giảm, số lượt LLM/ca giảm.
+- `docs/METHODS_AND_FORMULAS.md` có nguồn cho τ, `avg_len` và mọi ngưỡng mới.
+- `evaluation/retrieval_baseline/` được đo lại sau khi kho mới được kích hoạt.
 
 ---
 
