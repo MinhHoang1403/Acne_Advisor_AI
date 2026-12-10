@@ -59,7 +59,8 @@ measured graph query takes about 9-25 ms, so the channel is not a latency
 bottleneck.
 
 The brand-to-ingredient bridge table and the clinical interaction edges are
-medical data and carry their sources in `src/knowledge/lexical_graph.py`; they
+medical data and carry their sources in `data/taxonomy/clinical_graph_catalog.yaml`
+(loaded and validated by `src/knowledge/lexical_graph.py`); they
 only steer retrieval and never enter the prompt as evidence. The channel is
 fail-open: timeout or Neo4j failure leaves Dense + BM25 evidence intact.
 

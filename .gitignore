@@ -125,6 +125,7 @@ data/sources/*
 !data/taxonomy/
 data/taxonomy/*
 !data/taxonomy/drug_aliases.yaml
+!data/taxonomy/clinical_graph_catalog.yaml
 
 # Keep sample_data structure but ignore large files
 sample_data/

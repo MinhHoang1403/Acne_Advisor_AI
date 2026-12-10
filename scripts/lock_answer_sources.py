@@ -25,6 +25,8 @@ LOCK_PATH = PROJECT_ROOT / "data" / "answer_source_lock.json"
 # Mã nguồn quyết định câu trả lời ở runtime: agent, truy xuất, tri thức, kiểm tra chất
 # lượng, cache câu trả lời, gọi LLM, ngân sách thời gian và bảng version. Không gồm API,
 # đăng nhập, database, ingestion (đã được build ID của kho tri thức đại diện) và tracing.
+# Danh mục đồ thị lâm sàng là dữ liệu nhưng quyết định điểm neo truy xuất và không thuộc
+# build ID, nên được khóa cùng mã nguồn.
 ANSWER_SOURCE_ROOTS = (
     "src/agent",
     "src/retrieval",
@@ -34,11 +36,12 @@ ANSWER_SOURCE_ROOTS = (
     "src/integrations",
     "src/resilience",
     "src/observability/versioning.py",
+    "data/taxonomy/clinical_graph_catalog.yaml",
 )
 
 
 def answer_source_files() -> list[Path]:
-    """Danh sách file ``.py`` thuộc đường trả lời, sắp xếp ổn định."""
+    """Danh sách file thuộc đường trả lời (``.py`` trong thư mục và file chỉ định), sắp xếp ổn định."""
 
     files: set[Path] = set()
     for root in ANSWER_SOURCE_ROOTS:
