@@ -83,3 +83,81 @@ async def test_activation_checks_qdrant_candidates_before_touching_neo4j(
 
     with pytest.raises(RuntimeError, match="Candidate collection missing"):
         await pipeline.activate_knowledge(rollback_root=tmp_path)
+
+
+async def test_activation_writes_new_build_chunks_into_lexical_graph(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """Tài liệu nạp từ trang quản trị đi qua activate_knowledge nên đoạn của build mới phải
+    được ghi vào đồ thị Neo4j cùng build ID, trước khi chuyển alias Qdrant."""
+
+    from types import SimpleNamespace
+
+    from src.ingestion import pipeline
+
+    build_id = "abcdef0123456789abcd"
+    manifest = {
+        "build_id": build_id,
+        "collections": {
+            "knowledge_physical": f"acne_knowledge__{build_id}",
+            "entity_physical": f"acne_entities__{build_id}",
+        },
+    }
+    uploaded_chunks = [{"point_id": "uploaded-doc-chunk-1"}, {"point_id": "uploaded-doc-chunk-2"}]
+    calls: dict[str, object] = {}
+
+    async def passed_validation(**_: object) -> dict[str, object]:
+        return {"passed": True, "errors": []}
+
+    async def prepared(**_: object) -> dict[str, object]:
+        return {
+            "identity": SimpleNamespace(build_id=build_id),
+            "graph_records": {"nodes": [], "relationships": []},
+            "compiled": SimpleNamespace(records=uploaded_chunks),
+        }
+
+    class BothCandidates:
+        def __init__(self, **_: object) -> None:
+            pass
+
+        async def get_collections(self) -> SimpleNamespace:
+            names = manifest["collections"].values()
+            return SimpleNamespace(collections=[SimpleNamespace(name=name) for name in names])
+
+        async def close(self) -> None:
+            return None
+
+    class FakeDriver:
+        async def close(self) -> None:
+            return None
+
+    async def replace_entity_graph(driver: object, records: object, *, build_id: str) -> dict:
+        return {"validation": {"passed": True, "errors": []}}
+
+    def build_lexical(records: object, *, build_id: str) -> dict[str, object]:
+        calls["lexical_input"] = (list(records), build_id)
+        return {"records_for": build_id}
+
+    class StopAfterGraph(Exception):
+        pass
+
+    async def sync_lexical(driver: object, records: object, *, build_id: str) -> dict:
+        calls["synced"] = (records, build_id)
+        raise StopAfterGraph
+
+    monkeypatch.setattr(pipeline, "_verify_rollback_artifacts", lambda root: None)
+    monkeypatch.setattr(pipeline, "validate_knowledge", passed_validation)
+    monkeypatch.setattr(pipeline, "load_build_manifest", lambda path: dict(manifest))
+    monkeypatch.setattr(pipeline, "prepare_knowledge", prepared)
+    monkeypatch.setattr(pipeline, "AsyncQdrantClient", BothCandidates)
+    monkeypatch.setattr(pipeline, "get_neo4j_driver", FakeDriver)
+    monkeypatch.setattr(pipeline, "replace_entity_graph", replace_entity_graph)
+    monkeypatch.setattr(pipeline, "build_lexical_graph_records", build_lexical)
+    monkeypatch.setattr(pipeline, "sync_lexical_graph_to_neo4j", sync_lexical)
+
+    with pytest.raises(StopAfterGraph):
+        await pipeline.activate_knowledge(rollback_root=tmp_path)
+
+    assert calls["lexical_input"] == (uploaded_chunks, build_id)
+    assert calls["synced"] == ({"records_for": build_id}, build_id)
