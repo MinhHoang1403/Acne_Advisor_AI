@@ -7,6 +7,7 @@ file này không tự chấm bằng chứng hay sinh câu trả lời.
 """
 
 import asyncio
+from datetime import datetime, timedelta, timezone
 import hashlib
 import json
 import logging
@@ -953,13 +954,17 @@ async def _persist_chat_to_db(
             if not owned:
                 raise PermissionError("chat session belongs to another account")
             
-            # Save user message
+            # Hai tin cùng lượt lấy chung một mốc giờ, câu trả lời lệch 1 ms: đồng hồ có thể
+            # trả cùng giá trị cho hai lần gọi liền nhau (độ phân giải thấp trên Windows), và
+            # khi trùng giờ thì thứ tự theo id (uuid5) là ngẫu nhiên.
+            turn_created_at = datetime.now(timezone.utc)
             await repo.save_message(
                 session=db_session,
                 session_id=session_id,
                 role="user",
                 content=user_message,
                 message_id=str(uuid.uuid5(uuid.UUID(request_id), "user")),
+                created_at=turn_created_at,
             )
             
             # Save assistant message
@@ -971,6 +976,7 @@ async def _persist_chat_to_db(
                 message_id=str(uuid.uuid5(uuid.UUID(request_id), "assistant")),
                 sources=sources,
                 metadata=db_metadata,
+                created_at=turn_created_at + timedelta(milliseconds=1),
             )
             
             # Touch session updated_at
