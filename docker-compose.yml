@@ -65,7 +65,8 @@ services:
       LANGFUSE_ENABLED: "${LANGFUSE_ENABLED:-false}"
       # Mặc định gửi trace tới bộ Langfuse dùng chung trên máy (C:\Langfuse, cổng 3000).
       LANGFUSE_BASE_URL: "${DOCKER_LANGFUSE_BASE_URL:-http://host.docker.internal:3000}"
-      LLAMA_CLOUD_API_KEY: ""
+      # Trang quản trị parse PDF tải lên bằng LlamaParse; trống thì đọc cục bộ bằng pypdf.
+      LLAMA_CLOUD_API_KEY: "${LLAMA_CLOUD_API_KEY:-}"
       OPENAI_API_KEY: ""
       HF_HOME: /models
       HF_HUB_OFFLINE: "1"
