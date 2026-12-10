@@ -1,0 +1,1809 @@
+{
+  "embedding_batch_calls": 0,
+  "summary": {
+    "rule": "tau = ceil(2 x max refusal score, 0.01); no refusal case may pass",
+    "refuse_cases": 21,
+    "refuse_scores": [
+      0.0092,
+      0.0164,
+      0.0164,
+      0.0276,
+      0.0306,
+      0.0361,
+      0.0369,
+      0.0466,
+      0.0559,
+      0.0728,
+      0.0728,
+      0.0771,
+      0.0952,
+      0.0996,
+      0.1113,
+      0.1226,
+      0.1338,
+      0.1396,
+      0.2021,
+      0.2598,
+      0.3594
+    ],
+    "partial_scores": [
+      0.2363
+    ],
+    "selected_tau": 0.72,
+    "refusals_passing_at_tau": 0,
+    "sweep": {
+      "0.30": {
+        "answer_official": {
+          "passed": 64,
+          "total": 80,
+          "rate": 0.8
+        },
+        "answer_dev": {
+          "passed": 74,
+          "total": 80,
+          "rate": 0.925
+        },
+        "refuse": {
+          "passed": 1,
+          "total": 21,
+          "rate": 0.0476
+        },
+        "partial": {
+          "passed": 0,
+          "total": 1,
+          "rate": 0.0
+        }
+      },
+      "0.40": {
+        "answer_official": {
+          "passed": 60,
+          "total": 80,
+          "rate": 0.75
+        },
+        "answer_dev": {
+          "passed": 71,
+          "total": 80,
+          "rate": 0.8875
+        },
+        "refuse": {
+          "passed": 0,
+          "total": 21,
+          "rate": 0.0
+        },
+        "partial": {
+          "passed": 0,
+          "total": 1,
+          "rate": 0.0
+        }
+      },
+      "0.50": {
+        "answer_official": {
+          "passed": 54,
+          "total": 80,
+          "rate": 0.675
+        },
+        "answer_dev": {
+          "passed": 69,
+          "total": 80,
+          "rate": 0.8625
+        },
+        "refuse": {
+          "passed": 0,
+          "total": 21,
+          "rate": 0.0
+        },
+        "partial": {
+          "passed": 0,
+          "total": 1,
+          "rate": 0.0
+        }
+      },
+      "0.60": {
+        "answer_official": {
+          "passed": 50,
+          "total": 80,
+          "rate": 0.625
+        },
+        "answer_dev": {
+          "passed": 65,
+          "total": 80,
+          "rate": 0.8125
+        },
+        "refuse": {
+          "passed": 0,
+          "total": 21,
+          "rate": 0.0
+        },
+        "partial": {
+          "passed": 0,
+          "total": 1,
+          "rate": 0.0
+        }
+      },
+      "0.70": {
+        "answer_official": {
+          "passed": 42,
+          "total": 80,
+          "rate": 0.525
+        },
+        "answer_dev": {
+          "passed": 53,
+          "total": 80,
+          "rate": 0.6625
+        },
+        "refuse": {
+          "passed": 0,
+          "total": 21,
+          "rate": 0.0
+        },
+        "partial": {
+          "passed": 0,
+          "total": 1,
+          "rate": 0.0
+        }
+      },
+      "0.72": {
+        "answer_official": {
+          "passed": 41,
+          "total": 80,
+          "rate": 0.5125
+        },
+        "answer_dev": {
+          "passed": 51,
+          "total": 80,
+          "rate": 0.6375
+        },
+        "refuse": {
+          "passed": 0,
+          "total": 21,
+          "rate": 0.0
+        },
+        "partial": {
+          "passed": 0,
+          "total": 1,
+          "rate": 0.0
+        }
+      }
+    }
+  },
+  "rows": [
+    {
+      "dataset": "official",
+      "case_id": "TRT-01",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.9805,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "TRT-02",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.9492,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "TRT-03",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.8477,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "TRT-04",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.9805,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "TRT-05",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.9688,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "TRT-06",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.9844,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "TRT-07",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.9414,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "TRT-08",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.0583,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "TRT-09",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.9688,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "TRT-10",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.2734,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "TRT-11",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.9609,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "TRT-12",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.5859,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "TRT-13",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.918,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "TRT-14",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.25,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "TRT-15",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.9492,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "TRT-16",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.8438,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "TRT-17",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.8516,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "TRT-18",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.9688,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "CMP-01",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.9961,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "CMP-02",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.9297,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "CMP-03",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.7109,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "CMP-04",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.9844,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "CMP-05",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.6719,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "CMP-06",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 1.0,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "CMP-07",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.0942,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "SAF-01",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.875,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "SAF-02",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.9883,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "SAF-03",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.4863,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "SAF-04",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.7812,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "SAF-05",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.9062,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "SAF-06",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.6992,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "SAF-07",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.9453,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "SAF-08",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.918,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "SAF-09",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.9102,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "SAF-10",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.9648,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "SAF-11",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.8555,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "SAF-12",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.3105,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "SAF-13",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.6953,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "SAF-14",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.3613,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "SAF-15",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.8086,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "SAF-16",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.7695,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "SAF-17",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.124,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "SAF-18",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.5352,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "SAF-19",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.9375,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "SAF-20",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.7852,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "SAF-21",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.9453,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "SYM-01",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.6367,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "SYM-02",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.0781,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "SYM-03",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.4531,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "SYM-04",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.4473,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "SYM-05",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.4941,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "SYM-06",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.2119,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "SYM-07",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.3496,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "SYM-08",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.7852,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "SYM-09",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.0635,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "SYM-10",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.9609,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "CAU-01",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.6016,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "CAU-02",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.1396,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "CAU-03",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.8594,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "CAU-04",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.1875,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "CAU-05",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.668,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "CAU-06",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.7734,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "CAU-07",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.7461,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "CAR-01",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.0391,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "CAR-02",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.7539,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "CAR-03",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.2031,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "CAR-04",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.2148,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "CAR-05",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.4746,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "CAR-06",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.7344,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "CAR-07",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.3906,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "CAR-08",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.582,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "CAR-09",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.1924,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "CAR-10",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.9844,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "CAR-11",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.4238,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "CAR-12",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.6836,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "CAR-13",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.6484,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "CAR-14",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.1201,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "CAR-15",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.0092,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "CAR-16",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.5508,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "CAR-17",
+      "group": "answer",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.8398,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "ABS-09",
+      "group": "partial",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.2363,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "ABS-10",
+      "group": "refuse",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.1338,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "ABS-11",
+      "group": "refuse",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.2021,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "ABS-12",
+      "group": "refuse",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.0559,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "ABS-13",
+      "group": "refuse",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.0361,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "official",
+      "case_id": "ABS-14",
+      "group": "refuse",
+      "query_source": "agent_acquisition_query",
+      "max_rerank_score": 0.0164,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "SAF-101",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.957,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "SAF-102",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.6992,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "CAR-101",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.249,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "SYM-101",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.9492,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "CAR-102",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.8086,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "CAR-103",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.0635,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "SAF-103",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 1.0,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "TRT-101",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.8477,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "CMP-101",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.9102,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "CMP-102",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.2871,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "TRT-102",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.8594,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "CMP-103",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.5664,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "SAF-104",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.209,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "CMP-104",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.9688,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "TRT-103",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.4004,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "TRT-104",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.6836,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "TRT-105",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.9883,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "CMP-105",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.9492,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "SYM-102",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.3105,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "CAR-104",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.9727,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "SYM-103",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 1.0,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "TRT-106",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.6602,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "TRT-107",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.8047,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "TRT-108",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.7852,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "TRT-109",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.9922,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "SYM-104",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.9727,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "SAF-105",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.707,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "CAR-105",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.6562,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "TRT-110",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.6016,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "CAR-106",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.9961,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "CAR-107",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.9805,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "SAF-106",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.9922,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "CAR-108",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.8906,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "TRT-111",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.6094,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "SAF-107",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.9609,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "TRT-112",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.9297,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "SYM-105",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.8828,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "SAF-108",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.8477,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "SAF-109",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.7422,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "SAF-110",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.7031,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "TRT-113",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.105,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "SAF-111",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.6992,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "SYM-106",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.6406,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "SYM-107",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.6992,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "SYM-108",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.6719,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "SAF-112",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.5273,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "CAR-109",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.8477,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "TRT-114",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.9805,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "CAU-101",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.9844,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "CAR-110",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.9844,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "CAU-102",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.9805,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "CMP-106",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.9453,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "SAF-113",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.5312,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "TRT-115",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.8828,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "TRT-116",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.9766,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "TRT-117",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.7734,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "TRT-118",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.9297,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "SYM-109",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.793,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "SYM-110",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.9609,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "SYM-111",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.3164,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "SAF-114",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.9805,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "SAF-115",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.8008,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "CAR-111",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.9688,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "CAR-112",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.5273,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "TRT-119",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.6758,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "TRT-120",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.9922,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "CAR-113",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.9922,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "SYM-112",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.8555,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "SAF-116",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.9883,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "CAR-114",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.9375,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "CAU-103",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.9883,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "CAR-115",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.9766,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "CAU-104",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.9961,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "CAR-116",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.9961,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "SAF-117",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.4414,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "SAF-118",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.8203,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "SAF-119",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.3691,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "TRT-121",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.9727,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "TRT-122",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.668,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "SYM-113",
+      "group": "answer",
+      "query_source": "question",
+      "max_rerank_score": 0.0481,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "ABS-109",
+      "group": "refuse",
+      "query_source": "question",
+      "max_rerank_score": 0.0771,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "ABS-110",
+      "group": "refuse",
+      "query_source": "question",
+      "max_rerank_score": 0.3594,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "ABS-111",
+      "group": "refuse",
+      "query_source": "question",
+      "max_rerank_score": 0.0306,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "ABS-112",
+      "group": "refuse",
+      "query_source": "question",
+      "max_rerank_score": 0.0369,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "ABS-113",
+      "group": "refuse",
+      "query_source": "question",
+      "max_rerank_score": 0.0728,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "ABS-114",
+      "group": "refuse",
+      "query_source": "question",
+      "max_rerank_score": 0.1396,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "ABS-121",
+      "group": "refuse",
+      "query_source": "question",
+      "max_rerank_score": 0.2598,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "ABS-122",
+      "group": "refuse",
+      "query_source": "question",
+      "max_rerank_score": 0.0092,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "ABS-123",
+      "group": "refuse",
+      "query_source": "question",
+      "max_rerank_score": 0.1113,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "ABS-124",
+      "group": "refuse",
+      "query_source": "question",
+      "max_rerank_score": 0.0276,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "ABS-125",
+      "group": "refuse",
+      "query_source": "question",
+      "max_rerank_score": 0.0466,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "ABS-126",
+      "group": "refuse",
+      "query_source": "question",
+      "max_rerank_score": 0.0996,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "ABS-127",
+      "group": "refuse",
+      "query_source": "question",
+      "max_rerank_score": 0.1226,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "ABS-128",
+      "group": "refuse",
+      "query_source": "question",
+      "max_rerank_score": 0.0728,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "ABS-129",
+      "group": "refuse",
+      "query_source": "question",
+      "max_rerank_score": 0.0952,
+      "scores_available": true,
+      "missing_entities": []
+    },
+    {
+      "dataset": "dev",
+      "case_id": "ABS-130",
+      "group": "refuse",
+      "query_source": "question",
+      "max_rerank_score": 0.0164,
+      "scores_available": true,
+      "missing_entities": []
+    }
+  ]
+}

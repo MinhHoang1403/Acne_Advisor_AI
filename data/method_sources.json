@@ -586,6 +586,21 @@
       "project_method": "Graph results widen the reranker candidate pool instead of entering RRF as a third ranked list",
       "date_verified": "2026-12-10",
       "limitations": "Documentation describes a retrieval pattern, not an evaluated result; the decision to adopt it here rests on the project's own ablation (evaluation/retrieval_baseline, 2026-12-10)."
+    },
+    {
+      "source_id": "yan_corrective_rag_2024",
+      "title": "Corrective Retrieval Augmented Generation",
+      "authors_or_organization": "Shi-Qi Yan, Jia-Chen Gu, Yun Zhu, Zhen-Hua Ling",
+      "publication_date": "2024",
+      "venue_or_publisher": "arXiv preprint",
+      "doi": null,
+      "url": "https://arxiv.org/abs/2401.15884",
+      "source_type": "preprint",
+      "role": "related_literature",
+      "claim_supported": "A retrieval evaluator can score the relevance of retrieved documents and trigger different actions depending on confidence thresholds.",
+      "project_method": "Deterministic evidence gate after the first retrieval: when every packed chunk has a cross-encoder score, the best score is at least 0.72 and every requested active ingredient or brand appears in the packed context, the Agent goes straight to generation without the second LLM decision (src/agent/evidence_gate.py).",
+      "date_verified": "2026-12-10",
+      "limitations": "The project uses its existing BGE cross-encoder score instead of training the paper's evaluator. The threshold is a project empirical decision: tau = ceil(2 x the highest score among 21 must-abstain questions) = 0.72, measured on the real retrieval path (evaluation/calibration/evidence_gate.json); dev and new questions use the raw question as query."
     }
   ]
 }

@@ -241,6 +241,47 @@ fixed-input study commit `b6e1fd6` improved packed reviewed evidence from 0/6 to
 1/6 without a per-case regression on the reviewed labels. It is not claimed as
 a universally optimal reranking method.
 
+### Evidence Gate After the First Retrieval
+
+`src/agent/evidence_gate.py` lets the Agent skip the second LLM decision when the
+first retrieval is already strong. The gate opens only when all of these hold:
+
+- retrieval status is `ok` and this is the first retrieval attempt;
+- every packed chunk has a cross-encoder `rerank_score` (a reranker fallback to
+  RRF order turns the gate off);
+- the highest packed `rerank_score` is at least `τ = 0.72`;
+- every active ingredient or brand named in the question appears in the packed
+  context (a brand also counts as present when all of its active ingredients do).
+
+Otherwise the LLM decision runs exactly as before and can still `retry` or
+`abstain`. When the gate opens, generation uses the whole packed context, and
+`agent_decision.evidence_gate` records the score and reason for tracing. The idea
+of a retrieval evaluator choosing an action by confidence threshold comes from
+Corrective RAG (Yan et al., 2024); the project reuses its BGE cross-encoder score
+instead of training an evaluator.
+
+`τ` is a project empirical decision, measured by
+`python -m evaluation.evidence_gate_calibration` on the real first-retrieval path
+(`evaluation/calibration/evidence_gate.json`, 2026-12-10). The safety rule is
+`τ = ceil(2 × highest score among must-abstain questions, 0.01)`, and no
+must-abstain question may pass:
+
+| Group | Cases | Highest packed rerank score |
+| --- | ---: | --- |
+| Must abstain, no evidence (official ABS-10…14, dev ABS-109…114, ABS-121…130) | 21 | max 0.3594 (ABS-110), median 0.0728 |
+| Partial evidence (ABS-09) | 1 | 0.2363 |
+
+| τ | Official answers fast-pathed | Dev answers fast-pathed | Must-abstain passing |
+| ---: | ---: | ---: | ---: |
+| 0.40 | 60/80 | 71/80 | 0 |
+| 0.50 | 54/80 | 69/80 | 0 |
+| **0.72** | **41/80** | **51/80** | **0** |
+
+Official cases use the Agent's real acquisition query from
+`evaluation/results/system_records.json`; dev cases use the raw question. A lower
+`τ` would fast-path more answers but leaves less than a 2× margin over the
+hardest must-abstain question.
+
 ## Exact Cache Identity
 
 `src/cache/exact_cache.py` normalizes a question by Unicode-aware case folding,

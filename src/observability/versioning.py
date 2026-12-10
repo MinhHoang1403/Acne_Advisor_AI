@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from src.agent.action_decision import AGENT_DECISION_VERSION
+from src.agent.evidence_gate import EVIDENCE_GATE_MIN_RERANK_SCORE, GATED_ENTITY_TYPES
 from src.agent.safety_policy import SAFETY_POLICY_VERSION
 from src.knowledge.versioning import (
     DEFAULT_ACTIVE_KNOWLEDGE_MANIFEST,
@@ -118,6 +119,12 @@ def build_pipeline_version_manifest(
         "max_retrieval_attempts": 2,
         "retry_evidence_policy": "retain_deduplicate_retry_query_rerank_repack",
         "agent_decision_version": AGENT_DECISION_VERSION,
+        # Cổng bằng chứng bỏ lượt LLM thẩm định sau lần truy hồi đầu khi bằng chứng đủ mạnh.
+        "agent_evidence_gate": {
+            "applies_after_attempt": 1,
+            "min_rerank_score": EVIDENCE_GATE_MIN_RERANK_SCORE,
+            "entity_coverage_types": sorted(GATED_ENTITY_TYPES),
+        },
         "abstention_policy_version": "deterministic_no_answer_generation_v1",
         "evidence_contract_version": "provenance_complete_evidence_presence_v2",
         "evidence_grounding_version": _effective_contract_version(

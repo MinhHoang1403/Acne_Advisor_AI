@@ -1,6 +1,6 @@
 {
-  "pipeline_fingerprint": "03bd1d775d85acfb10719030",
-  "source_digest": "ebafa1a4d9b7d8e5a57d0e06b4bb782c5c6445a40c7f2aaa0ac180eb9b28221c",
+  "pipeline_fingerprint": "fa9032ebde2dec1ed0faa08b",
+  "source_digest": "37e51f0e66ccf9d23891a113a8cad3219dd0773a702dbc0b5a3b806e8f617757",
   "source_roots": [
     "src/agent",
     "src/retrieval",
@@ -12,5 +12,5 @@
     "src/observability/versioning.py",
     "data/taxonomy/clinical_graph_catalog.yaml"
   ],
-  "file_count": 59
+  "file_count": 60
 }
