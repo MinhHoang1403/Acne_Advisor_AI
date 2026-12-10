@@ -304,6 +304,14 @@ facts or free-form reasoning. Invalid output, impossible transitions, repeated
 queries, or exhausted attempts fail closed to abstention. Formatting and
 whitespace normalization are not agent actions.
 
+One deterministic shortcut sits in front of the post-retrieval decision: after
+the first retrieval, the evidence gate (`src/agent/evidence_gate.py`) routes
+straight to `generate` without an LLM call when every packed chunk has a
+cross-encoder score, the best score is at least 0.72 and every active ingredient
+or brand named in the question appears in the packed context. Otherwise the LLM
+decision runs unchanged. The gate never abstains or retries by itself; the
+threshold and its calibration are in `docs/METHODS_AND_FORMULAS.md`.
+
 Semantic abstention keeps two meanings separate: `out_of_scope` is reserved
 for questions unrelated to acne or related skincare, while `evidence_gap`
 means an in-scope request could not be supported at the requested specificity.

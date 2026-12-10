@@ -17,10 +17,12 @@ from src.agent.nodes.quality import answer_quality_node
 from src.agent.nodes.reason import generate_answer_node
 from src.agent.nodes.respond import finalize_response_node
 from src.agent.action_decision import AGENT_DECISION_VERSION, select_agent_action
+from src.agent.evidence_gate import evaluate_evidence_gate
 from src.agent.action_policy import MAX_RETRIEVAL_ATTEMPTS
 from src.agent.nodes.preparation import prepare_request_node
 from src.agent.source_presentation import build_source_allowlist
 from src.agent.safety_policy import evaluate_safety
+from src.agent.semantic_signals import split_topic_reset
 from src.agent.state import ClinicalState
 from src.agent.stream_events import emit_stream_stage
 from src.quality.safe_fallback import (
@@ -126,7 +128,7 @@ async def decide_node(state: ClinicalState) -> dict[str, Any]:
         if attempts_so_far > 0
         else "Đang phân tích câu hỏi...",
     )
-    updates = await select_agent_action(state)
+    updates = _evidence_gate_decision(state) or await select_agent_action(state)
     decision = updates.get("agent_decision") or {}
     attempts_used = int(state.get("retrieval_attempt", 0) or 0)
     action = str(decision.get("action") or updates.get("next_action") or "abstain")
@@ -171,6 +173,46 @@ async def decide_node(state: ClinicalState) -> dict[str, Any]:
             },
         ],
         "agent_decision_evidence_traces": evidence_traces,
+    }
+
+
+def _evidence_gate_decision(state: ClinicalState) -> dict[str, Any] | None:
+    """Đi thẳng sang ``generate`` sau lần truy hồi đầu khi cổng bằng chứng mở.
+
+    Trả ``None`` (giữ quyết định LLM như cũ) khi chưa truy hồi, đã sang lần truy hồi bổ sung,
+    truy hồi không ổn, hoặc cổng không mở. Quyết định giữ đúng hợp đồng ``generate`` /
+    ``evidence_sufficient``; ``evidence_gate`` ghi lý do để truy vết. Không chọn tập đoạn hỗ
+    trợ nên bước sinh dùng toàn bộ ngữ cảnh đã đóng gói.
+    """
+
+    if int(state.get("retrieval_attempt", 0) or 0) != 1 or state.get("retrieval_status") != "ok":
+        return None
+    question = str(
+        state.get("standalone_question") or state.get("normalized_question") or state.get("user_question") or ""
+    )
+    reset = split_topic_reset(question)
+    gate = evaluate_evidence_gate(reset[1] if reset else question, state.get("packed_context"))
+    if not gate["passed"]:
+        return None
+    return {
+        "next_action": "generate",
+        "agent_decision": {
+            "version": AGENT_DECISION_VERSION,
+            "action": "generate",
+            "retrieval_query": None,
+            "missing_evidence": None,
+            "reason_code": "evidence_sufficient",
+            "direct_supporting_evidence_ids": None,
+            "provider": "system",
+            "model": None,
+            "fallback_used": False,
+            "model_decision": None,
+            "topic_reset_applied": False,
+            "validation_changed": False,
+            "evidence_gate": gate,
+        },
+        "is_in_domain": True,
+        "missing_evidence": None,
     }
 
 
