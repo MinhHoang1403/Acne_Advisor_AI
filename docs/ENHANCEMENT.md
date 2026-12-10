@@ -57,6 +57,8 @@
 | C2 | Làm sạch nhãn `column_1` trong dữ liệu bảng | Bớt nhiễu cho BM25 và embedding | Vừa + build lại kho | **Có** (tốn ít quota embedding) |
 | D1 | Thử cắt đuôi ngữ cảnh theo điểm reranker | Giảm token sinh (~3.200 token/câu) | Thử nghiệm offline | Chỉ áp dụng nếu số đo tốt |
 | D2 | Thử `pymupdf4llm` cho PDF tải lên khi không có LlamaParse | Giữ bảng và tiêu đề | Thử nghiệm | Cần xem giấy phép AGPL |
+| E1 | Nút 👍/👎 cho câu trả lời (PostgreSQL + điểm Langfuse) | Có tín hiệu chất lượng từ người dùng thật | Vừa | Báo trước khi restart |
+| E3 | Khóa build/kích hoạt kho bằng `pg_try_advisory_lock` | Chặn CLI và trang quản trị ghi kho chồng nhau | Nhỏ | Không |
 
 ---
 
@@ -287,6 +289,69 @@ Có thể gộp chung một PR `feat/ops-hardening`.
   - `npm test`; kiểm tra giao diện bằng trình duyệt local.
 - **Rủi ro:** Thấp. Đây là đổi hợp đồng API, cần cập nhật test hợp đồng.
 
+### Giai đoạn E — Tính năng bổ sung dùng PostgreSQL (bổ sung ngày 10/12/2026)
+
+Hai việc này không đổi đường trả lời, không cần build lại kho và không ảnh hưởng tới lần đánh giá.
+
+#### E1. Nút 👍/👎 cho từng câu trả lời
+
+- **Vấn đề:** Hệ thống chưa có tín hiệu nào từ người dùng thật về chất lượng câu trả lời. Muốn biết câu nào kém thì hiện chỉ có bộ đánh giá offline.
+- **Giải pháp:**
+  - **Bảng mới** `answer_feedback` trong `scripts/init_chat_schema.py`, với các cột:
+    - `message_id` (TEXT, khóa ngoại tới `chat_messages(id)` `ON DELETE CASCADE`, nên xóa lịch sử thì phản hồi cũng mất theo);
+    - `user_id`;
+    - `rating` (SMALLINT, `CHECK (rating IN (-1, 1))`);
+    - `comment` (TEXT, tối đa 500 ký tự, không bắt buộc);
+    - `created_at`, `updated_at`.
+    - Khóa duy nhất `(message_id, user_id)` để mỗi người chỉ có một đánh giá cho mỗi câu, bấm lại thì ghi đè (`ON CONFLICT … DO UPDATE`).
+  - **Endpoint** `POST /chat/feedback` với dữ liệu `{request_id, rating, comment?}`:
+    - Chỉ cho **tài khoản đã đăng nhập**; khách không thấy nút.
+    - Dùng chung bảo vệ CSRF như các route ghi khác.
+    - Kiểm tra chủ sở hữu bằng `get_request_messages` (`src/database/repositories/chat_history.py:160`), hàm này đã trả `owner_user_id`. Câu trả lời của tài khoản khác thì trả 404.
+  - **Langfuse:**
+    - Gửi điểm `user_feedback` (−1 hoặc 1) vào trace của request bằng `submit_evaluation_score` có sẵn (`src/observability/langfuse_sink.py:415`). Chỉ cần thêm tên điểm vào `SUPPORTED_EVALUATION_SCORES`.
+    - **Không gửi nội dung ghi chú** sang Langfuse vì có thể chứa thông tin sức khỏe; ghi chú chỉ nằm trong PostgreSQL của dự án.
+  - **Frontend:**
+    - Hai nút nhỏ dưới mỗi câu trả lời đã lưu. Khi bấm 👎 thì mở ô ghi chú không bắt buộc.
+    - Trạng thái đã chọn được hiển thị lại khi mở lịch sử: `GET /chat/sessions/{id}/messages` trả kèm `my_rating`.
+    - Câu trả lời từ luật an toàn hoặc từ chối vẫn được đánh giá, vì đó cũng là tín hiệu hữu ích.
+  - **Trang quản trị:** thêm một bảng đơn giản liệt kê các câu bị 👎 gần nhất (câu hỏi, trích câu trả lời, ghi chú). Từ đây có thể chọn câu đưa vào bộ `dev`.
+- **File:**
+  - `scripts/init_chat_schema.py`, `src/database/repositories/` (tệp mới `feedback.py`);
+  - `src/api/chat_routes.py` hoặc `session_routes.py`, `src/api/schemas.py`, `src/api/admin_routes.py`;
+  - `src/observability/langfuse_sink.py`;
+  - `src/frontend/src/` (nút, gọi API, trang quản trị) và test hợp đồng frontend;
+  - `docs/AUTH.md` (quyền), `docs/OPERATIONS.md` (bảng mới).
+- **Kiểm chứng:**
+  - Test API: ghi, ghi đè, từ chối khách, từ chối câu của người khác, kiểm tra ràng buộc `rating`, xóa phiên thì xóa luôn phản hồi.
+  - `npm test`, `npm run lint`, `npm run build`.
+  - Thử thật trên máy bằng tài khoản thật của bạn, vì quy tắc dự án cấm giả lập phiên đăng nhập.
+  - Kiểm tra điểm xuất hiện trong trace Langfuse.
+- **Rủi ro:**
+  - Thêm bảng vào DB đang chạy. `CREATE TABLE IF NOT EXISTS` an toàn, không đụng dữ liệu cũ.
+  - Phải rebuild backend và frontend, nên **báo trước khi restart**.
+
+#### E3. Khóa build và kích hoạt kho bằng PostgreSQL advisory lock
+
+- **Vấn đề (đã kiểm trong mã):**
+  - Trong trang quản trị, `create_job` (`src/ingestion/library.py:225-242`) kiểm tra "có job đang chạy" rồi mới tạo job. Hàm chạy đồng bộ trong 1 worker nên không bị chen ngang.
+  - Nhưng **lệnh CLI** `scripts/knowledge_build.py build --activate` **không kiểm tra** job quản trị nào. Nếu chạy CLI đúng lúc trang quản trị đang build, cả hai cùng ghi Neo4j và cùng chuyển alias Qdrant. Kết quả là kho có thể lệch giữa Qdrant và Neo4j.
+  - Trạng thái job hiện chỉ nằm trong `job.json`. Nếu tiến trình chết giữa chừng thì phải dựa vào bước khôi phục lúc khởi động (`library.py:628`).
+- **Giải pháp:**
+  - Một hàm dùng chung `knowledge_write_lock()` (async context manager), dùng `SELECT pg_try_advisory_lock(<khóa cố định>)` trên **một kết nối riêng** giữ suốt thời gian build và kích hoạt.
+  - Áp vào cả hai đường ghi kho: `run_job` (trang quản trị) và `cli` của `scripts/knowledge_build.py`.
+  - Lấy khóa không được thì dừng ngay với thông báo "Đang có tác vụ cập nhật kho khác", không chờ.
+  - Ưu điểm so với khóa file hoặc Redis: khi tiến trình chết, PostgreSQL **tự nhả khóa** vì kết nối đóng, nên không bao giờ kẹt khóa. Không cần thêm hạ tầng.
+  - Giữ nguyên `job.json` cho tiến độ hiển thị; khóa chỉ làm nhiệm vụ loại trừ lẫn nhau.
+- **Nguồn:** PostgreSQL — *Advisory Locks* và hàm `pg_try_advisory_lock` [S14].
+- **File:** `src/database/connection.py` (hoặc tệp mới `src/database/locks.py`), `src/ingestion/library.py`, `scripts/knowledge_build.py`, `docs/OPERATIONS.md`.
+- **Kiểm chứng:**
+  - Test: hai lần lấy khóa từ hai kết nối, lần thứ hai bị từ chối.
+  - Đóng kết nối thứ nhất thì khóa được nhả.
+  - CLI báo lỗi rõ ràng khi job quản trị đang giữ khóa.
+  - Không cần build thật để kiểm tra: test dùng PostgreSQL của Docker local.
+- **Rủi ro:** Thấp. Nếu PostgreSQL không chạy thì build không lấy được khóa và dừng. Điều này chấp nhận được vì backend vốn cần PostgreSQL.
+
 ### Giai đoạn B — Độ trễ và hành vi của Agent (giá trị cao nhất)
 
 Nhánh `feat/agent-fast-path`. Đổi hành vi trả lời, nên phải tăng version và khóa lại nguồn.
@@ -398,6 +463,7 @@ Gộp C1 + C2 vào **một** lần build lại để chỉ phải đánh giá m�
 | Overlap 1 câu khi `_hard_split` | Không làm | `_hard_split` chỉ chạy khi một câu đơn dài hơn 2.400 ký tự, rất hiếm. |
 | Rollback Neo4j riêng trong `activate_knowledge` | Hoãn, ưu tiên thấp | Đã có kiểm tra trước và `rollback_job` kích hoạt lại build cũ (ghi lại cả Neo4j). |
 | Nhóm C cũ (classifier an toàn, auto-hash version) | Không làm | Đã đánh giá là không khuyến nghị (CLAUDE.md). |
+| E2 — Hạn mức số câu mỗi ngày cho tài khoản đã đăng nhập (Redis) | Không làm | Quyết định của bạn ngày 10/12/2026: người dùng đã đăng nhập được chat thoải mái. Chống spam chỉ dựa vào giới hạn tần suất theo IP ở Nginx (A2). |
 
 ---
 
@@ -409,15 +475,17 @@ Gộp C1 + C2 vào **một** lần build lại để chỉ phải đánh giá m�
 | ---: | --- | --- | --- | --- |
 | 1 | `feat/ops-hardening` | A1, A3, A4 | Không | Không. Có rebuild backend nên sẽ báo trước khi restart |
 | 2 | `feat/chat-rate-limit` | A2 | Không | Báo trước khi restart frontend |
-| 3 | `feat/partial-abstention-contract` | B2 (chỉ đụng bộ chấm, chấm lại offline) | Không | Không |
-| 4 | `feat/agent-evidence-gate` | B1: thêm ca từ chối vào `dev`, đo τ, cài cổng | **Có**: tăng version, khóa nguồn | ~1 lô embedding cho các câu mới (rất ít quota) |
-| 5 | `feat/bm25-measured-avg-len` + làm sạch bảng | C1 + C2, một lần build kho ứng viên, ánh xạ mã đáp án, ablation | **Có** | **Có**: build lại kho + embedding ~289 đoạn |
-| 6 | (thử nghiệm) | D1: thêm cấu hình cắt đuôi vào ablation; chỉ áp dụng nếu đạt tiêu chí | Có (nếu áp dụng) | Không |
-| 7 | — | **Đánh giá đầy đủ MỘT lần** cho toàn bộ bước 4–6 | — | **Có**: tốn quota Gemini + Judge NVIDIA |
-| 8 | (thử nghiệm) | D2: `pymupdf4llm`, độc lập với đường trả lời | Không | Đồng ý giấy phép AGPL |
+| 3 | `feat/answer-feedback-and-kb-lock` | E1 (👍/👎) + E3 (khóa advisory) | Không | Báo trước khi restart backend và frontend |
+| 4 | `feat/partial-abstention-contract` | B2 (chỉ đụng bộ chấm, chấm lại offline) | Không | Không |
+| 5 | `feat/agent-evidence-gate` | B1: thêm ca từ chối vào `dev`, đo τ, cài cổng | **Có**: tăng version, khóa nguồn | ~1 lô embedding cho các câu mới (rất ít quota) |
+| 6 | `feat/bm25-measured-avg-len` + làm sạch bảng | C1 + C2, một lần build kho ứng viên, ánh xạ mã đáp án, ablation | **Có** | **Có**: build lại kho + embedding ~289 đoạn |
+| 7 | (thử nghiệm) | D1: thêm cấu hình cắt đuôi vào ablation; chỉ áp dụng nếu đạt tiêu chí | Có (nếu áp dụng) | Không |
+| 8 | — | **Đánh giá đầy đủ MỘT lần** cho toàn bộ bước 5–7 | — | **Có**: tốn quota Gemini + Judge NVIDIA |
+| 9 | (thử nghiệm) | D2: `pymupdf4llm`, độc lập với đường trả lời | Không | Đồng ý giấy phép AGPL |
 
 Vì sao theo thứ tự này:
 - A trước vì nhanh, không đổi đường trả lời và bảo vệ ngay site công khai.
+- E1 + E3 ngay sau A vì cũng không đổi đường trả lời. E3 phải có **trước** bước 6 (build lại kho), để lần build đó đã được bảo vệ khỏi việc ghi chồng.
 - B2 trước B1 để bộ chấm đã đúng khi đo hiệu quả của B1.
 - C sau B vì phải build lại kho, và nên gộp mọi thay đổi dữ liệu vào một lần build.
 - D1 đứng trước lần đánh giá để chỉ phải đánh giá một lần.
@@ -425,15 +493,15 @@ Vì sao theo thứ tự này:
 
 ### 6.2 Danh sách cần bạn xác nhận khi tới bước tương ứng
 
-1. Restart backend (bước 1) và frontend (bước 2). Site sẽ gián đoạn vài giây.
-2. Embedding một lô nhỏ cho các câu hỏi ngoài kho mới thêm (bước 4).
-3. Build lại và kích hoạt kho mới, kèm embedding lại ~289 đoạn (bước 5). Build cũ được giữ làm đường lùi.
-4. Lần đánh giá đầy đủ duy nhất (bước 7).
-5. Giấy phép AGPL nếu làm D2 (bước 8).
+1. Restart backend (bước 1, 3) và frontend (bước 2, 3). Mỗi lần site gián đoạn vài giây.
+2. Embedding một lô nhỏ cho các câu hỏi ngoài kho mới thêm (bước 5).
+3. Build lại và kích hoạt kho mới, kèm embedding lại ~289 đoạn (bước 6). Build cũ được giữ làm đường lùi.
+4. Lần đánh giá đầy đủ duy nhất (bước 8).
+5. Giấy phép AGPL nếu làm D2 (bước 9).
 
 ### 6.3 Định nghĩa "xong" cho toàn kế hoạch
 
-- Bước 1–6 đã merge với CI xanh.
+- Bước 1–7 đã merge với CI xanh.
 - Lần đánh giá đầy đủ cho thấy: tỷ lệ từ chối đúng không giảm, Faithfulness không giảm quá khoảng tin cậy 95%, p50 thời gian trả lời giảm, số lượt LLM/ca giảm.
 - `docs/METHODS_AND_FORMULAS.md` có nguồn cho τ, `avg_len` và mọi ngưỡng mới.
 - `evaluation/retrieval_baseline/` được đo lại sau khi kho mới được kích hoạt.
@@ -477,4 +545,5 @@ Vì sao theo thứ tự này:
 - **[S10]** Qdrant – Quantization (dùng cho kho lớn, cần rescore). <https://qdrant.tech/documentation/guides/quantization/>
 - **[S11]** Qdrant – Indexing / payload index (tăng tốc truy vấn có lọc). <https://qdrant.tech/documentation/concepts/indexing/>
 - **[S12]** Qdrant – Hybrid and Multi-Stage Queries (prefetch, RRF). <https://qdrant.tech/documentation/concepts/hybrid-queries/>
+- **[S14]** PostgreSQL – *Explicit Locking: Advisory Locks* và *Advisory Lock Functions* (`pg_try_advisory_lock`). <https://www.postgresql.org/docs/16/explicit-locking.html#ADVISORY-LOCKS>, <https://www.postgresql.org/docs/16/functions-admin.html#FUNCTIONS-ADVISORY-LOCKS>
 - **[S13]** Redis – Distributed Locks (`SET NX PX` + kiểm tra chủ sở hữu khi nhả khóa), dùng khi mở rộng nhiều worker. <https://redis.io/docs/latest/develop/clients/patterns/distributed-locks/>
