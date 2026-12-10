@@ -37,6 +37,13 @@ _pool_options = (
         "pool_size": int(os.getenv("DB_POOL_SIZE", "10")),
         "max_overflow": int(os.getenv("DB_MAX_OVERFLOW", "20")),
         "pool_timeout": int(os.getenv("DB_POOL_TIMEOUT", "30")),
+        # Kiểm tra kết nối còn sống mỗi lần lấy ra khỏi pool ("pessimistic disconnect
+        # handling") và đóng kết nối cũ hơn ``pool_recycle`` giây, để kết nối bị
+        # PostgreSQL/Docker cắt khi rảnh không làm lỗi request đầu tiên sau đó.
+        # Giá trị 3600 theo ví dụ của tài liệu SQLAlchemy 2.0, mục "Dealing with
+        # Disconnects": https://docs.sqlalchemy.org/en/20/core/pooling.html#dealing-with-disconnects
+        "pool_pre_ping": True,
+        "pool_recycle": int(os.getenv("DB_POOL_RECYCLE", "3600")),
     }
 )
 engine = create_async_engine(

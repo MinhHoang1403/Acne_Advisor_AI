@@ -3,6 +3,7 @@ import test from 'node:test';
 
 import {
   answerModelDisplayName,
+  historySaveFailed,
   nonGeneratedResponseDetails,
   sourceDisplayLabels,
 } from './presentationMetadata.js';
@@ -140,4 +141,12 @@ test('sourceDisplayLabels removes duplicate labels from distinct child source id
     }),
     ['DermNet — Acne'],
   );
+});
+
+test('history save warning only appears when backend reports a failed save', () => {
+  assert.equal(historySaveFailed({ metadata: { history_saved: false } }), true);
+  assert.equal(historySaveFailed({ metadata: { history_saved: true } }), false);
+  // Phản hồi cũ hoặc phát lại không có trường này thì không cảnh báo.
+  assert.equal(historySaveFailed({ metadata: {} }), false);
+  assert.equal(historySaveFailed(null), false);
 });

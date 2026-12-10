@@ -2313,6 +2313,13 @@ summary:focus-visible {
   gap: 6px;
 }
 
+/* Cảnh báo nhỏ khi lượt chat không lưu được vào lịch sử. */
+.answer-history-warning {
+  margin: 0 0 6px;
+  font-size: 0.8rem;
+  color: var(--danger);
+}
+
 .answer-copy-btn {
   display: inline-flex;
   align-items: center;

@@ -39,13 +39,6 @@ DATABASE_URL = os.getenv(
     "postgresql+asyncpg://user:password@localhost:5433/acne_agent_db",
 )
 
-SYNC_DATABASE_URL = os.getenv(
-    "SYNC_DATABASE_URL",
-    DATABASE_URL.replace("+asyncpg", "+psycopg2").replace(
-        "postgresql+asyncpg", "postgresql"
-    ),
-)
-
 QDRANT_COLLECTION_NAME = os.getenv("QDRANT_COLLECTION_NAME", "acne_knowledge")
 
 
@@ -57,46 +50,6 @@ def _raw_sql(statement: str):
     from sqlalchemy import text
 
     return text(statement)
-
-
-def _create_patient_records_table() -> None:
-    logger.info("[patient_records] Connecting via psycopg2...")
-    logger.info("[patient_records] URL: %s", _mask_password(SYNC_DATABASE_URL))
-
-    try:
-        from sqlalchemy import Column, Integer, MetaData, Table, create_engine, text
-        from sqlalchemy.dialects.postgresql import JSONB
-    except ImportError as exc:
-        raise SystemExit(
-            "Missing dependency. Run: pip install sqlalchemy psycopg2-binary"
-        ) from exc
-
-    engine = create_engine(
-        SYNC_DATABASE_URL,
-        echo=(LOG_LEVEL == "DEBUG"),
-        pool_pre_ping=True,
-    )
-
-    metadata = MetaData()
-
-    patient_records = Table(
-        "patient_records",
-        metadata,
-        Column("id", Integer, primary_key=True, autoincrement=True),
-        Column(
-            "patient_profile",
-            JSONB,
-            nullable=False,
-            server_default=text("'{}'::jsonb"),
-        ),
-        comment="Stores patient profile as flexible JSONB.",
-    )
-
-    try:
-        patient_records.create(bind=engine, checkfirst=True)
-        logger.info("✓ Table 'patient_records' is ready.")
-    finally:
-        engine.dispose()
 
 
 async def _seed_reference_data(conn) -> None:
@@ -141,12 +94,6 @@ async def main() -> int:
     logger.info("=" * 60)
     logger.info("Acne Advisor AI – Schema Initialisation")
     logger.info("=" * 60)
-
-    try:
-        _create_patient_records_table()
-    except Exception as exc:
-        logger.error("patient_records table creation failed: %s", exc, exc_info=True)
-        return 1
 
     try:
         await _setup_postgres()

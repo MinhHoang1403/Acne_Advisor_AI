@@ -254,7 +254,7 @@ docker compose stop
 
 **Bước 1 — Tạo `.venv` và cài thư viện.** Dự án có 2 file khóa phụ thuộc:
 
-- [`requirements.txt`](requirements.txt): khóa chính xác **213 gói** (backend, ingestion, kiểm thử, đánh giá), là bộ CI dùng; chạy trên Windows và Linux/macOS.
+- [`requirements.txt`](requirements.txt): khóa chính xác **212 gói** (backend, ingestion, kiểm thử, đánh giá), là bộ CI dùng; chạy trên Windows và Linux/macOS.
 - [`requirements-runtime.txt`](requirements-runtime.txt): bộ tối giản **127 gói** cho image Docker backend.
 
 Phụ thuộc trực tiếp theo dải phiên bản nằm trong [`pyproject.toml`](pyproject.toml) (nhóm `ingestion`, `evaluation`, `dev`).
@@ -418,7 +418,7 @@ acne-agent-system/
 ├── docs/                 # Tài liệu kỹ thuật
 ├── docker/               # Dockerfile backend, compose.gpu.yml
 ├── docker-compose.yml    # Stack 6 container (+ Cloudflare Tunnel khi bật profile public)
-├── requirements.txt      # Khóa 213 gói (CI)
+├── requirements.txt      # Khóa 212 gói (CI)
 ├── requirements-runtime.txt  # Khóa 127 gói cho image backend
 ├── pyproject.toml        # Phụ thuộc trực tiếp, cấu hình Ruff/Pytest
 └── .env.example          # Mẫu biến môi trường
