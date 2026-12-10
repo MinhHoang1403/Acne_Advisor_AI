@@ -624,10 +624,33 @@ async def _main(argv: list[str]) -> int:
         print("usage: python -m src.ingestion.library run|recover <job_id>", file=sys.stderr)
         return 2
     command, job_id = argv
+    from src.database.locks import KnowledgeLockBusy, knowledge_write_lock
+
     if command == "recover":
-        await rollback_job(job_id, error="Tiến trình xử lý bị ngắt giữa chừng")
+        # Khóa nhả tự động khi tiến trình cũ chết, nên thường lấy được ngay. Nếu CLI đang giữ
+        # khóa thì để job nguyên trạng, lần khởi động sau sẽ khôi phục.
+        async with knowledge_write_lock():
+            await rollback_job(job_id, error="Tiến trình xử lý bị ngắt giữa chừng")
         return 0
-    job = await run_job(job_id)
+    started = False
+    try:
+        async with knowledge_write_lock():
+            started = True
+            job = await run_job(job_id)
+    except Exception as exc:
+        if started:
+            raise
+        # Chưa đụng gì vào kho (khóa bận hoặc không kết nối được PostgreSQL): đánh dấu job
+        # thất bại để trang quản trị không bị kẹt job "đang chờ" và cho tạo job mới.
+        message = str(exc) if isinstance(exc, KnowledgeLockBusy) else "Không lấy được khóa ghi kho"
+        _Job(job_id, LibraryPaths()).update(
+            status="failed",
+            stage="lock_unavailable",
+            message=message,
+            error=exc.__class__.__name__,
+            finished_at=_now(),
+        )
+        return 1
     if job.get("status") == "succeeded":
         try:
             keep = {str(job.get("build_id")), str(job.get("previous_build_id"))}

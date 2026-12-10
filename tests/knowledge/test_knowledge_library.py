@@ -343,3 +343,30 @@ async def test_prune_only_removes_old_admin_builds(paths, monkeypatch):
     assert sorted(deleted) == ["acne_entities__b2", "acne_knowledge__b2"]
     assert json.loads(paths.ledger.read_text(encoding="utf-8")) == ["b1", "b3"]
     assert (paths.build_archive / "b1.json").is_file()
+
+
+async def test_job_fails_cleanly_when_the_knowledge_write_lock_is_busy(paths, monkeypatch):
+    # CLI đang build giữ khóa: job quản trị không được chạm kho và không được kẹt "queued".
+    from contextlib import asynccontextmanager
+
+    from src.database import locks
+
+    @asynccontextmanager
+    async def busy_lock():
+        raise locks.KnowledgeLockBusy()
+        yield  # pragma: no cover
+
+    monkeypatch.setattr(locks, "knowledge_write_lock", busy_lock)
+    monkeypatch.setattr(library, "LibraryPaths", lambda: paths)
+    pipeline_calls = FakePipeline(monkeypatch, paths)
+    before = _snapshot(paths)
+    job = _add(paths)
+
+    assert await library._main(["run", job["id"]]) == 1
+
+    finished = library.load_job(job["id"], paths)
+    assert finished["status"] == "failed"
+    assert finished["message"] == locks.BUSY_MESSAGE
+    assert pipeline_calls.builds == [] and pipeline_calls.activations == []
+    assert library.active_job(paths) is None
+    assert _snapshot(paths)[:2] == before[:2]

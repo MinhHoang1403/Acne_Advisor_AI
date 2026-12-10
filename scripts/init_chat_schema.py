@@ -177,6 +177,26 @@ WHERE owner_user_id IS NULL
 """
 
 
+# Phản hồi 👍/👎 của tài khoản đăng nhập; xóa câu trả lời hoặc tài khoản thì xóa theo.
+CREATE_ANSWER_FEEDBACK = """
+CREATE TABLE IF NOT EXISTS answer_feedback (
+    message_id      TEXT        NOT NULL REFERENCES chat_messages(id) ON DELETE CASCADE,
+    user_id         TEXT        NOT NULL REFERENCES app_users(id) ON DELETE CASCADE,
+    request_id      TEXT        NOT NULL,
+    rating          SMALLINT    NOT NULL CHECK (rating IN (-1, 1)),
+    comment         TEXT        CHECK (comment IS NULL OR char_length(comment) <= 500),
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (message_id, user_id)
+);
+"""
+
+CREATE_INDEX_FEEDBACK_RATING = """
+CREATE INDEX IF NOT EXISTS idx_answer_feedback_rating_updated
+    ON answer_feedback (rating, updated_at DESC);
+"""
+
+
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
@@ -232,6 +252,10 @@ async def main(argv: list[str] | None = None) -> int:
             await conn.execute(text(CREATE_INDEX_SESSIONS_OWNER))
             await conn.execute(text(CREATE_INDEX_AUTH_SESSIONS_USER))
             logger.info("✓ Auth tables and chat ownership column ready.")
+
+            await conn.execute(text(CREATE_ANSWER_FEEDBACK))
+            await conn.execute(text(CREATE_INDEX_FEEDBACK_RATING))
+            logger.info("✓ answer_feedback ready.")
 
             if args.assign_legacy_to:
                 result = await conn.execute(

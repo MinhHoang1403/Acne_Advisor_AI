@@ -2355,6 +2355,84 @@ summary:focus-visible {
   border-color: #a7f3d0;
 }
 
+/* Đánh giá 👍/👎: nút nằm cùng hàng công cụ, ô ghi chú xuống dòng riêng. */
+.answer-feedback {
+  display: contents;
+}
+
+.answer-feedback-buttons {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.answer-feedback-btn {
+  padding: 2px 6px;
+}
+
+.answer-feedback-btn:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.answer-feedback-btn-active {
+  color: #111827;
+  background: #f3f4f6;
+  border-color: var(--border-subtle);
+}
+
+.answer-feedback-note {
+  margin-left: 4px;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.answer-feedback-error {
+  color: var(--danger);
+}
+
+.answer-feedback-form {
+  display: flex;
+  flex-basis: 100%;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 520px;
+  margin-top: 4px;
+}
+
+.answer-feedback-label {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.answer-feedback-input {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  resize: vertical;
+}
+
+.answer-feedback-input:focus-visible {
+  outline: 2px solid #9ca3af;
+  outline-offset: 1px;
+}
+
+.answer-feedback-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.answer-feedback-send {
+  border-color: var(--border-subtle);
+  color: #111827;
+}
+
 .answer-details-toggle {
   font-size: 11px;
   min-height: 24px;
@@ -3867,6 +3945,40 @@ summary:focus-visible {
 
 .admin-empty-row {
   padding: 18px 14px;
+}
+
+/* Danh sách câu trả lời bị 👎 trong trang quản trị. */
+.feedback-row {
+  align-items: flex-start;
+}
+
+.feedback-question {
+  margin: 0 0 4px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.feedback-answer {
+  display: -webkit-box;
+  margin: 0 0 6px;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.5;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+.feedback-comment {
+  margin: 0 0 6px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.feedback-request {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
 }
 
 .admin-toast {

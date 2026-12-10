@@ -155,7 +155,9 @@ và thêm email từng người thử vào *Test users*. Deploy rộng hơn cầ
 | `GET` | `/auth/google/login` | mọi người | Bắt đầu đăng nhập Google (`?claim_session=`). |
 | `GET` | `/auth/google/callback` | Google | Hoàn tất đăng nhập. |
 | `POST` | `/chat`, `/chat/stream` | khách (giới hạn) hoặc đã đăng nhập | Chat; khách không lưu DB. |
-| `GET/PATCH/DELETE` | `/chat/sessions...` | đã đăng nhập | Chỉ trên đoạn chat của chính mình. |
+| `GET/PATCH/DELETE` | `/chat/sessions...` | đã đăng nhập | Chỉ trên đoạn chat của chính mình. Danh sách message trả kèm `my_rating` của người gọi. |
+| `POST` | `/chat/feedback` | đã đăng nhập | 👍/👎 (`rating` 1 hoặc −1, ghi chú ≤ 500 ký tự) cho câu trả lời đã lưu của chính mình; câu của người khác trả 404, bấm lại thì ghi đè. Chỉ con số được gửi sang Langfuse (điểm `user_feedback`), ghi chú chỉ nằm trong PostgreSQL. |
+| `GET` | `/admin/feedback` | admin chính, admin phụ | 50 câu trả lời bị 👎 gần nhất: câu hỏi, trích câu trả lời, ghi chú, mã request; không kèm danh tính người đánh giá. |
 | `GET` | `/admin/users` | admin chính, admin phụ | Danh sách tài khoản kèm vai trò và số đoạn chat. |
 | `PUT` | `/admin/users/{id}/role` | admin chính | Bổ nhiệm (`admin`) hoặc gỡ (`user`) admin phụ. |
 | `DELETE` | `/admin/users/{id}` | admin chính, admin phụ | Xóa tài khoản thường cùng toàn bộ chat và phiên đăng nhập. |

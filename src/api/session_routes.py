@@ -6,6 +6,8 @@ cache dùng chung.
 """
 
 import json
+import logging
+import uuid
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -18,6 +20,8 @@ from src.api.chat_routes import _log_error_type
 from src.api.schemas import (
     ClearChatHistoryResponse,
     DeleteSessionResponse,
+    FeedbackRequest,
+    FeedbackResponse,
     HideResponse,
     MessageResponse,
     RenameRequest,
@@ -27,6 +31,7 @@ from src.api.schemas import (
 from src.auth.identity import Principal, require_user
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 
 def _session_not_found() -> HTTPException:
@@ -149,6 +154,7 @@ async def get_chat_messages(
 ):
     """Get messages for a specific chat session của chính người gọi."""
     from src.database.repositories import chat_history as repo
+    from src.database.repositories import feedback as feedback_repo
 
     db_session = await chat_routes._get_db_session()
     if db_session is None:
@@ -163,6 +169,11 @@ async def get_chat_messages(
                 limit=limit,
                 offset=offset,
             )
+            ratings = await feedback_repo.get_user_ratings(
+                db_session,
+                user_id=principal.require_user_id(),
+                message_ids=[m["id"] for m in messages or [] if m["role"] == "assistant"],
+            )
         if messages is None:
             raise _session_not_found()
 
@@ -174,6 +185,7 @@ async def get_chat_messages(
                 sources=_decode_json_field(m.get("sources")),
                 metadata=_decode_json_field(m.get("metadata")),
                 created_at=m["created_at"].isoformat() if hasattr(m.get("created_at"), "isoformat") else m.get("created_at"),
+                my_rating=ratings.get(m.get("id")),
             )
             for m in messages
         ]
@@ -184,6 +196,59 @@ async def get_chat_messages(
         raise HTTPException(status_code=500, detail="Failed to fetch messages.")
     finally:
         await db_session.close()
+
+
+@router.post("/chat/feedback", response_model=FeedbackResponse)
+async def submit_answer_feedback(body: FeedbackRequest, principal: Principal = Depends(require_user)):
+    """Ghi 👍/👎 (và ghi chú tùy chọn) cho một câu trả lời đã lưu của chính người gọi."""
+    from src.database.repositories import chat_history as repo
+    from src.database.repositories import feedback as feedback_repo
+
+    try:
+        request_id = str(uuid.UUID(body.request_id))
+    except ValueError:
+        raise _answer_not_found()
+    user_id = principal.require_user_id()
+    comment = (body.comment or "").strip() or None
+
+    db_session = await chat_routes._get_db_session()
+    if db_session is None:
+        raise HTTPException(status_code=503, detail="Database unavailable.")
+    try:
+        async with db_session.begin():
+            rows = await repo.get_request_messages(db_session, request_id)
+            answer = next((row for row in rows if row["role"] == "assistant"), None)
+            # Câu trả lời của tài khoản khác được báo như không tồn tại.
+            if answer is None or answer.get("owner_user_id") != user_id:
+                raise _answer_not_found()
+            await feedback_repo.upsert_feedback(
+                db_session,
+                message_id=answer["id"],
+                user_id=user_id,
+                request_id=request_id,
+                rating=body.rating,
+                comment=comment,
+            )
+    except HTTPException:
+        raise
+    except Exception as e:
+        _log_error_type("Error saving answer feedback:", e)
+        raise HTTPException(status_code=500, detail="Failed to save feedback.")
+    finally:
+        await db_session.close()
+
+    # Gắn điểm vào trace Langfuse của đúng request; chỉ gửi con số, không gửi ghi chú.
+    try:
+        from src.observability import submit_evaluation_score
+
+        submit_evaluation_score(request_id, "user_feedback", body.rating)
+    except Exception as exc:  # noqa: BLE001 - quan sát lỗi không làm hỏng việc ghi phản hồi.
+        logger.warning("Langfuse feedback score failed: error_type=%s", exc.__class__.__name__)
+    return FeedbackResponse(rating=body.rating)
+
+
+def _answer_not_found() -> HTTPException:
+    return HTTPException(status_code=404, detail={"code": "answer_not_found", "message": "Không tìm thấy câu trả lời."})
 
 
 def _decode_json_field(value: Any) -> Any:

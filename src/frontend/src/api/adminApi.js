@@ -38,6 +38,10 @@ export function deleteUser(userId) {
   return adminRequest(`/admin/users/${encodeURIComponent(userId)}`, { method: 'DELETE' });
 }
 
+export function fetchNegativeFeedback() {
+  return adminRequest('/admin/feedback');
+}
+
 export function fetchKnowledge() {
   return adminRequest('/admin/knowledge');
 }

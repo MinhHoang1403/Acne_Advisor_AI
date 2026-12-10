@@ -14,6 +14,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import sys
+import uuid
 from datetime import datetime
 from typing import Any, Literal, Optional
 
@@ -44,6 +45,14 @@ class AdminUser(BaseModel):
     chat_count: int = 0
     created_at: Optional[datetime] = None
     last_login_at: Optional[datetime] = None
+
+
+class NegativeFeedback(BaseModel):
+    request_id: str
+    question: Optional[str] = None
+    answer: str
+    comment: Optional[str] = None
+    updated_at: Optional[datetime] = None
 
 
 class RoleUpdateRequest(BaseModel):
@@ -93,6 +102,41 @@ async def list_users(_principal: Principal = Depends(require_admin)):
     # Admin chính luôn đứng đầu, rồi admin phụ, rồi tài khoản thường (giữ thứ tự đăng nhập gần nhất).
     rank = {"owner": 0, "admin": 1, "user": 2}
     return sorted(users, key=lambda user: rank[user.role])
+
+
+# Độ dài trích câu trả lời hiển thị trong bảng; câu đầy đủ vẫn nằm trong lịch sử chat.
+_ANSWER_EXCERPT_CHARS = 600
+
+
+@router.get("/feedback", response_model=list[NegativeFeedback])
+async def list_negative_feedback(_principal: Principal = Depends(require_admin)):
+    """Các câu trả lời bị 👎 gần nhất (không kèm danh tính người đánh giá)."""
+    from src.database.repositories import feedback as feedback_repo
+
+    db = await open_db_session()
+    try:
+        async with db.begin():
+            rows = await feedback_repo.list_recent_negative(db, limit=50)
+            # Câu hỏi là message "user" của cùng request, ID suy ra tất định từ request_id.
+            question_ids = {
+                row["request_id"]: str(uuid.uuid5(uuid.UUID(row["request_id"]), "user")) for row in rows
+            }
+            questions = await feedback_repo.get_message_contents(db, list(question_ids.values()))
+    except Exception as exc:
+        logger.warning("Admin feedback list failed: error_type=%s", exc.__class__.__name__)
+        raise _service_unavailable() from exc
+    finally:
+        await db.close()
+    return [
+        NegativeFeedback(
+            request_id=row["request_id"],
+            question=questions.get(question_ids[row["request_id"]]),
+            answer=row["answer"][:_ANSWER_EXCERPT_CHARS],
+            comment=row.get("comment"),
+            updated_at=row.get("updated_at"),
+        )
+        for row in rows
+    ]
 
 
 @router.put("/users/{user_id}/role", response_model=AdminUser)

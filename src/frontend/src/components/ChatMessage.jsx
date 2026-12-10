@@ -1,13 +1,15 @@
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { formatText } from '../utils/markdown.js';
+import AnswerFeedback from './AnswerFeedback.jsx';
 import {
   answerModelDisplayName,
+  feedbackRequestId,
   historySaveFailed,
   nonGeneratedResponseDetails,
   sourceDisplayLabels,
 } from '../utils/presentationMetadata.js';
 
-function ChatMessage({ msg }) {
+function ChatMessage({ msg, canRate = false }) {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const copyTimerRef = useRef(null);
@@ -18,6 +20,7 @@ function ChatMessage({ msg }) {
   const answerModelName = useMemo(() => answerModelDisplayName(data), [data]);
   const nonGeneratedDetails = useMemo(() => nonGeneratedResponseDetails(data), [data]);
   const historyNotSaved = historySaveFailed(data);
+  const ratingRequestId = canRate && !isUser && !msg.pendingRequest ? feedbackRequestId(data) : null;
   const formattedAssistantBody = useMemo(
     () => (isUser ? null : formatText(msg.content)),
     [isUser, msg.content],
@@ -86,6 +89,10 @@ function ChatMessage({ msg }) {
                     )}
                     <span>{copied ? 'Đã chép' : 'Sao chép'}</span>
                   </button>
+
+                  {ratingRequestId && (
+                    <AnswerFeedback key={ratingRequestId} requestId={ratingRequestId} initialRating={data?.my_rating ?? null} />
+                  )}
 
                   {data && hasAnswerDetails && (
                     <button

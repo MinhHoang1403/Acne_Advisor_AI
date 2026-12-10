@@ -22,6 +22,10 @@ TEST_SCHEMA = (
     "created_at TEXT, updated_at TEXT)",
     "CREATE TABLE guest_ip_usage (ip_hash TEXT NOT NULL, usage_day TEXT NOT NULL, "
     "question_count INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (ip_hash, usage_day))",
+    "CREATE TABLE answer_feedback (message_id TEXT NOT NULL REFERENCES chat_messages(id) ON DELETE CASCADE, "
+    "user_id TEXT NOT NULL, request_id TEXT NOT NULL, "
+    "rating INTEGER NOT NULL CHECK (rating IN (-1, 1)), comment TEXT, created_at TEXT DEFAULT (now()), "
+    "updated_at TEXT DEFAULT (now()), PRIMARY KEY (message_id, user_id))",
 )
 
 
@@ -31,6 +35,8 @@ async def create_test_database(path: str) -> tuple[AsyncEngine, async_sessionmak
     @event.listens_for(engine.sync_engine, "connect")
     def setup(connection, _record):
         connection.create_function("now", 0, lambda: datetime.now(timezone.utc).isoformat())
+        # Bật khóa ngoại để mô phỏng ON DELETE CASCADE của answer_feedback như PostgreSQL.
+        connection.execute("PRAGMA foreign_keys = ON")
 
     async with engine.begin() as connection:
         for statement in TEST_SCHEMA:

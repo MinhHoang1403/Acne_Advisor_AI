@@ -3,6 +3,7 @@ import test from 'node:test';
 
 import {
   answerModelDisplayName,
+  feedbackRequestId,
   historySaveFailed,
   nonGeneratedResponseDetails,
   sourceDisplayLabels,
@@ -149,4 +150,12 @@ test('history save warning only appears when backend reports a failed save', () 
   // Phản hồi cũ hoặc phát lại không có trường này thì không cảnh báo.
   assert.equal(historySaveFailed({ metadata: {} }), false);
   assert.equal(historySaveFailed(null), false);
+});
+
+test('feedback is offered only for saved answers that carry a request id', () => {
+  assert.equal(feedbackRequestId({ metadata: { request_id: 'r-1' } }), 'r-1');
+  assert.equal(feedbackRequestId({ metadata: { request_id: 'r-1', history_saved: true } }), 'r-1');
+  assert.equal(feedbackRequestId({ metadata: { request_id: 'r-1', history_saved: false } }), null);
+  assert.equal(feedbackRequestId({ metadata: {} }), null);
+  assert.equal(feedbackRequestId(null), null);
 });

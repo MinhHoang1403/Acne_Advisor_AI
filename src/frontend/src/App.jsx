@@ -313,6 +313,7 @@ export default function App() {
             sources: m.sources || [],
             metadata: m.metadata || {},
             source_metadata: m.metadata?.source_metadata || [],
+            my_rating: m.my_rating ?? null,
           } : undefined,
         }));
 
@@ -933,6 +934,7 @@ export default function App() {
         guestQuota={isGuest ? auth.guest : null}
         loginAvailable={auth.loginAvailable}
         onLogin={handleLogin}
+        canRateAnswers={Boolean(userId) && backendOnline}
       />
       <ConnectionStatus connectionState={resolveConnectionState(connectionStatus, backendOnline)} />
       {confirmRequest && (

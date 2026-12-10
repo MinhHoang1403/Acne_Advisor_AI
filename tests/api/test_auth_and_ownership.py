@@ -679,3 +679,72 @@ async def test_stream_logs_time_to_first_answer_token(auth_env, monkeypatch, cap
     no_delta = await guest.post("/chat/stream", json={"session_id": "ttft-2", "message": "Câu khác"})
     assert no_delta.status_code == 200
     assert any("first_answer_token_ms=none" in r.getMessage() for r in caplog.records)
+
+
+# --- Phản hồi 👍/👎 ---------------------------------------------------------------------
+
+async def test_answer_feedback_is_saved_overwritten_and_shown_only_to_its_owner(auth_env, monkeypatch):
+    import src.observability as observability
+
+    scores = []
+    monkeypatch.setattr(
+        observability, "submit_evaluation_score", lambda request_id, name, value: scores.append((request_id, name, value)) or True
+    )
+    alice, _ = await _signed_in(auth_env, "alice")
+    bob, _ = await _signed_in(auth_env, "bob")
+    request_id = str(uuid.uuid4())
+    assert (await alice.post("/chat", json={"session_id": "a-chat", "message": "Câu hỏi", "request_id": request_id})).status_code == 200
+
+    first = await alice.post("/chat/feedback", json={"request_id": request_id, "rating": 1})
+    assert first.status_code == 200 and first.json()["rating"] == 1
+    second = await alice.post(
+        "/chat/feedback", json={"request_id": request_id, "rating": -1, "comment": "  Thiếu liều dùng  "}
+    )
+    assert second.status_code == 200
+
+    messages = (await alice.get("/chat/sessions/a-chat/messages")).json()
+    assert [m.get("my_rating") for m in messages] == [None, -1]
+    # Chỉ con số đi sang Langfuse, gắn đúng request; ghi chú không bao giờ được gửi.
+    assert scores == [(request_id, "user_feedback", 1), (request_id, "user_feedback", -1)]
+
+    assert (await bob.post("/chat/feedback", json={"request_id": request_id, "rating": 1})).status_code == 404
+    unknown = await alice.post("/chat/feedback", json={"request_id": str(uuid.uuid4()), "rating": 1})
+    assert unknown.status_code == 404
+    assert (await alice.post("/chat/feedback", json={"request_id": "not-a-uuid", "rating": 1})).status_code == 404
+    guest = auth_env["new_client"]()
+    await start_guest(guest)
+    assert (await guest.post("/chat/feedback", json={"request_id": request_id, "rating": 1})).status_code in (401, 403)
+
+
+async def test_answer_feedback_validates_rating_and_comment_length(auth_env):
+    alice, _ = await _signed_in(auth_env, "alice")
+    request_id = str(uuid.uuid4())
+    await alice.post("/chat", json={"session_id": "a-chat", "message": "Câu hỏi", "request_id": request_id})
+
+    assert (await alice.post("/chat/feedback", json={"request_id": request_id, "rating": 0})).status_code == 422
+    assert (await alice.post("/chat/feedback", json={"request_id": request_id, "rating": 2})).status_code == 422
+    too_long = {"request_id": request_id, "rating": -1, "comment": "x" * 501}
+    assert (await alice.post("/chat/feedback", json=too_long)).status_code == 422
+
+
+async def test_deleting_a_chat_deletes_its_feedback_and_admin_sees_only_negative(auth_env):
+    from sqlalchemy import text
+
+    owner, _ = await _signed_in(auth_env, "owner")
+    alice, _ = await _signed_in(auth_env, "alice")
+    good, bad = str(uuid.uuid4()), str(uuid.uuid4())
+    await alice.post("/chat", json={"session_id": "keep", "message": "Câu tốt", "request_id": good})
+    await alice.post("/chat", json={"session_id": "drop", "message": "Câu kém", "request_id": bad})
+    await alice.post("/chat/feedback", json={"request_id": good, "rating": 1})
+    await alice.post("/chat/feedback", json={"request_id": bad, "rating": -1, "comment": "Sai nguồn"})
+
+    assert (await alice.get("/admin/feedback")).status_code == 403
+    listed = (await owner.get("/admin/feedback")).json()
+    assert [(item["question"], item["comment"]) for item in listed] == [("Câu kém", "Sai nguồn")]
+    assert "email" not in listed[0] and "user_id" not in listed[0]
+
+    assert (await alice.delete("/chat/sessions/drop")).status_code == 200
+    assert (await owner.get("/admin/feedback")).json() == []
+    async with auth_env["sessions"]() as db:
+        remaining = (await db.execute(text("SELECT request_id FROM answer_feedback"))).scalars().all()
+    assert remaining == [good]
