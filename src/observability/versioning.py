@@ -99,6 +99,7 @@ def build_pipeline_version_manifest(
         "graph_rag": {
             "enabled": graph_rag_enabled,
             "role": "candidate_expansion" if graph_rag_enabled else None,
+            "query_gate": "entity_anchors" if graph_rag_enabled else None,
             "ranking": "distinct_anchor_hits" if graph_rag_enabled else None,
         },
         "reranker": {
