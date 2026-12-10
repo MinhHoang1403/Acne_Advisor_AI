@@ -64,6 +64,33 @@ medical data and carry their sources in `data/taxonomy/clinical_graph_catalog.ya
 only steer retrieval and never enter the prompt as evidence. The channel is
 fail-open: timeout or Neo4j failure leaves Dense + BM25 evidence intact.
 
+## Retrieval Latency Measurements (2026-12-10)
+
+Measured with `evaluation/ablation.py` on both 80-case sets, stored query
+embeddings, single user, RTX GPU with 6 GB.
+
+- **Qdrant from the host**: Dense and BM25 each took about 285 ms. The cause was
+  name resolution, not Qdrant: on Windows `localhost` tries IPv6 `::1` first and
+  the Docker port is not bound there, adding about 260 ms per call; `127.0.0.1`
+  takes 11-15 ms. The backend container uses `qdrant:6333` and was never
+  affected; host-side `.env` / `.env.example` now use `127.0.0.1`.
+- **Reranker candidate pool** (`RETRIEVAL_CANDIDATE_LIMIT`, candidates per
+  channel): kept at 16. Smaller pools were faster and better on the development
+  set (10 per channel: 13 cases better, 1 worse, p50 1348 → 958 ms) but lowered
+  Recall@Pack on the official set (0.9125 → 0.8875 at 12, 0.8625 at 10 and 8), so
+  the two sets disagree and the change was not adopted.
+- **Cross-encoder `max_length`**: no cap. Query+passage pairs are at most 736
+  tokens (p99 638); a 512 cap, as in the model card examples, truncates 15% of
+  chunks and was worse on the development set (3 better, 4 worse). The
+  sentence-transformers `CrossEncoder` already sorts pairs by length before
+  batching, so padding waste is small.
+- **Redis cache for query embeddings**: not added. The backend runs one worker
+  with an in-process LRU of 256 query embeddings, and repeated questions are
+  answered from the exact answer cache before retrieval; a shared cache would
+  only help after a restart.
+- **Reranker queueing**: `reranker_queue_ms` stayed near 0.1 ms with one user,
+  so a separate inference server with a Redis lock is not justified yet.
+
 ## Reciprocal Rank Fusion
 
 Dense and BM25 are fused only by rank in `src/retrieval/rrf.py`:
