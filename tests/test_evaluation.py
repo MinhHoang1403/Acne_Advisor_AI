@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 import pytest
 
 from evaluation.ablation import _by_category, _stage_p50, ablation_queries, compare_rows, ir_metrics
@@ -274,3 +276,32 @@ def test_ablation_groups_metrics_by_category_and_stage() -> None:
     stages = _stage_p50(rows)
     assert stages["reranker_ms"] == 200.0
     assert stages["graph_ms"] is None
+
+
+def test_ablation_reuses_frozen_query_embeddings(tmp_path, monkeypatch) -> None:
+    import src.database.vector_store as vector_store
+    import src.integrations.google_genai as google_genai
+    from evaluation.ablation import prewarm_embeddings
+
+    calls: list[list[str]] = []
+
+    def fake_embed(texts, **kwargs):
+        calls.append(list(texts))
+        return [[float(len(text))] * kwargs["expected_dimensions"] for text in texts]
+
+    monkeypatch.setattr(google_genai, "embed_texts_sync", fake_embed)
+    monkeypatch.setattr(vector_store, "_QUERY_EMBEDDING_CACHE", {})
+    frozen = tmp_path / "frozen.json"
+
+    assert prewarm_embeddings(["mụn trứng cá", "isotretinoin"], frozen_path=frozen) == 1
+    first_cache = dict(vector_store._QUERY_EMBEDDING_CACHE)
+
+    # Lần đo sau dùng lại đúng vector đã lưu, không gọi Gemini lần nào.
+    monkeypatch.setattr(vector_store, "_QUERY_EMBEDDING_CACHE", {})
+    assert prewarm_embeddings(["isotretinoin", "mụn trứng cá"], frozen_path=frozen) == 0
+    assert vector_store._QUERY_EMBEDDING_CACHE == first_cache
+    assert len(calls) == 1
+
+    # Truy vấn mới được nhúng thêm và ghi bổ sung vào tệp.
+    assert prewarm_embeddings(["adapalene"], frozen_path=frozen) == 1
+    assert len(json.loads(frozen.read_text(encoding="utf-8"))["vectors"]) == 3

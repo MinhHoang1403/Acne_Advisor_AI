@@ -14,8 +14,11 @@ xuất để biết thay đổi nào tốn thời gian ở đâu.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import math
 import os
+from pathlib import Path
 import statistics
 import time
 from typing import Any
@@ -53,6 +56,11 @@ STAGE_TIMINGS = (
     "retrieval_total_ms",
 )
 CONTEXT_MAX_ITEMS = 9
+# Embedding của Gemini không tất định: cùng một câu, hai lần gọi có thể lệch (đo được cosine
+# 0,998), đủ làm đổi thứ tự kênh dense và làm ablation dao động giữa các lần chạy. Vì vậy
+# vector truy vấn được lưu lại và dùng lại, để mọi lần đo so sánh trên cùng đầu vào.
+# Tệp nằm trong data/cache/ (không đưa lên Git); xóa tệp là đo lại với embedding mới.
+QUERY_EMBEDDING_CACHE_PATH = Path(__file__).resolve().parents[1] / "data" / "cache" / "ablation_query_embeddings.json"
 
 
 def ir_metrics(ranked_ids: list[str], gold_ids: list[str]) -> dict[str, Any]:
@@ -83,8 +91,32 @@ def ablation_queries(cases: list[EvaluationCase], records: list[dict[str, Any]] 
     return {case.case_id: by_case.get(case.case_id) or case.judge_question for case in cases}
 
 
-def prewarm_embeddings(queries: list[str], batch_size: int = 40) -> int:
-    """Nhúng theo lô mọi truy vấn vào cache của tiến trình; ba cấu hình dùng chung vector."""
+def _load_frozen_embeddings(path: Path, model: str, dims: int) -> dict[str, list[float]]:
+    if not path.exists():
+        return {}
+    stored = json.loads(path.read_text(encoding="utf-8"))
+    if stored.get("model") != model or stored.get("dimensions") != dims:
+        raise ValueError(
+            f"{path.name} được tạo với {stored.get('model')}/{stored.get('dimensions')}, "
+            f"khác cấu hình hiện tại {model}/{dims}: xóa tệp để đo lại."
+        )
+    return stored["vectors"]
+
+
+def _file_sha256(path: Path) -> str | None:
+    return hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else None
+
+
+def prewarm_embeddings(
+    queries: list[str],
+    batch_size: int = 40,
+    frozen_path: Path | None = QUERY_EMBEDDING_CACHE_PATH,
+) -> int:
+    """Nạp vector truy vấn vào cache của tiến trình; mọi cấu hình dùng chung vector.
+
+    Vector đã lưu ở ``frozen_path`` được dùng lại; chỉ truy vấn chưa có mới gọi Gemini, rồi
+    được ghi thêm vào tệp. Trả về số lượt gọi embedding.
+    """
 
     import src.database.vector_store as vector_store
     from src.ingestion.embedding import active_query_embedding_text
@@ -92,10 +124,14 @@ def prewarm_embeddings(queries: list[str], batch_size: int = 40) -> int:
 
     model = os.getenv("EMBEDDING_MODEL", vector_store.EMBEDDING_MODEL)
     dims = vector_store.EMBEDDING_DIMENSIONS
+    frozen = _load_frozen_embeddings(frozen_path, model, dims) if frozen_path else {}
     pending = []
     for query in dict.fromkeys(" ".join(q.split()) for q in queries):
         key = (model, dims, active_query_embedding_text(query))
-        if key not in vector_store._QUERY_EMBEDDING_CACHE:
+        if key[2] in frozen:
+            with vector_store._QUERY_EMBEDDING_CACHE_LOCK:
+                vector_store._QUERY_EMBEDDING_CACHE[key] = list(frozen[key[2]])
+        elif key not in vector_store._QUERY_EMBEDDING_CACHE:
             pending.append(key)
     calls = 0
     for start in range(0, len(pending), batch_size):
@@ -112,6 +148,13 @@ def prewarm_embeddings(queries: list[str], batch_size: int = 40) -> int:
         with vector_store._QUERY_EMBEDDING_CACHE_LOCK:
             for key, vector in zip(batch, vectors, strict=True):
                 vector_store._QUERY_EMBEDDING_CACHE[key] = list(vector)
+                frozen[key[2]] = [float(value) for value in vector]
+    if frozen_path and calls:
+        frozen_path.parent.mkdir(parents=True, exist_ok=True)
+        frozen_path.write_text(
+            json.dumps({"model": model, "dimensions": dims, "vectors": frozen}, ensure_ascii=False),
+            encoding="utf-8",
+        )
     return calls
 
 
@@ -269,6 +312,8 @@ async def run_ablation(
         # Ca agent không truy hồi (từ chối ngay) quay về câu hỏi độc lập của bộ ca.
         "agent_query_cases": sum(c.case_id in agent_queries for c in answer_cases),
         "embedding_batch_calls": embed_calls,
+        # Mã băm tệp vector truy vấn đã dùng: hai lần đo chỉ so được với nhau khi trùng mã này.
+        "frozen_embeddings_sha256": _file_sha256(QUERY_EMBEDDING_CACHE_PATH),
         "configs": configs,
         "comparisons": comparisons,
     }
