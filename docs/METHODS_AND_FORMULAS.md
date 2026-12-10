@@ -67,7 +67,7 @@ fail-open: timeout or Neo4j failure leaves Dense + BM25 evidence intact.
 ## Retrieval Latency Measurements (2026-12-10)
 
 Measured with `evaluation/ablation.py` on both 80-case sets, stored query
-embeddings, single user, RTX GPU with 6 GB.
+embeddings, single user, local GPU with 6 GB.
 
 - **Qdrant from the host**: Dense and BM25 each took about 285 ms. The cause was
   name resolution, not Qdrant: on Windows `localhost` tries IPv6 `::1` first and
