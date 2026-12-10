@@ -56,7 +56,8 @@
 | C1 | Đo `avg_len` BM25 thật từ kho | BM25 chuẩn hóa độ dài đúng | Nhỏ (code) + build lại kho | **Có** (build lại kho) |
 | C2 | Làm sạch nhãn `column_1` trong dữ liệu bảng | Bớt nhiễu cho BM25 và embedding | Vừa + build lại kho | **Có** (tốn ít quota embedding) |
 | D1 | Thử cắt đuôi ngữ cảnh theo điểm reranker | Giảm token sinh (~3.200 token/câu) | Thử nghiệm offline | Chỉ áp dụng nếu số đo tốt |
-| D2 | Thử `pymupdf4llm` cho PDF tải lên khi không có LlamaParse | Giữ bảng và tiêu đề | Thử nghiệm | Cần xem giấy phép AGPL |
+| ~~D2~~ | ~~Thử `pymupdf4llm` cho PDF tải lên~~ | **Hủy 10/12/2026**: backend đã dùng LlamaParse cho PDF tải lên | — | — |
+| A5 | Đồng bộ khóa phụ thuộc của image với `requirements.txt` | Image chạy đúng phiên bản CI đã kiểm thử | Nhỏ | Báo trước khi restart |
 | E1 | Nút 👍/👎 cho câu trả lời (PostgreSQL + điểm Langfuse) | Có tín hiệu chất lượng từ người dùng thật | Vừa | Báo trước khi restart |
 | E3 | Khóa build/kích hoạt kho bằng `pg_try_advisory_lock` | Chặn CLI và trang quản trị ghi kho chồng nhau | Nhỏ | Không |
 
@@ -277,6 +278,13 @@ Có thể gộp chung một PR `feat/ops-hardening`.
 - **Kiểm chứng:** `ruff`, `pytest`; chạy `scripts/init_schema.py` trên DB thử, thấy đủ bảng chat/auth.
 - **Rủi ro:** Thấp.
 
+#### A5. Đồng bộ khóa phụ thuộc của image với `requirements.txt`
+
+- **Vấn đề (phát hiện ngày 10/12/2026):** `requirements-runtime.txt` (khóa cho image Docker) cũ hơn `requirements.txt` (khóa CI dùng để chạy test). Ví dụ: image chạy `langgraph` 1.2.9 và `langchain-core` 1.4.9, còn CI kiểm thử với 1.2.24 và 1.8.4. Như vậy phiên bản chạy thật trên site chưa phải bản đã qua test.
+- **Giải pháp:** Tạo lại `requirements-runtime.txt` bằng đúng lệnh ghi ở đầu file (`uv pip compile pyproject.toml -c requirements.txt …`), rồi rebuild image. Lệnh này cũng sẽ thêm các extra của `uvicorn[standard]` (`uvloop`, `httptools`, `watchfiles`) mà image hiện chưa có. Cần xem đổi event loop sang `uvloop` có ổn với SSE không; nếu không thì đổi pyproject thành `uvicorn` thường.
+- **Kiểm chứng:** CI xanh; rebuild, kiểm tra `/ready`, `/health`; gửi vài câu chat thật kiểm tra stream.
+- **Rủi ro:** Đổi phiên bản LangGraph/LangChain trong môi trường chạy thật nên phải theo dõi log sau restart. Có ảnh `:fallback` để lùi lại.
+
 #### A4. Cho người dùng biết khi lịch sử chat không lưu được
 
 - **Vấn đề:** Khi lưu lỗi, người dùng vẫn thấy câu trả lời nhưng tải lại trang thì mất, không có thông báo.
@@ -437,13 +445,11 @@ Gộp C1 + C2 vào **một** lần build lại để chỉ phải đánh giá m�
 - **Tiêu chí áp dụng:** Recall@Pack trên **cả** `official` và `dev` không giảm, đồng thời số ký tự giảm ≥ 20%. Nếu hai bộ mâu thuẫn (như lần thử giảm ứng viên ở GĐ4) thì **không áp dụng**.
 - **File (nếu áp dụng):** `src/retrieval/service.py`, `src/retrieval/context_packer.py`.
 
-#### D2. `pymupdf4llm` cho PDF tải lên khi không có LlamaParse
+#### D2. `pymupdf4llm` cho PDF tải lên — **Hủy ngày 10/12/2026**
 
-- **Ý tưởng:** Thay pypdf bằng `pymupdf4llm.to_markdown` để giữ bảng dạng Markdown và tiêu đề `#` [S7].
-- **Điều kiện trước:**
-  - PyMuPDF dùng **giấy phép AGPL-3.0** [S8]. Repo đang công khai nên tương thích, nhưng bạn cần đồng ý vì AGPL ràng buộc mọi bản triển khai qua mạng.
-  - Chỉ ảnh hưởng tài liệu admin tải lên khi không có khóa LlamaParse.
-- **Cách thử:** Lấy 3–5 PDF hướng dẫn có bảng, so đầu ra pypdf và pymupdf4llm bằng mắt và bằng số đoạn cắt ra.
+- Backend nay nhận `LLAMA_CLOUD_API_KEY` từ `.env` (`docker-compose.yml`), nên PDF tải lên ở trang quản trị đã đi qua LlamaParse và giữ được bảng, tiêu đề. `pypdf` chỉ còn là đường dự phòng khi trống khóa.
+- Không cần thêm thư viện AGPL.
+- **Việc theo dõi:** gói `llama-parse` 0.6.94 đã báo *deprecated* và khuyên chuyển sang SDK `llama-cloud` mới. Hiện vẫn chạy được. Khi chuyển, phải đổi `PARSER_CONTRACT_ID` (`src/ingestion/parser.py:26`) và thử parse lại vài PDF mẫu trước khi dùng.
 
 ---
 
@@ -473,7 +479,7 @@ Gộp C1 + C2 vào **một** lần build lại để chỉ phải đánh giá m�
 
 | Bước | PR / nhánh | Nội dung | Đổi hành vi trả lời? | Cần bạn duyệt |
 | ---: | --- | --- | --- | --- |
-| 1 | `feat/ops-hardening` | A1, A3, A4 | Không | Không. Có rebuild backend nên sẽ báo trước khi restart |
+| 1 | `feat/ops-hardening` | A1, A3, A4, A5 | Không | Không. Có rebuild backend nên sẽ báo trước khi restart |
 | 2 | `feat/chat-rate-limit` | A2 | Không | Báo trước khi restart frontend |
 | 3 | `feat/answer-feedback-and-kb-lock` | E1 (👍/👎) + E3 (khóa advisory) | Không | Báo trước khi restart backend và frontend |
 | 4 | `feat/partial-abstention-contract` | B2 (chỉ đụng bộ chấm, chấm lại offline) | Không | Không |
@@ -481,7 +487,6 @@ Gộp C1 + C2 vào **một** lần build lại để chỉ phải đánh giá m�
 | 6 | `feat/bm25-measured-avg-len` + làm sạch bảng | C1 + C2, một lần build kho ứng viên, ánh xạ mã đáp án, ablation | **Có** | **Có**: build lại kho + embedding ~289 đoạn |
 | 7 | (thử nghiệm) | D1: thêm cấu hình cắt đuôi vào ablation; chỉ áp dụng nếu đạt tiêu chí | Có (nếu áp dụng) | Không |
 | 8 | — | **Đánh giá đầy đủ MỘT lần** cho toàn bộ bước 5–7 | — | **Có**: tốn quota Gemini + Judge NVIDIA |
-| 9 | (thử nghiệm) | D2: `pymupdf4llm`, độc lập với đường trả lời | Không | Đồng ý giấy phép AGPL |
 
 Vì sao theo thứ tự này:
 - A trước vì nhanh, không đổi đường trả lời và bảo vệ ngay site công khai.
@@ -489,7 +494,6 @@ Vì sao theo thứ tự này:
 - B2 trước B1 để bộ chấm đã đúng khi đo hiệu quả của B1.
 - C sau B vì phải build lại kho, và nên gộp mọi thay đổi dữ liệu vào một lần build.
 - D1 đứng trước lần đánh giá để chỉ phải đánh giá một lần.
-- D2 không ảnh hưởng kho chính nên để cuối.
 
 ### 6.2 Danh sách cần bạn xác nhận khi tới bước tương ứng
 
@@ -497,7 +501,6 @@ Vì sao theo thứ tự này:
 2. Embedding một lô nhỏ cho các câu hỏi ngoài kho mới thêm (bước 5).
 3. Build lại và kích hoạt kho mới, kèm embedding lại ~289 đoạn (bước 6). Build cũ được giữ làm đường lùi.
 4. Lần đánh giá đầy đủ duy nhất (bước 8).
-5. Giấy phép AGPL nếu làm D2 (bước 9).
 
 ### 6.3 Định nghĩa "xong" cho toàn kế hoạch
 

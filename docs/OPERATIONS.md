@@ -317,7 +317,7 @@ tại và build ngay trước trong số build do trang quản trị tạo (`dat
 build không có trong sổ, như build đã dùng cho đánh giá chính thức, không bao giờ bị xóa.
 
 Định dạng: PDF (LlamaParse nếu có `LLAMA_CLOUD_API_KEY`, nếu không đọc cục bộ bằng
-`pypdf`), DOCX (`python-docx`, giữ heading/danh sách/bảng), TXT/Markdown, JSON (cùng cấu
+`pypdf`; container backend nhận khóa từ `.env`, mỗi PDF tải lên tốn credit LlamaParse theo số trang), DOCX (`python-docx`, giữ heading/danh sách/bảng), TXT/Markdown, JSON (cùng cấu
 trúc với gói dữ liệu chuẩn). Tối đa 25 MB/tệp. Docker gắn `./data` và `./sample_data` vào
 backend để kho mới còn sau khi rebuild image.
 
