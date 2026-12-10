@@ -91,7 +91,7 @@ def ablation_queries(cases: list[EvaluationCase], records: list[dict[str, Any]] 
     return {case.case_id: by_case.get(case.case_id) or case.judge_question for case in cases}
 
 
-def _load_frozen_embeddings(path: Path, model: str, dims: int) -> dict[str, list[float]]:
+def _load_stored_embeddings(path: Path, model: str, dims: int) -> dict[str, list[float]]:
     if not path.exists():
         return {}
     stored = json.loads(path.read_text(encoding="utf-8"))
@@ -110,11 +110,11 @@ def _file_sha256(path: Path) -> str | None:
 def prewarm_embeddings(
     queries: list[str],
     batch_size: int = 40,
-    frozen_path: Path | None = QUERY_EMBEDDING_CACHE_PATH,
+    stored_path: Path | None = QUERY_EMBEDDING_CACHE_PATH,
 ) -> int:
     """Nạp vector truy vấn vào cache của tiến trình; mọi cấu hình dùng chung vector.
 
-    Vector đã lưu ở ``frozen_path`` được dùng lại; chỉ truy vấn chưa có mới gọi Gemini, rồi
+    Vector đã lưu ở ``stored_path`` được dùng lại; chỉ truy vấn chưa có mới gọi Gemini, rồi
     được ghi thêm vào tệp. Trả về số lượt gọi embedding.
     """
 
@@ -124,13 +124,13 @@ def prewarm_embeddings(
 
     model = os.getenv("EMBEDDING_MODEL", vector_store.EMBEDDING_MODEL)
     dims = vector_store.EMBEDDING_DIMENSIONS
-    frozen = _load_frozen_embeddings(frozen_path, model, dims) if frozen_path else {}
+    stored = _load_stored_embeddings(stored_path, model, dims) if stored_path else {}
     pending = []
     for query in dict.fromkeys(" ".join(q.split()) for q in queries):
         key = (model, dims, active_query_embedding_text(query))
-        if key[2] in frozen:
+        if key[2] in stored:
             with vector_store._QUERY_EMBEDDING_CACHE_LOCK:
-                vector_store._QUERY_EMBEDDING_CACHE[key] = list(frozen[key[2]])
+                vector_store._QUERY_EMBEDDING_CACHE[key] = list(stored[key[2]])
         elif key not in vector_store._QUERY_EMBEDDING_CACHE:
             pending.append(key)
     calls = 0
@@ -148,11 +148,11 @@ def prewarm_embeddings(
         with vector_store._QUERY_EMBEDDING_CACHE_LOCK:
             for key, vector in zip(batch, vectors, strict=True):
                 vector_store._QUERY_EMBEDDING_CACHE[key] = list(vector)
-                frozen[key[2]] = [float(value) for value in vector]
-    if frozen_path and calls:
-        frozen_path.parent.mkdir(parents=True, exist_ok=True)
-        frozen_path.write_text(
-            json.dumps({"model": model, "dimensions": dims, "vectors": frozen}, ensure_ascii=False),
+                stored[key[2]] = [float(value) for value in vector]
+    if stored_path and calls:
+        stored_path.parent.mkdir(parents=True, exist_ok=True)
+        stored_path.write_text(
+            json.dumps({"model": model, "dimensions": dims, "vectors": stored}, ensure_ascii=False),
             encoding="utf-8",
         )
     return calls
@@ -313,7 +313,7 @@ async def run_ablation(
         "agent_query_cases": sum(c.case_id in agent_queries for c in answer_cases),
         "embedding_batch_calls": embed_calls,
         # Mã băm tệp vector truy vấn đã dùng: hai lần đo chỉ so được với nhau khi trùng mã này.
-        "frozen_embeddings_sha256": _file_sha256(QUERY_EMBEDDING_CACHE_PATH),
+        "query_embeddings_sha256": _file_sha256(QUERY_EMBEDDING_CACHE_PATH),
         "configs": configs,
         "comparisons": comparisons,
     }

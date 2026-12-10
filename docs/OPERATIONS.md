@@ -303,7 +303,10 @@ tiến trình con `python -m src.ingestion.library run <job_id>` để không ch
 3. `build_knowledge` ghi **candidate manifest trong thư mục job**, nên runtime vẫn phục vụ
    kho cũ suốt quá trình build. Chỉ đoạn mới tốn quota embedding (cache theo nội dung).
 4. `activate_knowledge(retained_build_manifest=...)`: kho cũ còn nguyên collection nên là
-   đường lùi; sau đó `finalize_knowledge_activation` kiểm tra lại kho live.
+   đường lùi. Bước này cũng ghi lại đồ thị Neo4j theo build mới (thực thể và đồ thị từ
+   vựng của mọi đoạn, kể cả đoạn của tài liệu vừa nạp) trước khi chuyển alias Qdrant, nên
+   kênh Graph luôn cùng build với Dense/BM25; khôi phục build cũ cũng ghi lại đồ thị của
+   nó. Sau đó `finalize_knowledge_activation` kiểm tra lại kho live.
 5. Chỉ khi mọi bước qua mới ghi đè manifest live (ghi nguyên tử).
 
 Lỗi ở bất kỳ bước nào → khôi phục source manifest, gỡ tệp vừa chép và kích hoạt lại build cũ

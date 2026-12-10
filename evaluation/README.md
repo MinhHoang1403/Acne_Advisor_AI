@@ -66,7 +66,11 @@ có `GOOGLE_API_KEY` (System LLM và embeddings) và `NVIDIA_API_KEY` (Judge). C
    làm ablation dao động khoảng 20 ca giữa các lần chạy. Vì vậy vector truy vấn được lưu ở
    `data/cache/ablation_query_embeddings.json` (không đưa lên Git) và dùng lại; với tệp này,
    hai lần chạy cho kết quả giống hệt nhau, kể cả reranker. Mã băm của tệp ghi trong
-   `frozen_embeddings_sha256`: chỉ so hai kết quả có cùng mã băm. Xóa tệp là đo lại từ đầu.
+   `query_embeddings_sha256`: chỉ so hai kết quả có cùng mã băm. Xóa tệp là đo lại từ đầu.
+   Phía Qdrant vẫn có thể lệch rất nhỏ giữa các ngày: ngày 2026-12-10 hai ca official
+   (TRT-05, TRT-06) đổi thứ tự trong khi embedding và mã không đổi (Dense lúc đó đã khớp
+   tìm kiếm chính xác, nên nghi do thống kê BM25 của Qdrant sau khi gộp segment). Khi so
+   một thay đổi, luôn đo lại số gốc cùng ngày thay vì so với tệp cũ.
 
 Mọi trung bình kèm CI95 bootstrap percentile (Efron & Tibshirani, 1993; 2.000 lần, seed `20261130`).
 
