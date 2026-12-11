@@ -378,3 +378,23 @@ def test_gate_context_selection_rules_and_entity_repair() -> None:
     assert [i["id"] for i in select_items("Tretinoin?", items, "rel_0.3")] == ["b", "a"]
     # Thiếu hoạt chất của câu hỏi thì bù đoạn theo điểm giảm dần tới khi đủ.
     assert [i["id"] for i in select_items("Tretinoin và adapalene?", items, "top_1")] == ["b", "a", "c"]
+
+
+def test_retrieval_context_texts_use_last_attempt_packing_order() -> None:
+    from evaluation.collect import retrieval_context_texts, retrieval_layer_ids
+
+    result = {
+        "retrieval_attempt_traces": [
+            {"packed_evidence": [{"item_id": "old"}]},
+            {"packed_evidence": [{"item_id": "b"}, {"item_id": "a"}, {"item_id": "b"}]},
+        ],
+        # Tầng sinh chỉ còn đoạn LLM chọn; tầng truy hồi phải giữ cả gói đã đóng.
+        "packed_context": {"items": [{"item_id": "a", "text": "A"}]},
+    }
+    assert retrieval_layer_ids(result) == ["b", "a"]
+    payloads = {"a": {"chunk_id": "a", "source_id": "s1", "text": "Đoạn A"},
+                "b": {"chunk_id": "b", "source_id": "s2", "text": "Đoạn B"}}
+    texts = retrieval_context_texts(result, fetch=lambda ids: {i: payloads[i] for i in ids})
+    assert [t.splitlines()[-1] for t in texts] == ["Đoạn B", "Đoạn A"]
+    assert texts[0].startswith("[Evidence 1 | source=s2 | chunk=b")
+    assert retrieval_context_texts({}, fetch=lambda ids: {}) == []

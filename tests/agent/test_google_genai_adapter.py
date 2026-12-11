@@ -91,14 +91,17 @@ async def test_generate_text_async_passes_native_response_schema() -> None:
 
 
 @pytest.mark.asyncio
-async def test_flash_lite_request_omits_deprecated_sampling_parameters() -> None:
+@pytest.mark.parametrize(
+    "model_name", ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.5-flash"]
+)
+async def test_gemini_3_requests_keep_default_temperature(model_name: str) -> None:
     capture: dict = {}
     client = _FakeClient(capture, SimpleNamespace(text="Xin chào"))
 
     text = await google_genai.generate_text_async(
         prompt="Nội dung hỏi",
         system_prompt="System instruction",
-        model_name="gemini-3.5-flash-lite",
+        model_name=model_name,
         temperature=0.3,
         request_timeout=3,
         client=client,

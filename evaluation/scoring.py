@@ -319,13 +319,17 @@ def _clean(value: Any) -> float | None:
 async def _score_metric(metric: Any, key: str, record: dict[str, Any], response: str) -> Any:
     question = record["judge_question"]
     contexts = record["retrieved_contexts"]
+    # Chỉ số của bộ truy hồi chấm trên tầng truy hồi (bản ghi cũ không có trường này thì giữ cách cũ).
+    retrieval_contexts = record.get("retrieval_contexts") or contexts
     reference = record["reference"]
     if key == "faithfulness":
         call = metric.ascore(user_input=question, response=response, retrieved_contexts=contexts)
     elif key == "answer_relevancy":
         call = metric.ascore(user_input=question, response=response)
     elif key in {"context_precision", "context_recall"}:
-        call = metric.ascore(user_input=question, reference=reference, retrieved_contexts=contexts)
+        call = metric.ascore(
+            user_input=question, reference=reference, retrieved_contexts=retrieval_contexts
+        )
     else:
         call = metric.ascore(user_input=question, response=response, reference=reference)
     return await asyncio.wait_for(call, timeout=METRIC_TIMEOUT_SECONDS)
@@ -336,7 +340,14 @@ def score_signature(record: dict[str, Any], judge_model: str | None) -> str:
 
     payload = {
         key: record.get(key)
-        for key in ("case_id", "judge_question", "reference", "response", "retrieved_contexts")
+        for key in (
+            "case_id",
+            "judge_question",
+            "reference",
+            "response",
+            "retrieved_contexts",
+            "retrieval_contexts",
+        )
     }
     payload["judge_model"] = judge_model
     encoded = json.dumps(payload, ensure_ascii=False, sort_keys=True).encode("utf-8")

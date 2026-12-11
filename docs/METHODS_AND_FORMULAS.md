@@ -26,8 +26,19 @@ and ASCII folding enabled, language `none`, no stemming, and no stopword list.
 ASCII folding was retained because the bounded accented/unaccented comparison
 preserved accented evidence visibility and improved unaccented parity; it is not
 claimed as a language-independent optimum. Here `avg_len=256` is
-a configured provider/index baseline. It is not asserted to be the measured true
-average of the current corpus. Neither the BM25 literature nor Qdrant provider
+the Qdrant default. Qdrant documents `avg_len` as the average number of words in
+the indexed field and suggests estimating it from the data; build
+`7f5511b8dda3979a5552` averages 127.9 words per chunk (median 62). Re-indexing
+only the BM25 vectors with `avg_len=128` (dense vectors copied, so no embedding
+calls; a control copy at 256 reproduced the live collection exactly) gave mixed
+results across two query sets: the 2026-12-10 run (step C1) lost one official
+case, while the 2026-12-11 run with the current agent queries gained one official
+case in the production `full` configuration (Recall@Pack 0.9000 → 0.9125, MRR
+0.5658 → 0.5737) but lost one development case in `dense_bm25`. The effect is
+within noise, so 256 is kept rather than rebuilding the evaluated knowledge
+base. The build identity hashes the BM25 contract name, not its parameters, so a
+test pins the parameters to `BM25_CONTRACT_ID`: any parameter change must rename
+the contract to produce a new build ID. Neither the BM25 literature nor Qdrant provider
 documentation proves these values optimal for Acne Advisor AI.
 
 For term `t`, document `d`, corpus size `N`, document frequency `n(t)`, document
@@ -181,9 +192,12 @@ the deterministic fallback order), deduplicates only by stable item identity,
 retains provenance, and enforces finite item/character budgets. The runtime
 defaults are 9 packed items and 10000 characters from an initial candidate pool
 of 16. The bounded packing study selected 9 items / 7000 characters; the later
-increase to 10000 characters has no recorded measurement and is under test by the
-`full_context_7000` ablation. These are resource policies, not relevance
-thresholds.
+increase to 10000 characters was measured on 2026-12-11 with the offline ablation
+(production `full` configuration, stored query embeddings): going back to 7000
+characters dropped the gold chunk from the packed context in 5 of 80 official
+cases (Recall@Pack 0.900 → 0.850) and 5 of 80 development cases (0.7875 → 0.725),
+while packing about 5.4 instead of 7 chunks. 10000 is therefore kept. These are
+resource policies, not relevance thresholds.
 Evidence is marked usable only when at least one packed item has both
 text and a source identifier. This is a deterministic presence/provenance check,
 not a semantic sufficiency or entailment claim. The exact bounded
@@ -433,7 +447,7 @@ overlap as optimal.
 | channel weights (Dense / BM25) | 1.0 / 1.0 | RRF paper default |
 | graph channel | adds candidates after the Dense/BM25 RRF list | no RRF weight; ordered by distinct direct anchors, then expansions |
 | retrieval candidates | default 16 | runtime resource policy |
-| context items/chars | defaults 9 / 10000 | items from the packing comparison; 10000 chars under ablation (study chose 7000) |
+| context items/chars | defaults 9 / 10000 | items from the packing comparison; 10000 chars measured against 7000 on 2026-12-11 (7000 loses 5 gold chunks per 80-case set) |
 | retrieval attempts | maximum 2 | bounded safety/latency policy |
 | decision evidence visibility | all normally packed items; compatibility path at most 8 contexts | runtime engineering policy |
 | agent action schema | 4 semantic actions | implemented research method + engineering contract |
@@ -495,7 +509,7 @@ nghĩa phương pháp đã tối ưu hoặc được xác nhận hiệu quả l�
 | Neo4j Graph channel | `src/retrieval/graph_retriever.py`, `src/knowledge/lexical_graph.py` | `neo4j_graphrag_vector_cypher_retriever`, `hipporag_2024` (mở rộng ứng viên rồi rerank) | `EMPIRICAL_PROJECT_DECISION` | Kênh fail-open thứ 3, chỉ thêm ứng viên cho reranker (ablation 2026-12-10); xếp theo số điểm neo khớp trực tiếp rồi số đường mở rộng, không dùng trọng số tự đặt. Truy vấn đo được khoảng 9-25 ms. |
 | Đóng gói sau rerank | `src/retrieval/rrf.py`, `src/retrieval/service.py` | `cormack_clarke_buettcher_rrf_2009`, `bge_reranker_v2_m3_model_card` (điểm không hiệu chỉnh) | `IMPLEMENTED_RESEARCH_METHOD` + `EMPIRICAL_PROJECT_DECISION` | Đóng gói theo RRF của thứ hạng cross-encoder và thứ hạng tầng truy hồi (k=60, trọng số bằng nhau). Bộ dev: MRR 0.542 -> 0.596, Recall@Pack 0.762 -> 0.825. Đã gỡ `NEXT_CHUNK`, sắp theo độ phủ điểm neo và lọc đuôi theo điểm rerank. |
 | Local cross-encoder | `src/retrieval/reranker.py`, `src/retrieval/service.py` | `bge_reranker_v2_m3_model_card`, `sentence_transformers_cross_encoder_api_2026`, `anthropic_contextual_retrieval_2024` | `OFFICIAL_PROVIDER_CONTRACT` + `ENGINEERING_POLICY` + `EMPIRICAL_PROJECT_DECISION` | Passage = tên tài liệu + mục + chunk (Recall@3 bộ dev 0.700 -> 0.713). API chính thức hỗ trợ `device`, `local_files_only` và `model_kwargs.torch_dtype`. Project dùng BF16 chỉ trên CUDA có hỗ trợ, full candidate union (benchmark đo ở batch 4; cấu hình hiện tại dùng batch 16, chưa đo lại) và fallback FP32 có telemetry trung thực. Model card/API không chứng minh chất lượng BF16 cho miền mụn. |
-| Whole-chunk packing | `src/retrieval/context_packer.py` | `lost_in_the_middle_2024` chỉ là related context | `EMPIRICAL_PROJECT_DECISION` | Giữ nguyên chunk và provenance, tối đa 9 item; nghiên cứu packing chọn 7000 ký tự nhưng runtime hiện dùng 10000 ký tự chưa có số đo (ablation `full_context_7000`). Không tuyên bố semantic sufficiency hoặc optimality. |
+| Whole-chunk packing | `src/retrieval/context_packer.py` | `lost_in_the_middle_2024` chỉ là related context | `EMPIRICAL_PROJECT_DECISION` | Giữ nguyên chunk và provenance, tối đa 9 item và 10000 ký tự; đo 11/12/2026: hạ về 7000 ký tự mất đoạn chuẩn ở 5/80 ca mỗi bộ. Không tuyên bố semantic sufficiency hoặc optimality. |
 | Bounded Agent actions | `src/agent/action_decision.py`, `src/agent/nodes/workflow.py` | `yao_react_2023`, `jiang_active_rag_2023`, `jeong_adaptive_rag_2024` | `ENGINEERING_POLICY` | Bốn action `retrieve/retry/generate/abstain`, tối đa hai lần retrieval. Project không tái hiện prompt, classifier hoặc strategy set của các paper. |
 | Purposeful evidence retry | `src/agent/action_decision.py`, `src/agent/nodes/workflow.py`, `src/retrieval/service.py` | `rewrite_retrieve_read_2023`, `conqrr_2022`, `itercqr_2024` là related literature; project empirical result `b6e1fd6` | `ENGINEERING_POLICY` | Một retry khi có evidence gap cụ thể; dùng targeted retry query cho acquisition và rerank trên full retained+acquired union, rồi dedupe/repack bounded. Fixed-input study cải thiện packed reviewed evidence từ 0/6 lên 1/6 mà không giảm per-case reviewed metric; không có dedicated query rewriter. |
 | Structure-aware chunking | `src/ingestion/chunking.py`, `src/ingestion/parser.py` | `wang_segmentation_2025` | `RELATED_LITERATURE` + `ENGINEERING_POLICY` | Block, list lead-in và table row; cap 2400 Unicode chars, overlap 0. Không triển khai PIC và không tuyên bố cap tối ưu. |
@@ -536,6 +550,12 @@ chính thức hoặc tuyên bố tối ưu phổ quát.
 | Adaptive-RAG | request-dependent retrieval strategy | Chỉ là context; không có complexity classifier. |
 | `question_decomposition_2025`, `subquestion_coverage_2025` | multi-part retrieval | Đã xem xét, hoãn; không có decomposition agent/framework. |
 | Lost in the Middle | context-position sensitivity | Context cho packing; không chứng minh budget 9/7000 tối ưu. |
+| LlamaIndex / Haystack (framework RAG) | thay tầng ingestion/truy hồi | Không chuyển (rà soát 11/12/2026). Hệ thống đã có đủ các khối các framework này cung cấp (hybrid Qdrant, RRF, cross-encoder, Agent LangGraph); thay framework không có bằng chứng tăng chất lượng mà phải đo lại toàn bộ. Chỉ giữ `llama-parse` cho PDF. |
+| ViRanker (reranker tiếng Việt trên BGE-M3, Apache-2.0) | thay `bge-reranker-v2-m3` | Không phù hợp: 883/965 đoạn của kho là tiếng Anh và truy vấn agent là song ngữ, trong khi ViRanker chỉ được huấn luyện cho tiếng Việt. |
+| Tách từ tiếng Việt (pyvi, underthesea) cho BM25 | tokenizer BM25 | Không áp dụng: kho chủ yếu tiếng Anh; chưa có nghiên cứu đo riêng tác động lên BM25. |
+| Provence / XProvence (lọc câu theo truy vấn, ICLR 2025) | rút gọn ngữ cảnh khi cổng bằng chứng mở | Chưa dùng: giấy phép phi thương mại (CC BY-NC); thí nghiệm chọn đoạn theo điểm reranker cho thấy chọn đoạn cần hiểu nội dung, nên nếu làm phải đo riêng. |
+| Qdrant full-text index có BM25 (tự tính độ dài trung bình) | thay sparse vector `qdrant/bm25` | Ghi nhận cho lần nâng Qdrant; Qdrant 1.19 ngừng hỗ trợ `language: none` của mô hình sparse hiện dùng. Chuyển đổi cần build lại kho và đo ablation. |
+| Contextual Retrieval đầy đủ (Anthropic, 2024: sinh ngữ cảnh bằng LLM cho từng đoạn trước khi embedding/BM25) | tăng recall truy hồi | Chỉ dùng phần tiêu đề/mục ở bước rerank; bản đầy đủ cần gọi LLM cho 965 đoạn và build lại kho. |
 
 MMR, GraphRAG, CRAG, Self-RAG, HyDE, extra reranker, decomposition agent và
 observability queue không được thêm. Chi tiết công thức nằm tại
@@ -650,6 +670,16 @@ clinical sources are deliberately separated.
   <https://proceedings.neurips.cc/paper_files/paper/2024/hash/27245589131d17368cccdfa990cbf16e-Abstract.html.>
   This supports the historical evaluator's fine-grained metrics, not clinical
   validation or automatic approval of disputed benchmark labels.
+- Google AI for Developers, *Gemini 3 developer guide* (Temperature) and *Long
+  context* (query placement). Verified 2026-12-11.
+  <https://ai.google.dev/gemini-api/docs/gemini-3>
+  <https://ai.google.dev/gemini-api/docs/long-context>
+  The first recommends keeping temperature at its default 1.0 for Gemini 3 models
+  because lower values may cause looping or degraded reasoning, so requests to any
+  `gemini-3*` model (primary and fallbacks) omit `temperature`. The second
+  recommends placing the query at the end of the prompt, after the documents, so
+  the generation prompt renders `<EVIDENCE>` before `<CURRENT_QUESTION>`. Neither
+  page measures answer quality on this corpus.
 - LlamaIndex, `llama-parse` 0.6.94 package contract. Verified 2026-08-14.
   <https://pypi.org/project/llama-parse/0.6.94/>
 

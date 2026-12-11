@@ -152,9 +152,10 @@ def _generation_config(
     kwargs: dict[str, Any] = {
         "http_options": _request_http_options(request_timeout),
     }
-    # Gemini 3.5 Flash-Lite deprecates sampling parameters and may reject them
-    # in future API generations. Older fallback models retain their contract.
-    if model_name != "gemini-3.5-flash-lite":
+    # Họ Gemini 3 (model chính và các model dự phòng 3.x): Google khuyến nghị giữ temperature
+    # mặc định 1.0; đặt thấp hơn có thể gây lặp hoặc giảm chất lượng suy luận (Gemini 3
+    # developer guide, mục Temperature). Chỉ model đời cũ hơn mới nhận temperature của caller.
+    if not model_name.startswith("gemini-3"):
         kwargs["temperature"] = temperature
     if system_prompt:
         kwargs["system_instruction"] = system_prompt

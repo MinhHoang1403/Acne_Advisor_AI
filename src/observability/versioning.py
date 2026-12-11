@@ -28,20 +28,21 @@ from src.retrieval.contracts import (
 from src.retrieval.graph_retriever import GRAPH_RAG_ENABLED_DEFAULT
 from src.retrieval.reranker import canonical_reranker_precision
 
-DEFAULT_ANSWER_CACHE_VERSION = "v10"
+DEFAULT_ANSWER_CACHE_VERSION = "v11"
 DEFAULT_ANSWER_FORMATTING_CONTRACT_VERSION = (
     "bounded_list_and_terminal_qualifier_formatting"
 )
 DEFAULT_SAFE_FALLBACK_FLOW_VERSION = "safe_fallback_flow_v5"
-DEFAULT_PROMPT_VERSION = "answer_first_focused_medical_prompt"
+DEFAULT_PROMPT_VERSION = "evidence_then_question_medical_prompt"
 DEFAULT_EVIDENCE_GROUNDING_VERSION = "evidence_grounded_runtime_v2"
 DEFAULT_SOURCE_NORMALIZATION_VERSION = "source_normalization_v2"
-LEGACY_ANSWER_CACHE_VERSIONS = {f"v{version}" for version in range(1, 10)}
+LEGACY_ANSWER_CACHE_VERSIONS = {f"v{version}" for version in range(1, 11)}
 LEGACY_ANSWER_FORMATTING_CONTRACT_VERSIONS = {
     f"answer_formatting_contract_v{version}" for version in range(1, 17)
 }
 LEGACY_PROMPT_VERSIONS = {f"medical_prompt_v{version}" for version in range(1, 7)} | {
-    "requested_scope_medical_prompt"
+    "requested_scope_medical_prompt",
+    "answer_first_focused_medical_prompt",
 }
 ARCHITECTURE_VERSION = "minimal_agentic_rag_v1"
 ARCHITECTURE_FROZEN = True
@@ -155,6 +156,8 @@ def build_pipeline_version_manifest(
             "LLM_FALLBACK_POLICY_VERSION", "llm_fallback_policy_v3"
         ),
         "google_genai_sdk_version": value("GOOGLE_GENAI_SDK_VERSION", "google_genai_sdk_v1"),
+        # Họ Gemini 3 giữ temperature mặc định của nhà cung cấp (src/integrations/google_genai.py).
+        "gemini_sampling_policy": "gemini3_provider_default_temperature",
         "google_model": value("GOOGLE_MODEL", "gemini-3.5-flash-lite")
         or "gemini-3.5-flash-lite",
         "google_fallback_models": _csv_list(

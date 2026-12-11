@@ -13,8 +13,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 # Ngân sách ký tự mặc định của context packer, dùng chung cho runtime, fingerprint và
-# ablation. Nghiên cứu packing nội bộ chọn 7000; giá trị 10000 đang được đo lại bằng
-# cấu hình ablation ``full_context_7000``.
+# ablation. Đo 11/12/2026 (ablation offline, cấu hình ``full``): hạ xuống 7000 làm mất đoạn
+# chuẩn khỏi gói ở 5/80 ca official (Recall@Pack 0,900 → 0,850) và 5/80 ca dev (0,7875 → 0,725).
 RETRIEVAL_CONTEXT_MAX_CHARS_DEFAULT = 10000
 
 
