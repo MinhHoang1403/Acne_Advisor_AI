@@ -136,6 +136,7 @@ def test_agent_result_extraction() -> None:
         "answer": "Trả lời",
         "agent_decision": {"action": "generate", "reason_code": "evidence_sufficient"},
         "agent_decision_history": [{}, {}],
+        "performance_timings": {"agent_decision_1": 800.0, "agent_decision_2": 900.0},
         "generation_invoked": True,
         "retrieval_attempt_traces": [
             {"acquisition_query": "acne isotretinoin", "packed_evidence": [{"item_id": "r1"}]}
@@ -144,6 +145,9 @@ def test_agent_result_extraction() -> None:
     }
     assert llm_call_count(result) == 3
     assert llm_call_count({"safety_decision": {"rule_id": "x"}}) == 0
+    # Cổng bằng chứng quyết định thay LLM ở lượt 2: chỉ còn 1 lượt quyết định + 1 lượt sinh.
+    gated = {**result, "performance_timings": {"agent_decision_1": 800.0}}
+    assert llm_call_count(gated) == 2
     assert context_ids(result) == (["r1", "g1"], ["g1"])
     assert first_acquisition_query(result) == "acne isotretinoin"
 
