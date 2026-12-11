@@ -582,6 +582,19 @@ Vì sao theo thứ tự này:
 - **Sửa cách đếm** trong `evaluation/collect.py::llm_call_count`: trước đây đếm mọi quyết định, kể cả quyết định tất định của cổng. Nay chỉ đếm lượt có ghi timing `agent_decision_N` (tức có gọi LLM). Trường `llm_calls` của lần chạy này được tính lại từ `timings_ms` đã lưu, không gọi lại API.
 - Ablation trong `evaluation/results/ablation.json` dùng truy vấn của lần collect này, nên không so trực tiếp với `evaluation/retrieval_baseline/` (vốn dùng truy vấn của lần collect cũ).
 
+**Phân tích sau đánh giá (11/12/2026).**
+
+- So từng ca (bootstrap 2.000 lần):
+  - chỉ Context Precision giảm có ý nghĩa thống kê: −0,050, CI95 [−0,099; −0,003];
+  - Faithfulness, Answer Relevancy, Answer Correctness đều có CI95 chứa 0. Bỏ riêng TRT-16 (từ chối do quyết định LLM dao động, tính 0 điểm) thì các chỉ số này không giảm.
+- Toàn bộ mức giảm Context Precision nằm ở 38 ca qua cổng: −0,125, CI95 [−0,19; −0,06].
+  - Nguyên nhân: các ca này mất bước LLM chọn đoạn hỗ trợ, nên nhận cả khoảng 7 đoạn thay vì 2–3.
+  - ID Recall của nhóm này tăng (0,947 → 0,974), nhưng ID Precision giảm (0,43 → 0,14) và token đầu vào tăng khoảng 60%.
+- Thử chọn đoạn tất định khi cổng mở (`python -m evaluation.evidence_gate_context_selection`, kết quả ở `evaluation/calibration/evidence_gate_context_selection.json`).
+  - Tiêu chí đặt trước: không mất đoạn chuẩn so với gửi toàn bộ, trên cả hai bộ. **Không quy tắc nào đạt.**
+  - Top-N theo điểm reranker mất 6–14 ca `official`. Lọc theo tỷ lệ với điểm cao nhất mất 1–7 ca. N đoạn đầu theo thứ tự đóng gói: `pack_6` giữ đủ ở `official` nhưng mất SYM-110 ở `dev`, và chỉ bớt khoảng 1 đoạn.
+  - Lý do: đoạn chuẩn thường không nằm trong nhóm điểm reranker cao nhất. Điểm reranker đủ tốt để biết "có bằng chứng mạnh" (dùng cho cổng), nhưng không đủ để thay LLM chọn đoạn nào là đoạn hỗ trợ.
+
 ---
 
 ## 7. Giải thích thuật ngữ

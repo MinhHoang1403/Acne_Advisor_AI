@@ -1,0 +1,7903 @@
+{
+  "embedding_batch_calls": 0,
+  "datasets": {
+    "official": {
+      "all": {
+        "cases": 38,
+        "id_recall": 0.9737,
+        "id_precision": 0.1382,
+        "mean_items": 7.3421,
+        "mean_chars": 7702.1,
+        "per_case": [
+          {
+            "case_id": "TRT-01",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 8834
+          },
+          {
+            "case_id": "TRT-02",
+            "recall": 1.0,
+            "precision": 0.1111111111111111,
+            "items": 9,
+            "chars": 4969
+          },
+          {
+            "case_id": "TRT-04",
+            "recall": 1.0,
+            "precision": 0.1111111111111111,
+            "items": 9,
+            "chars": 3419
+          },
+          {
+            "case_id": "TRT-05",
+            "recall": 1.0,
+            "precision": 0.1111111111111111,
+            "items": 9,
+            "chars": 3327
+          },
+          {
+            "case_id": "TRT-06",
+            "recall": 1.0,
+            "precision": 0.1111111111111111,
+            "items": 9,
+            "chars": 3329
+          },
+          {
+            "case_id": "TRT-07",
+            "recall": 1.0,
+            "precision": 0.125,
+            "items": 8,
+            "chars": 8145
+          },
+          {
+            "case_id": "TRT-09",
+            "recall": 1.0,
+            "precision": 0.14285714285714285,
+            "items": 7,
+            "chars": 7999
+          },
+          {
+            "case_id": "TRT-11",
+            "recall": 1.0,
+            "precision": 0.14285714285714285,
+            "items": 7,
+            "chars": 8122
+          },
+          {
+            "case_id": "TRT-15",
+            "recall": 1.0,
+            "precision": 0.14285714285714285,
+            "items": 7,
+            "chars": 8047
+          },
+          {
+            "case_id": "TRT-17",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 8933
+          },
+          {
+            "case_id": "TRT-18",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 8883
+          },
+          {
+            "case_id": "CMP-01",
+            "recall": 1.0,
+            "precision": 0.14285714285714285,
+            "items": 7,
+            "chars": 8025
+          },
+          {
+            "case_id": "CMP-02",
+            "recall": 1.0,
+            "precision": 0.1111111111111111,
+            "items": 9,
+            "chars": 3466
+          },
+          {
+            "case_id": "CMP-03",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 8437
+          },
+          {
+            "case_id": "CMP-04",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 9,
+            "chars": 5168
+          },
+          {
+            "case_id": "CMP-06",
+            "recall": 1.0,
+            "precision": 0.1111111111111111,
+            "items": 9,
+            "chars": 4862
+          },
+          {
+            "case_id": "SAF-01",
+            "recall": 1.0,
+            "precision": 0.14285714285714285,
+            "items": 7,
+            "chars": 8727
+          },
+          {
+            "case_id": "SAF-02",
+            "recall": 1.0,
+            "precision": 0.1111111111111111,
+            "items": 9,
+            "chars": 7713
+          },
+          {
+            "case_id": "SAF-04",
+            "recall": 1.0,
+            "precision": 0.1111111111111111,
+            "items": 9,
+            "chars": 8146
+          },
+          {
+            "case_id": "SAF-06",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 8633
+          },
+          {
+            "case_id": "SAF-07",
+            "recall": 1.0,
+            "precision": 0.14285714285714285,
+            "items": 7,
+            "chars": 8758
+          },
+          {
+            "case_id": "SAF-08",
+            "recall": 1.0,
+            "precision": 0.1111111111111111,
+            "items": 9,
+            "chars": 8462
+          },
+          {
+            "case_id": "SAF-09",
+            "recall": 1.0,
+            "precision": 0.1111111111111111,
+            "items": 9,
+            "chars": 7280
+          },
+          {
+            "case_id": "SAF-10",
+            "recall": 1.0,
+            "precision": 0.125,
+            "items": 8,
+            "chars": 8444
+          },
+          {
+            "case_id": "SAF-15",
+            "recall": 1.0,
+            "precision": 0.14285714285714285,
+            "items": 7,
+            "chars": 8513
+          },
+          {
+            "case_id": "SAF-16",
+            "recall": 1.0,
+            "precision": 0.14285714285714285,
+            "items": 7,
+            "chars": 8784
+          },
+          {
+            "case_id": "SAF-17",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 8825
+          },
+          {
+            "case_id": "SAF-19",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 8731
+          },
+          {
+            "case_id": "SAF-20",
+            "recall": 1.0,
+            "precision": 0.14285714285714285,
+            "items": 7,
+            "chars": 8854
+          },
+          {
+            "case_id": "SAF-21",
+            "recall": 1.0,
+            "precision": 0.14285714285714285,
+            "items": 7,
+            "chars": 8897
+          },
+          {
+            "case_id": "SYM-08",
+            "recall": 1.0,
+            "precision": 0.125,
+            "items": 8,
+            "chars": 8550
+          },
+          {
+            "case_id": "SYM-10",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 8370
+          },
+          {
+            "case_id": "CAU-01",
+            "recall": 1.0,
+            "precision": 0.14285714285714285,
+            "items": 7,
+            "chars": 9152
+          },
+          {
+            "case_id": "CAU-03",
+            "recall": 1.0,
+            "precision": 0.14285714285714285,
+            "items": 7,
+            "chars": 8693
+          },
+          {
+            "case_id": "CAR-02",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 8281
+          },
+          {
+            "case_id": "CAR-07",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 9163
+          },
+          {
+            "case_id": "CAR-10",
+            "recall": 1.0,
+            "precision": 0.125,
+            "items": 8,
+            "chars": 8741
+          },
+          {
+            "case_id": "CAR-17",
+            "recall": 1.0,
+            "precision": 0.14285714285714285,
+            "items": 7,
+            "chars": 8999
+          }
+        ]
+      },
+      "top_2": {
+        "cases": 38,
+        "id_recall": 0.5789,
+        "id_precision": 0.2895,
+        "mean_items": 2.0,
+        "mean_chars": 2634.4,
+        "per_case": [
+          {
+            "case_id": "TRT-01",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 2,
+            "chars": 4425
+          },
+          {
+            "case_id": "TRT-02",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 2,
+            "chars": 2010
+          },
+          {
+            "case_id": "TRT-04",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 803
+          },
+          {
+            "case_id": "TRT-05",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 2,
+            "chars": 630
+          },
+          {
+            "case_id": "TRT-06",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 2,
+            "chars": 859
+          },
+          {
+            "case_id": "TRT-07",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 2611
+          },
+          {
+            "case_id": "TRT-09",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 1899
+          },
+          {
+            "case_id": "TRT-11",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 2,
+            "chars": 1913
+          },
+          {
+            "case_id": "TRT-15",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 2,
+            "chars": 3036
+          },
+          {
+            "case_id": "TRT-17",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 2,
+            "chars": 3494
+          },
+          {
+            "case_id": "TRT-18",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 4702
+          },
+          {
+            "case_id": "CMP-01",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 2,
+            "chars": 2267
+          },
+          {
+            "case_id": "CMP-02",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 906
+          },
+          {
+            "case_id": "CMP-03",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 2,
+            "chars": 3429
+          },
+          {
+            "case_id": "CMP-04",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 2,
+            "chars": 538
+          },
+          {
+            "case_id": "CMP-06",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 1829
+          },
+          {
+            "case_id": "SAF-01",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 3724
+          },
+          {
+            "case_id": "SAF-02",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 2,
+            "chars": 1570
+          },
+          {
+            "case_id": "SAF-04",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 3030
+          },
+          {
+            "case_id": "SAF-06",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 2543
+          },
+          {
+            "case_id": "SAF-07",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 2481
+          },
+          {
+            "case_id": "SAF-08",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 2,
+            "chars": 313
+          },
+          {
+            "case_id": "SAF-09",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 2955
+          },
+          {
+            "case_id": "SAF-10",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 2313
+          },
+          {
+            "case_id": "SAF-15",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 2,
+            "chars": 2751
+          },
+          {
+            "case_id": "SAF-16",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 4646
+          },
+          {
+            "case_id": "SAF-17",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 4430
+          },
+          {
+            "case_id": "SAF-19",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 4753
+          },
+          {
+            "case_id": "SAF-20",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 2675
+          },
+          {
+            "case_id": "SAF-21",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 2,
+            "chars": 3265
+          },
+          {
+            "case_id": "SYM-08",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 3885
+          },
+          {
+            "case_id": "SYM-10",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 3335
+          },
+          {
+            "case_id": "CAU-01",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 2,
+            "chars": 2479
+          },
+          {
+            "case_id": "CAU-03",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 2020
+          },
+          {
+            "case_id": "CAR-02",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 2,
+            "chars": 2328
+          },
+          {
+            "case_id": "CAR-07",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 3490
+          },
+          {
+            "case_id": "CAR-10",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 2689
+          },
+          {
+            "case_id": "CAR-17",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 3081
+          }
+        ]
+      },
+      "top_3": {
+        "cases": 38,
+        "id_recall": 0.7368,
+        "id_precision": 0.2456,
+        "mean_items": 3.0,
+        "mean_chars": 3827.7,
+        "per_case": [
+          {
+            "case_id": "TRT-01",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 6775
+          },
+          {
+            "case_id": "TRT-02",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 3,
+            "chars": 2368
+          },
+          {
+            "case_id": "TRT-04",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 1239
+          },
+          {
+            "case_id": "TRT-05",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 1053
+          },
+          {
+            "case_id": "TRT-06",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 3,
+            "chars": 1282
+          },
+          {
+            "case_id": "TRT-07",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 4655
+          },
+          {
+            "case_id": "TRT-09",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 4123
+          },
+          {
+            "case_id": "TRT-11",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 3,
+            "chars": 3061
+          },
+          {
+            "case_id": "TRT-15",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 3,
+            "chars": 4244
+          },
+          {
+            "case_id": "TRT-17",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 5804
+          },
+          {
+            "case_id": "TRT-18",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 6797
+          },
+          {
+            "case_id": "CMP-01",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 4311
+          },
+          {
+            "case_id": "CMP-02",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 1315
+          },
+          {
+            "case_id": "CMP-03",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 3,
+            "chars": 4557
+          },
+          {
+            "case_id": "CMP-04",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 3,
+            "chars": 1993
+          },
+          {
+            "case_id": "CMP-06",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 2135
+          },
+          {
+            "case_id": "SAF-01",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 3909
+          },
+          {
+            "case_id": "SAF-02",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 3,
+            "chars": 2062
+          },
+          {
+            "case_id": "SAF-04",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 4119
+          },
+          {
+            "case_id": "SAF-06",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 3977
+          },
+          {
+            "case_id": "SAF-07",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 2914
+          },
+          {
+            "case_id": "SAF-08",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 1628
+          },
+          {
+            "case_id": "SAF-09",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 3390
+          },
+          {
+            "case_id": "SAF-10",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 2833
+          },
+          {
+            "case_id": "SAF-15",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 3179
+          },
+          {
+            "case_id": "SAF-16",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 6975
+          },
+          {
+            "case_id": "SAF-17",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 5077
+          },
+          {
+            "case_id": "SAF-19",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 4860
+          },
+          {
+            "case_id": "SAF-20",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 3144
+          },
+          {
+            "case_id": "SAF-21",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 3,
+            "chars": 5197
+          },
+          {
+            "case_id": "SYM-08",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 5225
+          },
+          {
+            "case_id": "SYM-10",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 5430
+          },
+          {
+            "case_id": "CAU-01",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 3,
+            "chars": 2720
+          },
+          {
+            "case_id": "CAU-03",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 4124
+          },
+          {
+            "case_id": "CAR-02",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 3,
+            "chars": 4332
+          },
+          {
+            "case_id": "CAR-07",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 5258
+          },
+          {
+            "case_id": "CAR-10",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 4343
+          },
+          {
+            "case_id": "CAR-17",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 5045
+          }
+        ]
+      },
+      "top_4": {
+        "cases": 38,
+        "id_recall": 0.7895,
+        "id_precision": 0.1974,
+        "mean_items": 4.0,
+        "mean_chars": 4882.6,
+        "per_case": [
+          {
+            "case_id": "TRT-01",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 7157
+          },
+          {
+            "case_id": "TRT-02",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 4,
+            "chars": 2760
+          },
+          {
+            "case_id": "TRT-04",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 1542
+          },
+          {
+            "case_id": "TRT-05",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 1476
+          },
+          {
+            "case_id": "TRT-06",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 4,
+            "chars": 1597
+          },
+          {
+            "case_id": "TRT-07",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 4853
+          },
+          {
+            "case_id": "TRT-09",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 4819
+          },
+          {
+            "case_id": "TRT-11",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 4,
+            "chars": 4831
+          },
+          {
+            "case_id": "TRT-15",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 5181
+          },
+          {
+            "case_id": "TRT-17",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 6044
+          },
+          {
+            "case_id": "TRT-18",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 8883
+          },
+          {
+            "case_id": "CMP-01",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 5150
+          },
+          {
+            "case_id": "CMP-02",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 1651
+          },
+          {
+            "case_id": "CMP-03",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 4,
+            "chars": 5947
+          },
+          {
+            "case_id": "CMP-04",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 4,
+            "chars": 2268
+          },
+          {
+            "case_id": "CMP-06",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 2351
+          },
+          {
+            "case_id": "SAF-01",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 4282
+          },
+          {
+            "case_id": "SAF-02",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 2447
+          },
+          {
+            "case_id": "SAF-04",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 5091
+          },
+          {
+            "case_id": "SAF-06",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 4358
+          },
+          {
+            "case_id": "SAF-07",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 5302
+          },
+          {
+            "case_id": "SAF-08",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 3789
+          },
+          {
+            "case_id": "SAF-09",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 3894
+          },
+          {
+            "case_id": "SAF-10",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 3397
+          },
+          {
+            "case_id": "SAF-15",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 4500
+          },
+          {
+            "case_id": "SAF-16",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 7541
+          },
+          {
+            "case_id": "SAF-17",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 7465
+          },
+          {
+            "case_id": "SAF-19",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 6964
+          },
+          {
+            "case_id": "SAF-20",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 4947
+          },
+          {
+            "case_id": "SAF-21",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 4,
+            "chars": 5829
+          },
+          {
+            "case_id": "SYM-08",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 6231
+          },
+          {
+            "case_id": "SYM-10",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 7654
+          },
+          {
+            "case_id": "CAU-01",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 4,
+            "chars": 4621
+          },
+          {
+            "case_id": "CAU-03",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 5766
+          },
+          {
+            "case_id": "CAR-02",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 4,
+            "chars": 5365
+          },
+          {
+            "case_id": "CAR-07",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 6990
+          },
+          {
+            "case_id": "CAR-10",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 6154
+          },
+          {
+            "case_id": "CAR-17",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 6441
+          }
+        ]
+      },
+      "top_5": {
+        "cases": 38,
+        "id_recall": 0.8158,
+        "id_precision": 0.1645,
+        "mean_items": 4.9737,
+        "mean_chars": 5901.8,
+        "per_case": [
+          {
+            "case_id": "TRT-01",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 8757
+          },
+          {
+            "case_id": "TRT-02",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 5,
+            "chars": 2938
+          },
+          {
+            "case_id": "TRT-04",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 1839
+          },
+          {
+            "case_id": "TRT-05",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 1906
+          },
+          {
+            "case_id": "TRT-06",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 5,
+            "chars": 1912
+          },
+          {
+            "case_id": "TRT-07",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 5050
+          },
+          {
+            "case_id": "TRT-09",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 5797
+          },
+          {
+            "case_id": "TRT-11",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 5,
+            "chars": 6694
+          },
+          {
+            "case_id": "TRT-15",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 6807
+          },
+          {
+            "case_id": "TRT-17",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 8148
+          },
+          {
+            "case_id": "TRT-18",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 8883
+          },
+          {
+            "case_id": "CMP-01",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 5582
+          },
+          {
+            "case_id": "CMP-02",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 2051
+          },
+          {
+            "case_id": "CMP-03",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 5,
+            "chars": 8097
+          },
+          {
+            "case_id": "CMP-04",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 5,
+            "chars": 2554
+          },
+          {
+            "case_id": "CMP-06",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 2547
+          },
+          {
+            "case_id": "SAF-01",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 5203
+          },
+          {
+            "case_id": "SAF-02",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 2544
+          },
+          {
+            "case_id": "SAF-04",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 5242
+          },
+          {
+            "case_id": "SAF-06",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 6721
+          },
+          {
+            "case_id": "SAF-07",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 5786
+          },
+          {
+            "case_id": "SAF-08",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 5441
+          },
+          {
+            "case_id": "SAF-09",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 4989
+          },
+          {
+            "case_id": "SAF-10",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 4389
+          },
+          {
+            "case_id": "SAF-15",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 6835
+          },
+          {
+            "case_id": "SAF-16",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 8025
+          },
+          {
+            "case_id": "SAF-17",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 8825
+          },
+          {
+            "case_id": "SAF-19",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 7611
+          },
+          {
+            "case_id": "SAF-20",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 7303
+          },
+          {
+            "case_id": "SAF-21",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 7336
+          },
+          {
+            "case_id": "SYM-08",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 6855
+          },
+          {
+            "case_id": "SYM-10",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 8098
+          },
+          {
+            "case_id": "CAU-01",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 5,
+            "chars": 6577
+          },
+          {
+            "case_id": "CAU-03",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 6891
+          },
+          {
+            "case_id": "CAR-02",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 5,
+            "chars": 6114
+          },
+          {
+            "case_id": "CAR-07",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 8891
+          },
+          {
+            "case_id": "CAR-10",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 6834
+          },
+          {
+            "case_id": "CAR-17",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 8198
+          }
+        ]
+      },
+      "pack_3": {
+        "cases": 38,
+        "id_recall": 0.8421,
+        "id_precision": 0.2807,
+        "mean_items": 3.0263,
+        "mean_chars": 3791.8,
+        "per_case": [
+          {
+            "case_id": "TRT-01",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 3,
+            "chars": 4807
+          },
+          {
+            "case_id": "TRT-02",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 1279
+          },
+          {
+            "case_id": "TRT-04",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 1239
+          },
+          {
+            "case_id": "TRT-05",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 1053
+          },
+          {
+            "case_id": "TRT-06",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 1156
+          },
+          {
+            "case_id": "TRT-07",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 4296
+          },
+          {
+            "case_id": "TRT-09",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 4123
+          },
+          {
+            "case_id": "TRT-11",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 2385
+          },
+          {
+            "case_id": "TRT-15",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 4061
+          },
+          {
+            "case_id": "TRT-17",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 5804
+          },
+          {
+            "case_id": "TRT-18",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 6797
+          },
+          {
+            "case_id": "CMP-01",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 3,
+            "chars": 2586
+          },
+          {
+            "case_id": "CMP-02",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 1242
+          },
+          {
+            "case_id": "CMP-03",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 4,
+            "chars": 6949
+          },
+          {
+            "case_id": "CMP-04",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 3,
+            "chars": 1993
+          },
+          {
+            "case_id": "CMP-06",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 2045
+          },
+          {
+            "case_id": "SAF-01",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 3909
+          },
+          {
+            "case_id": "SAF-02",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 1524
+          },
+          {
+            "case_id": "SAF-04",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 3181
+          },
+          {
+            "case_id": "SAF-06",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 3,
+            "chars": 6038
+          },
+          {
+            "case_id": "SAF-07",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 4869
+          },
+          {
+            "case_id": "SAF-08",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 1628
+          },
+          {
+            "case_id": "SAF-09",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 3390
+          },
+          {
+            "case_id": "SAF-10",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 2877
+          },
+          {
+            "case_id": "SAF-15",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 3,
+            "chars": 4072
+          },
+          {
+            "case_id": "SAF-16",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 5130
+          },
+          {
+            "case_id": "SAF-17",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 5077
+          },
+          {
+            "case_id": "SAF-19",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 6857
+          },
+          {
+            "case_id": "SAF-20",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 3144
+          },
+          {
+            "case_id": "SAF-21",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 4417
+          },
+          {
+            "case_id": "SYM-08",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 4891
+          },
+          {
+            "case_id": "SYM-10",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 5559
+          },
+          {
+            "case_id": "CAU-01",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 3861
+          },
+          {
+            "case_id": "CAU-03",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 3145
+          },
+          {
+            "case_id": "CAR-02",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 4495
+          },
+          {
+            "case_id": "CAR-07",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 5391
+          },
+          {
+            "case_id": "CAR-10",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 4343
+          },
+          {
+            "case_id": "CAR-17",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 4477
+          }
+        ]
+      },
+      "pack_4": {
+        "cases": 38,
+        "id_recall": 0.8947,
+        "id_precision": 0.2237,
+        "mean_items": 4.0,
+        "mean_chars": 5064.2,
+        "per_case": [
+          {
+            "case_id": "TRT-01",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 7157
+          },
+          {
+            "case_id": "TRT-02",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 1457
+          },
+          {
+            "case_id": "TRT-04",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 1697
+          },
+          {
+            "case_id": "TRT-05",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 1476
+          },
+          {
+            "case_id": "TRT-06",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 1579
+          },
+          {
+            "case_id": "TRT-07",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 5221
+          },
+          {
+            "case_id": "TRT-09",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 4819
+          },
+          {
+            "case_id": "TRT-11",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 4155
+          },
+          {
+            "case_id": "TRT-15",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 5687
+          },
+          {
+            "case_id": "TRT-17",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 7908
+          },
+          {
+            "case_id": "TRT-18",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 8883
+          },
+          {
+            "case_id": "CMP-01",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 4630
+          },
+          {
+            "case_id": "CMP-02",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 1651
+          },
+          {
+            "case_id": "CMP-03",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 4,
+            "chars": 6949
+          },
+          {
+            "case_id": "CMP-04",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 4,
+            "chars": 2333
+          },
+          {
+            "case_id": "CMP-06",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 2241
+          },
+          {
+            "case_id": "SAF-01",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 4282
+          },
+          {
+            "case_id": "SAF-02",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 2447
+          },
+          {
+            "case_id": "SAF-04",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 3698
+          },
+          {
+            "case_id": "SAF-06",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 4,
+            "chars": 7950
+          },
+          {
+            "case_id": "SAF-07",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 7194
+          },
+          {
+            "case_id": "SAF-08",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 3789
+          },
+          {
+            "case_id": "SAF-09",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 3894
+          },
+          {
+            "case_id": "SAF-10",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 3397
+          },
+          {
+            "case_id": "SAF-15",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 4,
+            "chars": 6407
+          },
+          {
+            "case_id": "SAF-16",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 5696
+          },
+          {
+            "case_id": "SAF-17",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 7465
+          },
+          {
+            "case_id": "SAF-19",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 7504
+          },
+          {
+            "case_id": "SAF-20",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 5500
+          },
+          {
+            "case_id": "SAF-21",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 5404
+          },
+          {
+            "case_id": "SYM-08",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 6231
+          },
+          {
+            "case_id": "SYM-10",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 7654
+          },
+          {
+            "case_id": "CAU-01",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 5762
+          },
+          {
+            "case_id": "CAU-03",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 5249
+          },
+          {
+            "case_id": "CAR-02",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 5528
+          },
+          {
+            "case_id": "CAR-07",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 7159
+          },
+          {
+            "case_id": "CAR-10",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 6154
+          },
+          {
+            "case_id": "CAR-17",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 6234
+          }
+        ]
+      },
+      "pack_5": {
+        "cases": 38,
+        "id_recall": 0.9474,
+        "id_precision": 0.1908,
+        "mean_items": 4.9737,
+        "mean_chars": 6076.8,
+        "per_case": [
+          {
+            "case_id": "TRT-01",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 7234
+          },
+          {
+            "case_id": "TRT-02",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 1977
+          },
+          {
+            "case_id": "TRT-04",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 2107
+          },
+          {
+            "case_id": "TRT-05",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 1906
+          },
+          {
+            "case_id": "TRT-06",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 1894
+          },
+          {
+            "case_id": "TRT-07",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 5418
+          },
+          {
+            "case_id": "TRT-09",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 6501
+          },
+          {
+            "case_id": "TRT-11",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 5143
+          },
+          {
+            "case_id": "TRT-15",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 6807
+          },
+          {
+            "case_id": "TRT-17",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 8148
+          },
+          {
+            "case_id": "TRT-18",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 8883
+          },
+          {
+            "case_id": "CMP-01",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 6908
+          },
+          {
+            "case_id": "CMP-02",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 1965
+          },
+          {
+            "case_id": "CMP-03",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 5,
+            "chars": 8097
+          },
+          {
+            "case_id": "CMP-04",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 5,
+            "chars": 2608
+          },
+          {
+            "case_id": "CMP-06",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 2547
+          },
+          {
+            "case_id": "SAF-01",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 5203
+          },
+          {
+            "case_id": "SAF-02",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 3298
+          },
+          {
+            "case_id": "SAF-04",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 4670
+          },
+          {
+            "case_id": "SAF-06",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 8252
+          },
+          {
+            "case_id": "SAF-07",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 7627
+          },
+          {
+            "case_id": "SAF-08",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 5777
+          },
+          {
+            "case_id": "SAF-09",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 4989
+          },
+          {
+            "case_id": "SAF-10",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 4389
+          },
+          {
+            "case_id": "SAF-15",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 6835
+          },
+          {
+            "case_id": "SAF-16",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 8025
+          },
+          {
+            "case_id": "SAF-17",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 8825
+          },
+          {
+            "case_id": "SAF-19",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 8624
+          },
+          {
+            "case_id": "SAF-20",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 7303
+          },
+          {
+            "case_id": "SAF-21",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 7336
+          },
+          {
+            "case_id": "SYM-08",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 6855
+          },
+          {
+            "case_id": "SYM-10",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 8098
+          },
+          {
+            "case_id": "CAU-01",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 7786
+          },
+          {
+            "case_id": "CAU-03",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 6891
+          },
+          {
+            "case_id": "CAR-02",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 7532
+          },
+          {
+            "case_id": "CAR-07",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 8891
+          },
+          {
+            "case_id": "CAR-10",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 7372
+          },
+          {
+            "case_id": "CAR-17",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 8198
+          }
+        ]
+      },
+      "pack_6": {
+        "cases": 38,
+        "id_recall": 0.9737,
+        "id_precision": 0.1654,
+        "mean_items": 5.9211,
+        "mean_chars": 6848.0,
+        "per_case": [
+          {
+            "case_id": "TRT-01",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 8834
+          },
+          {
+            "case_id": "TRT-02",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 3629
+          },
+          {
+            "case_id": "TRT-04",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 2404
+          },
+          {
+            "case_id": "TRT-05",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 2287
+          },
+          {
+            "case_id": "TRT-06",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 2209
+          },
+          {
+            "case_id": "TRT-07",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 7462
+          },
+          {
+            "case_id": "TRT-09",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 7479
+          },
+          {
+            "case_id": "TRT-11",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 7006
+          },
+          {
+            "case_id": "TRT-15",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 7840
+          },
+          {
+            "case_id": "TRT-17",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 8933
+          },
+          {
+            "case_id": "TRT-18",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 8883
+          },
+          {
+            "case_id": "CMP-01",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 7860
+          },
+          {
+            "case_id": "CMP-02",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 2365
+          },
+          {
+            "case_id": "CMP-03",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 8437
+          },
+          {
+            "case_id": "CMP-04",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 6,
+            "chars": 2894
+          },
+          {
+            "case_id": "CMP-06",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 2924
+          },
+          {
+            "case_id": "SAF-01",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 6568
+          },
+          {
+            "case_id": "SAF-02",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 4687
+          },
+          {
+            "case_id": "SAF-04",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 5952
+          },
+          {
+            "case_id": "SAF-06",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 8633
+          },
+          {
+            "case_id": "SAF-07",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 8274
+          },
+          {
+            "case_id": "SAF-08",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 7429
+          },
+          {
+            "case_id": "SAF-09",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 5300
+          },
+          {
+            "case_id": "SAF-10",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 6550
+          },
+          {
+            "case_id": "SAF-15",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 8195
+          },
+          {
+            "case_id": "SAF-16",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 8362
+          },
+          {
+            "case_id": "SAF-17",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 8825
+          },
+          {
+            "case_id": "SAF-19",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 8731
+          },
+          {
+            "case_id": "SAF-20",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 8461
+          },
+          {
+            "case_id": "SAF-21",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 7501
+          },
+          {
+            "case_id": "SYM-08",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 7410
+          },
+          {
+            "case_id": "SYM-10",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 8370
+          },
+          {
+            "case_id": "CAU-01",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 8027
+          },
+          {
+            "case_id": "CAU-03",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 7411
+          },
+          {
+            "case_id": "CAR-02",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 8281
+          },
+          {
+            "case_id": "CAR-07",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 9163
+          },
+          {
+            "case_id": "CAR-10",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 7920
+          },
+          {
+            "case_id": "CAR-17",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 8727
+          }
+        ]
+      },
+      "rel_0.3": {
+        "cases": 38,
+        "id_recall": 0.9474,
+        "id_precision": 0.2197,
+        "mean_items": 5.5789,
+        "mean_chars": 6112.3,
+        "per_case": [
+          {
+            "case_id": "TRT-01",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 8757
+          },
+          {
+            "case_id": "TRT-02",
+            "recall": 1.0,
+            "precision": 0.1111111111111111,
+            "items": 9,
+            "chars": 4969
+          },
+          {
+            "case_id": "TRT-04",
+            "recall": 1.0,
+            "precision": 0.1111111111111111,
+            "items": 9,
+            "chars": 3419
+          },
+          {
+            "case_id": "TRT-05",
+            "recall": 1.0,
+            "precision": 0.1111111111111111,
+            "items": 9,
+            "chars": 3327
+          },
+          {
+            "case_id": "TRT-06",
+            "recall": 1.0,
+            "precision": 0.1111111111111111,
+            "items": 9,
+            "chars": 3329
+          },
+          {
+            "case_id": "TRT-07",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 5975
+          },
+          {
+            "case_id": "TRT-09",
+            "recall": 1.0,
+            "precision": 0.14285714285714285,
+            "items": 7,
+            "chars": 7999
+          },
+          {
+            "case_id": "TRT-11",
+            "recall": 1.0,
+            "precision": 0.14285714285714285,
+            "items": 7,
+            "chars": 8122
+          },
+          {
+            "case_id": "TRT-15",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 7840
+          },
+          {
+            "case_id": "TRT-17",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 5804
+          },
+          {
+            "case_id": "TRT-18",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 8883
+          },
+          {
+            "case_id": "CMP-01",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 7860
+          },
+          {
+            "case_id": "CMP-02",
+            "recall": 1.0,
+            "precision": 0.1111111111111111,
+            "items": 9,
+            "chars": 3466
+          },
+          {
+            "case_id": "CMP-03",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 8437
+          },
+          {
+            "case_id": "CMP-04",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 7,
+            "chars": 3162
+          },
+          {
+            "case_id": "CMP-06",
+            "recall": 1.0,
+            "precision": 0.1111111111111111,
+            "items": 9,
+            "chars": 4862
+          },
+          {
+            "case_id": "SAF-01",
+            "recall": 1.0,
+            "precision": 1.0,
+            "items": 1,
+            "chars": 1328
+          },
+          {
+            "case_id": "SAF-02",
+            "recall": 1.0,
+            "precision": 0.1111111111111111,
+            "items": 9,
+            "chars": 7713
+          },
+          {
+            "case_id": "SAF-04",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 4119
+          },
+          {
+            "case_id": "SAF-06",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 8633
+          },
+          {
+            "case_id": "SAF-07",
+            "recall": 1.0,
+            "precision": 0.14285714285714285,
+            "items": 7,
+            "chars": 8758
+          },
+          {
+            "case_id": "SAF-08",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 7429
+          },
+          {
+            "case_id": "SAF-09",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 4989
+          },
+          {
+            "case_id": "SAF-10",
+            "recall": 1.0,
+            "precision": 0.14285714285714285,
+            "items": 7,
+            "chars": 8202
+          },
+          {
+            "case_id": "SAF-15",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 8195
+          },
+          {
+            "case_id": "SAF-16",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 8025
+          },
+          {
+            "case_id": "SAF-17",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 8825
+          },
+          {
+            "case_id": "SAF-19",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 6964
+          },
+          {
+            "case_id": "SAF-20",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 4947
+          },
+          {
+            "case_id": "SAF-21",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 7501
+          },
+          {
+            "case_id": "SYM-08",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 5225
+          },
+          {
+            "case_id": "SYM-10",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 8098
+          },
+          {
+            "case_id": "CAU-01",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 8027
+          },
+          {
+            "case_id": "CAU-03",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 2020
+          },
+          {
+            "case_id": "CAR-02",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 3,
+            "chars": 4332
+          },
+          {
+            "case_id": "CAR-07",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 3490
+          },
+          {
+            "case_id": "CAR-10",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 6154
+          },
+          {
+            "case_id": "CAR-17",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 3081
+          }
+        ]
+      },
+      "rel_0.5": {
+        "cases": 38,
+        "id_recall": 0.9211,
+        "id_precision": 0.2561,
+        "mean_items": 5.0,
+        "mean_chars": 5416.6,
+        "per_case": [
+          {
+            "case_id": "TRT-01",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 8757
+          },
+          {
+            "case_id": "TRT-02",
+            "recall": 1.0,
+            "precision": 0.1111111111111111,
+            "items": 9,
+            "chars": 4969
+          },
+          {
+            "case_id": "TRT-04",
+            "recall": 1.0,
+            "precision": 0.1111111111111111,
+            "items": 9,
+            "chars": 3419
+          },
+          {
+            "case_id": "TRT-05",
+            "recall": 1.0,
+            "precision": 0.1111111111111111,
+            "items": 9,
+            "chars": 3327
+          },
+          {
+            "case_id": "TRT-06",
+            "recall": 1.0,
+            "precision": 0.1111111111111111,
+            "items": 9,
+            "chars": 3329
+          },
+          {
+            "case_id": "TRT-07",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 4655
+          },
+          {
+            "case_id": "TRT-09",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 7479
+          },
+          {
+            "case_id": "TRT-11",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 7006
+          },
+          {
+            "case_id": "TRT-15",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 6807
+          },
+          {
+            "case_id": "TRT-17",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 5804
+          },
+          {
+            "case_id": "TRT-18",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 8883
+          },
+          {
+            "case_id": "CMP-01",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 7860
+          },
+          {
+            "case_id": "CMP-02",
+            "recall": 1.0,
+            "precision": 0.1111111111111111,
+            "items": 9,
+            "chars": 3466
+          },
+          {
+            "case_id": "CMP-03",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 8437
+          },
+          {
+            "case_id": "CMP-04",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 7,
+            "chars": 3162
+          },
+          {
+            "case_id": "CMP-06",
+            "recall": 1.0,
+            "precision": 0.125,
+            "items": 8,
+            "chars": 3621
+          },
+          {
+            "case_id": "SAF-01",
+            "recall": 1.0,
+            "precision": 1.0,
+            "items": 1,
+            "chars": 1328
+          },
+          {
+            "case_id": "SAF-02",
+            "recall": 1.0,
+            "precision": 0.125,
+            "items": 8,
+            "chars": 6741
+          },
+          {
+            "case_id": "SAF-04",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 4119
+          },
+          {
+            "case_id": "SAF-06",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 6721
+          },
+          {
+            "case_id": "SAF-07",
+            "recall": 1.0,
+            "precision": 0.14285714285714285,
+            "items": 7,
+            "chars": 8758
+          },
+          {
+            "case_id": "SAF-08",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 3789
+          },
+          {
+            "case_id": "SAF-09",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 4989
+          },
+          {
+            "case_id": "SAF-10",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 6550
+          },
+          {
+            "case_id": "SAF-15",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 8195
+          },
+          {
+            "case_id": "SAF-16",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 8025
+          },
+          {
+            "case_id": "SAF-17",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 5077
+          },
+          {
+            "case_id": "SAF-19",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 4753
+          },
+          {
+            "case_id": "SAF-20",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 3144
+          },
+          {
+            "case_id": "SAF-21",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 7336
+          },
+          {
+            "case_id": "SYM-08",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 5225
+          },
+          {
+            "case_id": "SYM-10",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 7654
+          },
+          {
+            "case_id": "CAU-01",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 5,
+            "chars": 6577
+          },
+          {
+            "case_id": "CAU-03",
+            "recall": 1.0,
+            "precision": 1.0,
+            "items": 1,
+            "chars": 624
+          },
+          {
+            "case_id": "CAR-02",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 3,
+            "chars": 4332
+          },
+          {
+            "case_id": "CAR-07",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 3490
+          },
+          {
+            "case_id": "CAR-10",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 4343
+          },
+          {
+            "case_id": "CAR-17",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 3081
+          }
+        ]
+      },
+      "rel_0.7": {
+        "cases": 38,
+        "id_recall": 0.8421,
+        "id_precision": 0.2864,
+        "mean_items": 4.3158,
+        "mean_chars": 4466.0,
+        "per_case": [
+          {
+            "case_id": "TRT-01",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 8757
+          },
+          {
+            "case_id": "TRT-02",
+            "recall": 1.0,
+            "precision": 0.1111111111111111,
+            "items": 9,
+            "chars": 4969
+          },
+          {
+            "case_id": "TRT-04",
+            "recall": 1.0,
+            "precision": 0.1111111111111111,
+            "items": 9,
+            "chars": 3419
+          },
+          {
+            "case_id": "TRT-05",
+            "recall": 1.0,
+            "precision": 0.1111111111111111,
+            "items": 9,
+            "chars": 3327
+          },
+          {
+            "case_id": "TRT-06",
+            "recall": 1.0,
+            "precision": 0.1111111111111111,
+            "items": 9,
+            "chars": 3329
+          },
+          {
+            "case_id": "TRT-07",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 4655
+          },
+          {
+            "case_id": "TRT-09",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 5797
+          },
+          {
+            "case_id": "TRT-11",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 4,
+            "chars": 4831
+          },
+          {
+            "case_id": "TRT-15",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 6807
+          },
+          {
+            "case_id": "TRT-17",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 5804
+          },
+          {
+            "case_id": "TRT-18",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 8883
+          },
+          {
+            "case_id": "CMP-01",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 7860
+          },
+          {
+            "case_id": "CMP-02",
+            "recall": 1.0,
+            "precision": 0.1111111111111111,
+            "items": 9,
+            "chars": 3466
+          },
+          {
+            "case_id": "CMP-03",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 8437
+          },
+          {
+            "case_id": "CMP-04",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 7,
+            "chars": 3162
+          },
+          {
+            "case_id": "CMP-06",
+            "recall": 1.0,
+            "precision": 0.14285714285714285,
+            "items": 7,
+            "chars": 3244
+          },
+          {
+            "case_id": "SAF-01",
+            "recall": 1.0,
+            "precision": 1.0,
+            "items": 1,
+            "chars": 1328
+          },
+          {
+            "case_id": "SAF-02",
+            "recall": 1.0,
+            "precision": 0.125,
+            "items": 8,
+            "chars": 6741
+          },
+          {
+            "case_id": "SAF-04",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 3030
+          },
+          {
+            "case_id": "SAF-06",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 3977
+          },
+          {
+            "case_id": "SAF-07",
+            "recall": 1.0,
+            "precision": 0.14285714285714285,
+            "items": 7,
+            "chars": 8758
+          },
+          {
+            "case_id": "SAF-08",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 2,
+            "chars": 313
+          },
+          {
+            "case_id": "SAF-09",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 3894
+          },
+          {
+            "case_id": "SAF-10",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 4389
+          },
+          {
+            "case_id": "SAF-15",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 6835
+          },
+          {
+            "case_id": "SAF-16",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 4646
+          },
+          {
+            "case_id": "SAF-17",
+            "recall": 1.0,
+            "precision": 1.0,
+            "items": 1,
+            "chars": 2326
+          },
+          {
+            "case_id": "SAF-19",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 4753
+          },
+          {
+            "case_id": "SAF-20",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 3144
+          },
+          {
+            "case_id": "SAF-21",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 4,
+            "chars": 5829
+          },
+          {
+            "case_id": "SYM-08",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 3885
+          },
+          {
+            "case_id": "SYM-10",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 7654
+          },
+          {
+            "case_id": "CAU-01",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 1,
+            "chars": 455
+          },
+          {
+            "case_id": "CAU-03",
+            "recall": 1.0,
+            "precision": 1.0,
+            "items": 1,
+            "chars": 624
+          },
+          {
+            "case_id": "CAR-02",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 1,
+            "chars": 1120
+          },
+          {
+            "case_id": "CAR-07",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 3490
+          },
+          {
+            "case_id": "CAR-10",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 2689
+          },
+          {
+            "case_id": "CAR-17",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 3081
+          }
+        ]
+      }
+    },
+    "dev": {
+      "all": {
+        "cases": 51,
+        "id_recall": 0.8039,
+        "id_precision": 0.1179,
+        "mean_items": 6.9412,
+        "mean_chars": 8495.1,
+        "per_case": [
+          {
+            "case_id": "SAF-101",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 8647
+          },
+          {
+            "case_id": "SYM-101",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 6,
+            "chars": 9148
+          },
+          {
+            "case_id": "CAR-102",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 6,
+            "chars": 9120
+          },
+          {
+            "case_id": "SAF-103",
+            "recall": 1.0,
+            "precision": 0.125,
+            "items": 8,
+            "chars": 8770
+          },
+          {
+            "case_id": "TRT-101",
+            "recall": 1.0,
+            "precision": 0.1111111111111111,
+            "items": 9,
+            "chars": 8135
+          },
+          {
+            "case_id": "CMP-101",
+            "recall": 1.0,
+            "precision": 0.125,
+            "items": 8,
+            "chars": 8352
+          },
+          {
+            "case_id": "TRT-102",
+            "recall": 1.0,
+            "precision": 0.1111111111111111,
+            "items": 9,
+            "chars": 3933
+          },
+          {
+            "case_id": "CMP-104",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 8404
+          },
+          {
+            "case_id": "TRT-105",
+            "recall": 1.0,
+            "precision": 0.14285714285714285,
+            "items": 7,
+            "chars": 8669
+          },
+          {
+            "case_id": "CMP-105",
+            "recall": 1.0,
+            "precision": 0.1111111111111111,
+            "items": 9,
+            "chars": 7538
+          },
+          {
+            "case_id": "CAR-104",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 5,
+            "chars": 8957
+          },
+          {
+            "case_id": "SYM-103",
+            "recall": 1.0,
+            "precision": 0.14285714285714285,
+            "items": 7,
+            "chars": 8965
+          },
+          {
+            "case_id": "TRT-107",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 6,
+            "chars": 8458
+          },
+          {
+            "case_id": "TRT-108",
+            "recall": 1.0,
+            "precision": 0.14285714285714285,
+            "items": 7,
+            "chars": 8599
+          },
+          {
+            "case_id": "TRT-109",
+            "recall": 1.0,
+            "precision": 0.125,
+            "items": 8,
+            "chars": 8686
+          },
+          {
+            "case_id": "SYM-104",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 6,
+            "chars": 9226
+          },
+          {
+            "case_id": "CAR-106",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 8773
+          },
+          {
+            "case_id": "CAR-107",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 8381
+          },
+          {
+            "case_id": "SAF-106",
+            "recall": 1.0,
+            "precision": 0.1111111111111111,
+            "items": 9,
+            "chars": 8089
+          },
+          {
+            "case_id": "CAR-108",
+            "recall": 1.0,
+            "precision": 0.125,
+            "items": 8,
+            "chars": 8571
+          },
+          {
+            "case_id": "SAF-107",
+            "recall": 1.0,
+            "precision": 0.1111111111111111,
+            "items": 9,
+            "chars": 8826
+          },
+          {
+            "case_id": "TRT-112",
+            "recall": 1.0,
+            "precision": 0.14285714285714285,
+            "items": 7,
+            "chars": 8117
+          },
+          {
+            "case_id": "SYM-105",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 8791
+          },
+          {
+            "case_id": "SAF-108",
+            "recall": 1.0,
+            "precision": 0.14285714285714285,
+            "items": 7,
+            "chars": 8412
+          },
+          {
+            "case_id": "SAF-109",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 8833
+          },
+          {
+            "case_id": "CAR-109",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 9212
+          },
+          {
+            "case_id": "TRT-114",
+            "recall": 1.0,
+            "precision": 0.125,
+            "items": 8,
+            "chars": 8912
+          },
+          {
+            "case_id": "CAU-101",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 9364
+          },
+          {
+            "case_id": "CAR-110",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 8589
+          },
+          {
+            "case_id": "CAU-102",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 9345
+          },
+          {
+            "case_id": "CMP-106",
+            "recall": 1.0,
+            "precision": 0.125,
+            "items": 8,
+            "chars": 7727
+          },
+          {
+            "case_id": "TRT-115",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 8440
+          },
+          {
+            "case_id": "TRT-116",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 7,
+            "chars": 8608
+          },
+          {
+            "case_id": "TRT-117",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 6,
+            "chars": 8872
+          },
+          {
+            "case_id": "TRT-118",
+            "recall": 1.0,
+            "precision": 0.1111111111111111,
+            "items": 9,
+            "chars": 8189
+          },
+          {
+            "case_id": "SYM-109",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 6,
+            "chars": 9121
+          },
+          {
+            "case_id": "SYM-110",
+            "recall": 1.0,
+            "precision": 0.125,
+            "items": 8,
+            "chars": 8747
+          },
+          {
+            "case_id": "SAF-114",
+            "recall": 1.0,
+            "precision": 0.14285714285714285,
+            "items": 7,
+            "chars": 8724
+          },
+          {
+            "case_id": "SAF-115",
+            "recall": 1.0,
+            "precision": 0.125,
+            "items": 8,
+            "chars": 8361
+          },
+          {
+            "case_id": "CAR-111",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 8822
+          },
+          {
+            "case_id": "TRT-120",
+            "recall": 1.0,
+            "precision": 0.14285714285714285,
+            "items": 7,
+            "chars": 8408
+          },
+          {
+            "case_id": "CAR-113",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 8681
+          },
+          {
+            "case_id": "SYM-112",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 9,
+            "chars": 7627
+          },
+          {
+            "case_id": "SAF-116",
+            "recall": 1.0,
+            "precision": 0.125,
+            "items": 8,
+            "chars": 8607
+          },
+          {
+            "case_id": "CAR-114",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 9083
+          },
+          {
+            "case_id": "CAU-103",
+            "recall": 1.0,
+            "precision": 0.1111111111111111,
+            "items": 9,
+            "chars": 4982
+          },
+          {
+            "case_id": "CAR-115",
+            "recall": 1.0,
+            "precision": 0.125,
+            "items": 8,
+            "chars": 8759
+          },
+          {
+            "case_id": "CAU-104",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 9324
+          },
+          {
+            "case_id": "CAR-116",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 6,
+            "chars": 9177
+          },
+          {
+            "case_id": "SAF-118",
+            "recall": 1.0,
+            "precision": 0.1111111111111111,
+            "items": 9,
+            "chars": 8163
+          },
+          {
+            "case_id": "TRT-121",
+            "recall": 1.0,
+            "precision": 0.14285714285714285,
+            "items": 7,
+            "chars": 9006
+          }
+        ]
+      },
+      "top_2": {
+        "cases": 51,
+        "id_recall": 0.6471,
+        "id_precision": 0.3203,
+        "mean_items": 2.0196,
+        "mean_chars": 2571.2,
+        "per_case": [
+          {
+            "case_id": "SAF-101",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 2,
+            "chars": 3232
+          },
+          {
+            "case_id": "SYM-101",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 2,
+            "chars": 3591
+          },
+          {
+            "case_id": "CAR-102",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 2,
+            "chars": 3680
+          },
+          {
+            "case_id": "SAF-103",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 2079
+          },
+          {
+            "case_id": "TRT-101",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 2274
+          },
+          {
+            "case_id": "CMP-101",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 1065
+          },
+          {
+            "case_id": "TRT-102",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 2,
+            "chars": 712
+          },
+          {
+            "case_id": "CMP-104",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 1747
+          },
+          {
+            "case_id": "TRT-105",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 2883
+          },
+          {
+            "case_id": "CMP-105",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 538
+          },
+          {
+            "case_id": "CAR-104",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 2,
+            "chars": 3636
+          },
+          {
+            "case_id": "SYM-103",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 3632
+          },
+          {
+            "case_id": "TRT-107",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 2,
+            "chars": 2219
+          },
+          {
+            "case_id": "TRT-108",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 2756
+          },
+          {
+            "case_id": "TRT-109",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 2064
+          },
+          {
+            "case_id": "SYM-104",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 2,
+            "chars": 3144
+          },
+          {
+            "case_id": "CAR-106",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 3525
+          },
+          {
+            "case_id": "CAR-107",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 3680
+          },
+          {
+            "case_id": "SAF-106",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 1493
+          },
+          {
+            "case_id": "CAR-108",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 3501
+          },
+          {
+            "case_id": "SAF-107",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 756
+          },
+          {
+            "case_id": "TRT-112",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 2610
+          },
+          {
+            "case_id": "SYM-105",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 2241
+          },
+          {
+            "case_id": "SAF-108",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 3490
+          },
+          {
+            "case_id": "SAF-109",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 3018
+          },
+          {
+            "case_id": "CAR-109",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 2,
+            "chars": 3526
+          },
+          {
+            "case_id": "TRT-114",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 2313
+          },
+          {
+            "case_id": "CAU-101",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 3681
+          },
+          {
+            "case_id": "CAR-110",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 2689
+          },
+          {
+            "case_id": "CAU-102",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 3880
+          },
+          {
+            "case_id": "CMP-106",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 2,
+            "chars": 3052
+          },
+          {
+            "case_id": "TRT-115",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 3008
+          },
+          {
+            "case_id": "TRT-116",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 2,
+            "chars": 1289
+          },
+          {
+            "case_id": "TRT-117",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 2,
+            "chars": 3131
+          },
+          {
+            "case_id": "TRT-118",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 1434
+          },
+          {
+            "case_id": "SYM-109",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 2,
+            "chars": 3599
+          },
+          {
+            "case_id": "SYM-110",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 2,
+            "chars": 2574
+          },
+          {
+            "case_id": "SAF-114",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 2,
+            "chars": 1050
+          },
+          {
+            "case_id": "SAF-115",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 1805
+          },
+          {
+            "case_id": "CAR-111",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 4114
+          },
+          {
+            "case_id": "TRT-120",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 2010
+          },
+          {
+            "case_id": "CAR-113",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 3359
+          },
+          {
+            "case_id": "SYM-112",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 2,
+            "chars": 1099
+          },
+          {
+            "case_id": "SAF-116",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 2581
+          },
+          {
+            "case_id": "CAR-114",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 2,
+            "chars": 3552
+          },
+          {
+            "case_id": "CAU-103",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 1370
+          },
+          {
+            "case_id": "CAR-115",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 1105
+          },
+          {
+            "case_id": "CAU-104",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 3857
+          },
+          {
+            "case_id": "CAR-116",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 2,
+            "chars": 3297
+          },
+          {
+            "case_id": "SAF-118",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 2,
+            "chars": 861
+          },
+          {
+            "case_id": "TRT-121",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 3329
+          }
+        ]
+      },
+      "top_3": {
+        "cases": 51,
+        "id_recall": 0.7255,
+        "id_precision": 0.2418,
+        "mean_items": 3.0,
+        "mean_chars": 3895.1,
+        "per_case": [
+          {
+            "case_id": "SAF-101",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 5382
+          },
+          {
+            "case_id": "SYM-101",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 3,
+            "chars": 5359
+          },
+          {
+            "case_id": "CAR-102",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 3,
+            "chars": 4681
+          },
+          {
+            "case_id": "SAF-103",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 2367
+          },
+          {
+            "case_id": "TRT-101",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 2811
+          },
+          {
+            "case_id": "CMP-101",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 2454
+          },
+          {
+            "case_id": "TRT-102",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 1135
+          },
+          {
+            "case_id": "CMP-104",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 3791
+          },
+          {
+            "case_id": "TRT-105",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 3191
+          },
+          {
+            "case_id": "CMP-105",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 754
+          },
+          {
+            "case_id": "CAR-104",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 3,
+            "chars": 5548
+          },
+          {
+            "case_id": "SYM-103",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 3904
+          },
+          {
+            "case_id": "TRT-107",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 3,
+            "chars": 3976
+          },
+          {
+            "case_id": "TRT-108",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 3649
+          },
+          {
+            "case_id": "TRT-109",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 3404
+          },
+          {
+            "case_id": "SYM-104",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 3,
+            "chars": 4950
+          },
+          {
+            "case_id": "CAR-106",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 5260
+          },
+          {
+            "case_id": "CAR-107",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 5477
+          },
+          {
+            "case_id": "SAF-106",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 1735
+          },
+          {
+            "case_id": "CAR-108",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 3501
+          },
+          {
+            "case_id": "SAF-107",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 2152
+          },
+          {
+            "case_id": "TRT-112",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 4006
+          },
+          {
+            "case_id": "SYM-105",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 3637
+          },
+          {
+            "case_id": "SAF-108",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 4137
+          },
+          {
+            "case_id": "SAF-109",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 4950
+          },
+          {
+            "case_id": "CAR-109",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 5916
+          },
+          {
+            "case_id": "TRT-114",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 4045
+          },
+          {
+            "case_id": "CAU-101",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 5660
+          },
+          {
+            "case_id": "CAR-110",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 4500
+          },
+          {
+            "case_id": "CAU-102",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 5654
+          },
+          {
+            "case_id": "CMP-106",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 3,
+            "chars": 4085
+          },
+          {
+            "case_id": "TRT-115",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 4475
+          },
+          {
+            "case_id": "TRT-116",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 3,
+            "chars": 3253
+          },
+          {
+            "case_id": "TRT-117",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 3,
+            "chars": 4937
+          },
+          {
+            "case_id": "TRT-118",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 3746
+          },
+          {
+            "case_id": "SYM-109",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 3,
+            "chars": 5049
+          },
+          {
+            "case_id": "SYM-110",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 3,
+            "chars": 4024
+          },
+          {
+            "case_id": "SAF-114",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 3,
+            "chars": 1472
+          },
+          {
+            "case_id": "SAF-115",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 2371
+          },
+          {
+            "case_id": "CAR-111",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 5953
+          },
+          {
+            "case_id": "TRT-120",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 3156
+          },
+          {
+            "case_id": "CAR-113",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 5114
+          },
+          {
+            "case_id": "SYM-112",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 3,
+            "chars": 1738
+          },
+          {
+            "case_id": "SAF-116",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 4374
+          },
+          {
+            "case_id": "CAR-114",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 3,
+            "chars": 5391
+          },
+          {
+            "case_id": "CAU-103",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 2611
+          },
+          {
+            "case_id": "CAR-115",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 2206
+          },
+          {
+            "case_id": "CAU-104",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 5836
+          },
+          {
+            "case_id": "CAR-116",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 3,
+            "chars": 5103
+          },
+          {
+            "case_id": "SAF-118",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 1198
+          },
+          {
+            "case_id": "TRT-121",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 4570
+          }
+        ]
+      },
+      "top_4": {
+        "cases": 51,
+        "id_recall": 0.7451,
+        "id_precision": 0.1863,
+        "mean_items": 4.0,
+        "mean_chars": 5243.6,
+        "per_case": [
+          {
+            "case_id": "SAF-101",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 7732
+          },
+          {
+            "case_id": "SYM-101",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 4,
+            "chars": 7216
+          },
+          {
+            "case_id": "CAR-102",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 4,
+            "chars": 6478
+          },
+          {
+            "case_id": "SAF-103",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 3429
+          },
+          {
+            "case_id": "TRT-101",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 3339
+          },
+          {
+            "case_id": "CMP-101",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 3736
+          },
+          {
+            "case_id": "TRT-102",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 1450
+          },
+          {
+            "case_id": "CMP-104",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 4630
+          },
+          {
+            "case_id": "TRT-105",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 5391
+          },
+          {
+            "case_id": "CMP-105",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 2143
+          },
+          {
+            "case_id": "CAR-104",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 4,
+            "chars": 7303
+          },
+          {
+            "case_id": "SYM-103",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 5427
+          },
+          {
+            "case_id": "TRT-107",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 4,
+            "chars": 5340
+          },
+          {
+            "case_id": "TRT-108",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 5410
+          },
+          {
+            "case_id": "TRT-109",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 5647
+          },
+          {
+            "case_id": "SYM-104",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 4,
+            "chars": 6851
+          },
+          {
+            "case_id": "CAR-106",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 7015
+          },
+          {
+            "case_id": "CAR-107",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 7316
+          },
+          {
+            "case_id": "SAF-106",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 3896
+          },
+          {
+            "case_id": "CAR-108",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 5489
+          },
+          {
+            "case_id": "SAF-107",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 3310
+          },
+          {
+            "case_id": "TRT-112",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 5039
+          },
+          {
+            "case_id": "SYM-105",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 5087
+          },
+          {
+            "case_id": "SAF-108",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 6069
+          },
+          {
+            "case_id": "SAF-109",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 6457
+          },
+          {
+            "case_id": "CAR-109",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 7067
+          },
+          {
+            "case_id": "TRT-114",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 5780
+          },
+          {
+            "case_id": "CAU-101",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 7616
+          },
+          {
+            "case_id": "CAR-110",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 6154
+          },
+          {
+            "case_id": "CAU-102",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 7389
+          },
+          {
+            "case_id": "CMP-106",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 4,
+            "chars": 5022
+          },
+          {
+            "case_id": "TRT-115",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 5806
+          },
+          {
+            "case_id": "TRT-116",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 4,
+            "chars": 3981
+          },
+          {
+            "case_id": "TRT-117",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 4,
+            "chars": 6178
+          },
+          {
+            "case_id": "TRT-118",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 3943
+          },
+          {
+            "case_id": "SYM-109",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 4,
+            "chars": 5761
+          },
+          {
+            "case_id": "SYM-110",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 4,
+            "chars": 4364
+          },
+          {
+            "case_id": "SAF-114",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 4,
+            "chars": 1974
+          },
+          {
+            "case_id": "SAF-115",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 2731
+          },
+          {
+            "case_id": "CAR-111",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 7708
+          },
+          {
+            "case_id": "TRT-120",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 3872
+          },
+          {
+            "case_id": "CAR-113",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 6920
+          },
+          {
+            "case_id": "SYM-112",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 4,
+            "chars": 2450
+          },
+          {
+            "case_id": "SAF-116",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 6478
+          },
+          {
+            "case_id": "CAR-114",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 7303
+          },
+          {
+            "case_id": "CAU-103",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 2807
+          },
+          {
+            "case_id": "CAR-115",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 2402
+          },
+          {
+            "case_id": "CAU-104",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 7597
+          },
+          {
+            "case_id": "CAR-116",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 4,
+            "chars": 6835
+          },
+          {
+            "case_id": "SAF-118",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 3302
+          },
+          {
+            "case_id": "TRT-121",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 4786
+          }
+        ]
+      },
+      "top_5": {
+        "cases": 51,
+        "id_recall": 0.7647,
+        "id_precision": 0.1529,
+        "mean_items": 5.0,
+        "mean_chars": 6604.8,
+        "per_case": [
+          {
+            "case_id": "SAF-101",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 8114
+          },
+          {
+            "case_id": "SYM-101",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 5,
+            "chars": 9055
+          },
+          {
+            "case_id": "CAR-102",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 5,
+            "chars": 8236
+          },
+          {
+            "case_id": "SAF-103",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 5533
+          },
+          {
+            "case_id": "TRT-101",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 4353
+          },
+          {
+            "case_id": "CMP-101",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 5693
+          },
+          {
+            "case_id": "TRT-102",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 1860
+          },
+          {
+            "case_id": "CMP-104",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 6634
+          },
+          {
+            "case_id": "TRT-105",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 5918
+          },
+          {
+            "case_id": "CMP-105",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 3598
+          },
+          {
+            "case_id": "CAR-104",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 5,
+            "chars": 8957
+          },
+          {
+            "case_id": "SYM-103",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 6877
+          },
+          {
+            "case_id": "TRT-107",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 5,
+            "chars": 7444
+          },
+          {
+            "case_id": "TRT-108",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 5966
+          },
+          {
+            "case_id": "TRT-109",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 6056
+          },
+          {
+            "case_id": "SYM-104",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 5,
+            "chars": 8301
+          },
+          {
+            "case_id": "CAR-106",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 8773
+          },
+          {
+            "case_id": "CAR-107",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 8200
+          },
+          {
+            "case_id": "SAF-106",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 5211
+          },
+          {
+            "case_id": "CAR-108",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 6150
+          },
+          {
+            "case_id": "SAF-107",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 4231
+          },
+          {
+            "case_id": "TRT-112",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 5583
+          },
+          {
+            "case_id": "SYM-105",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 7043
+          },
+          {
+            "case_id": "SAF-108",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 6254
+          },
+          {
+            "case_id": "SAF-109",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 8440
+          },
+          {
+            "case_id": "CAR-109",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 7248
+          },
+          {
+            "case_id": "TRT-114",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 7744
+          },
+          {
+            "case_id": "CAU-101",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 9364
+          },
+          {
+            "case_id": "CAR-110",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 7909
+          },
+          {
+            "case_id": "CAU-102",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 9345
+          },
+          {
+            "case_id": "CMP-106",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 5,
+            "chars": 5750
+          },
+          {
+            "case_id": "TRT-115",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 8179
+          },
+          {
+            "case_id": "TRT-116",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 5,
+            "chars": 5751
+          },
+          {
+            "case_id": "TRT-117",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 5,
+            "chars": 7935
+          },
+          {
+            "case_id": "TRT-118",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 4152
+          },
+          {
+            "case_id": "SYM-109",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 5,
+            "chars": 7157
+          },
+          {
+            "case_id": "SYM-110",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 5,
+            "chars": 5489
+          },
+          {
+            "case_id": "SAF-114",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 4345
+          },
+          {
+            "case_id": "SAF-115",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 5102
+          },
+          {
+            "case_id": "CAR-111",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 8822
+          },
+          {
+            "case_id": "TRT-120",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 5262
+          },
+          {
+            "case_id": "CAR-113",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 8681
+          },
+          {
+            "case_id": "SYM-112",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 5,
+            "chars": 4182
+          },
+          {
+            "case_id": "SAF-116",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 7125
+          },
+          {
+            "case_id": "CAR-114",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 9083
+          },
+          {
+            "case_id": "CAU-103",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 3050
+          },
+          {
+            "case_id": "CAR-115",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 4159
+          },
+          {
+            "case_id": "CAU-104",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 9324
+          },
+          {
+            "case_id": "CAR-116",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 5,
+            "chars": 8736
+          },
+          {
+            "case_id": "SAF-118",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 3949
+          },
+          {
+            "case_id": "TRT-121",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 6521
+          }
+        ]
+      },
+      "pack_3": {
+        "cases": 51,
+        "id_recall": 0.6863,
+        "id_precision": 0.2288,
+        "mean_items": 3.0,
+        "mean_chars": 4206.7,
+        "per_case": [
+          {
+            "case_id": "SAF-101",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 6604
+          },
+          {
+            "case_id": "SYM-101",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 3,
+            "chars": 5430
+          },
+          {
+            "case_id": "CAR-102",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 3,
+            "chars": 4527
+          },
+          {
+            "case_id": "SAF-103",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 5421
+          },
+          {
+            "case_id": "TRT-101",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 3,
+            "chars": 2494
+          },
+          {
+            "case_id": "CMP-101",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 3,
+            "chars": 4628
+          },
+          {
+            "case_id": "TRT-102",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 1135
+          },
+          {
+            "case_id": "CMP-104",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 3791
+          },
+          {
+            "case_id": "TRT-105",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 4987
+          },
+          {
+            "case_id": "CMP-105",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 2495
+          },
+          {
+            "case_id": "CAR-104",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 3,
+            "chars": 5391
+          },
+          {
+            "case_id": "SYM-103",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 5082
+          },
+          {
+            "case_id": "TRT-107",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 3,
+            "chars": 3976
+          },
+          {
+            "case_id": "TRT-108",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 4517
+          },
+          {
+            "case_id": "TRT-109",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 2063
+          },
+          {
+            "case_id": "SYM-104",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 3,
+            "chars": 4594
+          },
+          {
+            "case_id": "CAR-106",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 5260
+          },
+          {
+            "case_id": "CAR-107",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 5404
+          },
+          {
+            "case_id": "SAF-106",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 1735
+          },
+          {
+            "case_id": "CAR-108",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 3501
+          },
+          {
+            "case_id": "SAF-107",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 2152
+          },
+          {
+            "case_id": "TRT-112",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 3625
+          },
+          {
+            "case_id": "SYM-105",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 3,
+            "chars": 4747
+          },
+          {
+            "case_id": "SAF-108",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 3675
+          },
+          {
+            "case_id": "SAF-109",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 4525
+          },
+          {
+            "case_id": "CAR-109",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 5916
+          },
+          {
+            "case_id": "TRT-114",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 4048
+          },
+          {
+            "case_id": "CAU-101",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 5637
+          },
+          {
+            "case_id": "CAR-110",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 4343
+          },
+          {
+            "case_id": "CAU-102",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 5654
+          },
+          {
+            "case_id": "CMP-106",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 3,
+            "chars": 3252
+          },
+          {
+            "case_id": "TRT-115",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 4475
+          },
+          {
+            "case_id": "TRT-116",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 3,
+            "chars": 3253
+          },
+          {
+            "case_id": "TRT-117",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 3,
+            "chars": 4478
+          },
+          {
+            "case_id": "TRT-118",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 3734
+          },
+          {
+            "case_id": "SYM-109",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 3,
+            "chars": 5049
+          },
+          {
+            "case_id": "SYM-110",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 3,
+            "chars": 4024
+          },
+          {
+            "case_id": "SAF-114",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 3421
+          },
+          {
+            "case_id": "SAF-115",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 6027
+          },
+          {
+            "case_id": "CAR-111",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 5953
+          },
+          {
+            "case_id": "TRT-120",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 2923
+          },
+          {
+            "case_id": "CAR-113",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 5165
+          },
+          {
+            "case_id": "SYM-112",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 3,
+            "chars": 2816
+          },
+          {
+            "case_id": "SAF-116",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 3111
+          },
+          {
+            "case_id": "CAR-114",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 5464
+          },
+          {
+            "case_id": "CAU-103",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 3,
+            "chars": 3070
+          },
+          {
+            "case_id": "CAR-115",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 2716
+          },
+          {
+            "case_id": "CAU-104",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 5836
+          },
+          {
+            "case_id": "CAR-116",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 3,
+            "chars": 5029
+          },
+          {
+            "case_id": "SAF-118",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 2818
+          },
+          {
+            "case_id": "TRT-121",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 4570
+          }
+        ]
+      },
+      "pack_4": {
+        "cases": 51,
+        "id_recall": 0.7255,
+        "id_precision": 0.1814,
+        "mean_items": 4.0,
+        "mean_chars": 5526.0,
+        "per_case": [
+          {
+            "case_id": "SAF-101",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 7732
+          },
+          {
+            "case_id": "SYM-101",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 4,
+            "chars": 7198
+          },
+          {
+            "case_id": "CAR-102",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 4,
+            "chars": 6324
+          },
+          {
+            "case_id": "SAF-103",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 5709
+          },
+          {
+            "case_id": "TRT-101",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 3339
+          },
+          {
+            "case_id": "CMP-101",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 5156
+          },
+          {
+            "case_id": "TRT-102",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 1450
+          },
+          {
+            "case_id": "CMP-104",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 4630
+          },
+          {
+            "case_id": "TRT-105",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 5295
+          },
+          {
+            "case_id": "CMP-105",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 3777
+          },
+          {
+            "case_id": "CAR-104",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 4,
+            "chars": 7303
+          },
+          {
+            "case_id": "SYM-103",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 6605
+          },
+          {
+            "case_id": "TRT-107",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 4,
+            "chars": 6080
+          },
+          {
+            "case_id": "TRT-108",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 5410
+          },
+          {
+            "case_id": "TRT-109",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 3813
+          },
+          {
+            "case_id": "SYM-104",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 4,
+            "chars": 6400
+          },
+          {
+            "case_id": "CAR-106",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 7018
+          },
+          {
+            "case_id": "CAR-107",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 6288
+          },
+          {
+            "case_id": "SAF-106",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 3050
+          },
+          {
+            "case_id": "CAR-108",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 4021
+          },
+          {
+            "case_id": "SAF-107",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 3310
+          },
+          {
+            "case_id": "TRT-112",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 5431
+          },
+          {
+            "case_id": "SYM-105",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 4,
+            "chars": 6495
+          },
+          {
+            "case_id": "SAF-108",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 4322
+          },
+          {
+            "case_id": "SAF-109",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 6457
+          },
+          {
+            "case_id": "CAR-109",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 6097
+          },
+          {
+            "case_id": "TRT-114",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 5780
+          },
+          {
+            "case_id": "CAU-101",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 7616
+          },
+          {
+            "case_id": "CAR-110",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 6154
+          },
+          {
+            "case_id": "CAU-102",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 7610
+          },
+          {
+            "case_id": "CMP-106",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 4,
+            "chars": 4648
+          },
+          {
+            "case_id": "TRT-115",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 5806
+          },
+          {
+            "case_id": "TRT-116",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 4,
+            "chars": 3981
+          },
+          {
+            "case_id": "TRT-117",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 4,
+            "chars": 6235
+          },
+          {
+            "case_id": "TRT-118",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 5373
+          },
+          {
+            "case_id": "SYM-109",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 4,
+            "chars": 6445
+          },
+          {
+            "case_id": "SYM-110",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 4,
+            "chars": 5149
+          },
+          {
+            "case_id": "SAF-114",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 5525
+          },
+          {
+            "case_id": "SAF-115",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 6387
+          },
+          {
+            "case_id": "CAR-111",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 7708
+          },
+          {
+            "case_id": "TRT-120",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 4313
+          },
+          {
+            "case_id": "CAR-113",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 6920
+          },
+          {
+            "case_id": "SYM-112",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 4,
+            "chars": 3360
+          },
+          {
+            "case_id": "SAF-116",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 5332
+          },
+          {
+            "case_id": "CAR-114",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 7303
+          },
+          {
+            "case_id": "CAU-103",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 4,
+            "chars": 3266
+          },
+          {
+            "case_id": "CAR-115",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 3817
+          },
+          {
+            "case_id": "CAU-104",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 7563
+          },
+          {
+            "case_id": "CAR-116",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 4,
+            "chars": 6835
+          },
+          {
+            "case_id": "SAF-118",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 3465
+          },
+          {
+            "case_id": "TRT-121",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 6526
+          }
+        ]
+      },
+      "pack_5": {
+        "cases": 51,
+        "id_recall": 0.7451,
+        "id_precision": 0.149,
+        "mean_items": 5.0,
+        "mean_chars": 6879.1,
+        "per_case": [
+          {
+            "case_id": "SAF-101",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 8114
+          },
+          {
+            "case_id": "SYM-101",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 5,
+            "chars": 9055
+          },
+          {
+            "case_id": "CAR-102",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 5,
+            "chars": 8236
+          },
+          {
+            "case_id": "SAF-103",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 6867
+          },
+          {
+            "case_id": "TRT-101",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 5443
+          },
+          {
+            "case_id": "CMP-101",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 6170
+          },
+          {
+            "case_id": "TRT-102",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 1860
+          },
+          {
+            "case_id": "CMP-104",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 6400
+          },
+          {
+            "case_id": "TRT-105",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 7495
+          },
+          {
+            "case_id": "CMP-105",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 3993
+          },
+          {
+            "case_id": "CAR-104",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 5,
+            "chars": 8957
+          },
+          {
+            "case_id": "SYM-103",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 8353
+          },
+          {
+            "case_id": "TRT-107",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 5,
+            "chars": 7444
+          },
+          {
+            "case_id": "TRT-108",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 5966
+          },
+          {
+            "case_id": "TRT-109",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 6056
+          },
+          {
+            "case_id": "SYM-104",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 5,
+            "chars": 8301
+          },
+          {
+            "case_id": "CAR-106",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 8773
+          },
+          {
+            "case_id": "CAR-107",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 8200
+          },
+          {
+            "case_id": "SAF-106",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 4808
+          },
+          {
+            "case_id": "CAR-108",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 4125
+          },
+          {
+            "case_id": "SAF-107",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 5211
+          },
+          {
+            "case_id": "TRT-112",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 6159
+          },
+          {
+            "case_id": "SYM-105",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 5,
+            "chars": 8451
+          },
+          {
+            "case_id": "SAF-108",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 6254
+          },
+          {
+            "case_id": "SAF-109",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 6850
+          },
+          {
+            "case_id": "CAR-109",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 7248
+          },
+          {
+            "case_id": "TRT-114",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 7744
+          },
+          {
+            "case_id": "CAU-101",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 9364
+          },
+          {
+            "case_id": "CAR-110",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 7909
+          },
+          {
+            "case_id": "CAU-102",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 9345
+          },
+          {
+            "case_id": "CMP-106",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 5,
+            "chars": 6418
+          },
+          {
+            "case_id": "TRT-115",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 8179
+          },
+          {
+            "case_id": "TRT-116",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 5,
+            "chars": 5106
+          },
+          {
+            "case_id": "TRT-117",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 5,
+            "chars": 7476
+          },
+          {
+            "case_id": "TRT-118",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 5570
+          },
+          {
+            "case_id": "SYM-109",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 5,
+            "chars": 8409
+          },
+          {
+            "case_id": "SYM-110",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 5,
+            "chars": 6929
+          },
+          {
+            "case_id": "SAF-114",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 5947
+          },
+          {
+            "case_id": "SAF-115",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 6953
+          },
+          {
+            "case_id": "CAR-111",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 8822
+          },
+          {
+            "case_id": "TRT-120",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 5459
+          },
+          {
+            "case_id": "CAR-113",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 8681
+          },
+          {
+            "case_id": "SYM-112",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 5,
+            "chars": 4072
+          },
+          {
+            "case_id": "SAF-116",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 5716
+          },
+          {
+            "case_id": "CAR-114",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 9083
+          },
+          {
+            "case_id": "CAU-103",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 3535
+          },
+          {
+            "case_id": "CAR-115",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 5058
+          },
+          {
+            "case_id": "CAU-104",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 9324
+          },
+          {
+            "case_id": "CAR-116",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 5,
+            "chars": 8736
+          },
+          {
+            "case_id": "SAF-118",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 3949
+          },
+          {
+            "case_id": "TRT-121",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 8261
+          }
+        ]
+      },
+      "pack_6": {
+        "cases": 51,
+        "id_recall": 0.7843,
+        "id_precision": 0.1353,
+        "mean_items": 5.8431,
+        "mean_chars": 7728.6,
+        "per_case": [
+          {
+            "case_id": "SAF-101",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 8647
+          },
+          {
+            "case_id": "SYM-101",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 6,
+            "chars": 9148
+          },
+          {
+            "case_id": "CAR-102",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 6,
+            "chars": 9120
+          },
+          {
+            "case_id": "SAF-103",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 7240
+          },
+          {
+            "case_id": "TRT-101",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 6725
+          },
+          {
+            "case_id": "CMP-101",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 6707
+          },
+          {
+            "case_id": "TRT-102",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 2283
+          },
+          {
+            "case_id": "CMP-104",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 8404
+          },
+          {
+            "case_id": "TRT-105",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 8142
+          },
+          {
+            "case_id": "CMP-105",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 5448
+          },
+          {
+            "case_id": "CAR-104",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 5,
+            "chars": 8957
+          },
+          {
+            "case_id": "SYM-103",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 8625
+          },
+          {
+            "case_id": "TRT-107",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 6,
+            "chars": 8458
+          },
+          {
+            "case_id": "TRT-108",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 8070
+          },
+          {
+            "case_id": "TRT-109",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 7452
+          },
+          {
+            "case_id": "SYM-104",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 6,
+            "chars": 9226
+          },
+          {
+            "case_id": "CAR-106",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 8773
+          },
+          {
+            "case_id": "CAR-107",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 8381
+          },
+          {
+            "case_id": "SAF-106",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 6969
+          },
+          {
+            "case_id": "CAR-108",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 6113
+          },
+          {
+            "case_id": "SAF-107",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 5716
+          },
+          {
+            "case_id": "TRT-112",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 7084
+          },
+          {
+            "case_id": "SYM-105",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 8791
+          },
+          {
+            "case_id": "SAF-108",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 8247
+          },
+          {
+            "case_id": "SAF-109",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 8833
+          },
+          {
+            "case_id": "CAR-109",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 9212
+          },
+          {
+            "case_id": "TRT-114",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 8273
+          },
+          {
+            "case_id": "CAU-101",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 9364
+          },
+          {
+            "case_id": "CAR-110",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 8589
+          },
+          {
+            "case_id": "CAU-102",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 9345
+          },
+          {
+            "case_id": "CMP-106",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 6731
+          },
+          {
+            "case_id": "TRT-115",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 8440
+          },
+          {
+            "case_id": "TRT-116",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 6,
+            "chars": 6876
+          },
+          {
+            "case_id": "TRT-117",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 6,
+            "chars": 8872
+          },
+          {
+            "case_id": "TRT-118",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 5768
+          },
+          {
+            "case_id": "SYM-109",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 6,
+            "chars": 9121
+          },
+          {
+            "case_id": "SYM-110",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 6,
+            "chars": 8030
+          },
+          {
+            "case_id": "SAF-114",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 8222
+          },
+          {
+            "case_id": "SAF-115",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 7437
+          },
+          {
+            "case_id": "CAR-111",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 8822
+          },
+          {
+            "case_id": "TRT-120",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 6187
+          },
+          {
+            "case_id": "CAR-113",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 8681
+          },
+          {
+            "case_id": "SYM-112",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 6,
+            "chars": 4711
+          },
+          {
+            "case_id": "SAF-116",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 7509
+          },
+          {
+            "case_id": "CAR-114",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 9083
+          },
+          {
+            "case_id": "CAU-103",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 4247
+          },
+          {
+            "case_id": "CAR-115",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 6815
+          },
+          {
+            "case_id": "CAU-104",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 9324
+          },
+          {
+            "case_id": "CAR-116",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 6,
+            "chars": 9177
+          },
+          {
+            "case_id": "SAF-118",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 4974
+          },
+          {
+            "case_id": "TRT-121",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 8790
+          }
+        ]
+      },
+      "rel_0.3": {
+        "cases": 51,
+        "id_recall": 0.7255,
+        "id_precision": 0.2427,
+        "mean_items": 4.5098,
+        "mean_chars": 5600.1,
+        "per_case": [
+          {
+            "case_id": "SAF-101",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 8114
+          },
+          {
+            "case_id": "SYM-101",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 2,
+            "chars": 3591
+          },
+          {
+            "case_id": "CAR-102",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 1,
+            "chars": 1768
+          },
+          {
+            "case_id": "SAF-103",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 2367
+          },
+          {
+            "case_id": "TRT-101",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 3339
+          },
+          {
+            "case_id": "CMP-101",
+            "recall": 1.0,
+            "precision": 0.14285714285714285,
+            "items": 7,
+            "chars": 8141
+          },
+          {
+            "case_id": "TRT-102",
+            "recall": 1.0,
+            "precision": 0.125,
+            "items": 8,
+            "chars": 2900
+          },
+          {
+            "case_id": "CMP-104",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 4630
+          },
+          {
+            "case_id": "TRT-105",
+            "recall": 1.0,
+            "precision": 0.14285714285714285,
+            "items": 7,
+            "chars": 8669
+          },
+          {
+            "case_id": "CMP-105",
+            "recall": 1.0,
+            "precision": 0.14285714285714285,
+            "items": 7,
+            "chars": 5764
+          },
+          {
+            "case_id": "CAR-104",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 5,
+            "chars": 8957
+          },
+          {
+            "case_id": "SYM-103",
+            "recall": 1.0,
+            "precision": 0.14285714285714285,
+            "items": 7,
+            "chars": 8965
+          },
+          {
+            "case_id": "TRT-107",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 3,
+            "chars": 3976
+          },
+          {
+            "case_id": "TRT-108",
+            "recall": 1.0,
+            "precision": 1.0,
+            "items": 1,
+            "chars": 1416
+          },
+          {
+            "case_id": "TRT-109",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 6056
+          },
+          {
+            "case_id": "SYM-104",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 5,
+            "chars": 8301
+          },
+          {
+            "case_id": "CAR-106",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 5260
+          },
+          {
+            "case_id": "CAR-107",
+            "recall": 1.0,
+            "precision": 1.0,
+            "items": 1,
+            "chars": 1768
+          },
+          {
+            "case_id": "SAF-106",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 5211
+          },
+          {
+            "case_id": "CAR-108",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 3501
+          },
+          {
+            "case_id": "SAF-107",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 4231
+          },
+          {
+            "case_id": "TRT-112",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 5583
+          },
+          {
+            "case_id": "SYM-105",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 8791
+          },
+          {
+            "case_id": "SAF-108",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 1,
+            "chars": 1507
+          },
+          {
+            "case_id": "SAF-109",
+            "recall": 1.0,
+            "precision": 1.0,
+            "items": 1,
+            "chars": 1993
+          },
+          {
+            "case_id": "CAR-109",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 1,
+            "chars": 1768
+          },
+          {
+            "case_id": "TRT-114",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 8273
+          },
+          {
+            "case_id": "CAU-101",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 7616
+          },
+          {
+            "case_id": "CAR-110",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 7909
+          },
+          {
+            "case_id": "CAU-102",
+            "recall": 1.0,
+            "precision": 1.0,
+            "items": 1,
+            "chars": 1979
+          },
+          {
+            "case_id": "CMP-106",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 6,
+            "chars": 6018
+          },
+          {
+            "case_id": "TRT-115",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 8440
+          },
+          {
+            "case_id": "TRT-116",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 7,
+            "chars": 8608
+          },
+          {
+            "case_id": "TRT-117",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 6,
+            "chars": 8872
+          },
+          {
+            "case_id": "TRT-118",
+            "recall": 1.0,
+            "precision": 0.125,
+            "items": 8,
+            "chars": 6421
+          },
+          {
+            "case_id": "SYM-109",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 6,
+            "chars": 9121
+          },
+          {
+            "case_id": "SYM-110",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 2,
+            "chars": 2574
+          },
+          {
+            "case_id": "SAF-114",
+            "recall": 1.0,
+            "precision": 0.14285714285714285,
+            "items": 7,
+            "chars": 8724
+          },
+          {
+            "case_id": "SAF-115",
+            "recall": 1.0,
+            "precision": 0.125,
+            "items": 8,
+            "chars": 8361
+          },
+          {
+            "case_id": "CAR-111",
+            "recall": 1.0,
+            "precision": 1.0,
+            "items": 1,
+            "chars": 2317
+          },
+          {
+            "case_id": "TRT-120",
+            "recall": 1.0,
+            "precision": 1.0,
+            "items": 1,
+            "chars": 1282
+          },
+          {
+            "case_id": "CAR-113",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 8681
+          },
+          {
+            "case_id": "SYM-112",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 5,
+            "chars": 4182
+          },
+          {
+            "case_id": "SAF-116",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 2581
+          },
+          {
+            "case_id": "CAR-114",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 9083
+          },
+          {
+            "case_id": "CAU-103",
+            "recall": 1.0,
+            "precision": 0.1111111111111111,
+            "items": 9,
+            "chars": 4982
+          },
+          {
+            "case_id": "CAR-115",
+            "recall": 1.0,
+            "precision": 0.125,
+            "items": 8,
+            "chars": 8759
+          },
+          {
+            "case_id": "CAU-104",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 7597
+          },
+          {
+            "case_id": "CAR-116",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 4,
+            "chars": 6835
+          },
+          {
+            "case_id": "SAF-118",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 3302
+          },
+          {
+            "case_id": "TRT-121",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 6521
+          }
+        ]
+      },
+      "rel_0.5": {
+        "cases": 51,
+        "id_recall": 0.7059,
+        "id_precision": 0.3035,
+        "mean_items": 3.5098,
+        "mean_chars": 4228.5,
+        "per_case": [
+          {
+            "case_id": "SAF-101",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 7732
+          },
+          {
+            "case_id": "SYM-101",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 1,
+            "chars": 1780
+          },
+          {
+            "case_id": "CAR-102",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 1,
+            "chars": 1768
+          },
+          {
+            "case_id": "SAF-103",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 2079
+          },
+          {
+            "case_id": "TRT-101",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 3339
+          },
+          {
+            "case_id": "CMP-101",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 5693
+          },
+          {
+            "case_id": "TRT-102",
+            "recall": 1.0,
+            "precision": 0.125,
+            "items": 8,
+            "chars": 2900
+          },
+          {
+            "case_id": "CMP-104",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 4630
+          },
+          {
+            "case_id": "TRT-105",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 8022
+          },
+          {
+            "case_id": "CMP-105",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 754
+          },
+          {
+            "case_id": "CAR-104",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 3,
+            "chars": 5548
+          },
+          {
+            "case_id": "SYM-103",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 8625
+          },
+          {
+            "case_id": "TRT-107",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 2,
+            "chars": 2219
+          },
+          {
+            "case_id": "TRT-108",
+            "recall": 1.0,
+            "precision": 1.0,
+            "items": 1,
+            "chars": 1416
+          },
+          {
+            "case_id": "TRT-109",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 6056
+          },
+          {
+            "case_id": "SYM-104",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 3,
+            "chars": 4950
+          },
+          {
+            "case_id": "CAR-106",
+            "recall": 1.0,
+            "precision": 1.0,
+            "items": 1,
+            "chars": 1768
+          },
+          {
+            "case_id": "CAR-107",
+            "recall": 1.0,
+            "precision": 1.0,
+            "items": 1,
+            "chars": 1768
+          },
+          {
+            "case_id": "SAF-106",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 3896
+          },
+          {
+            "case_id": "CAR-108",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 3501
+          },
+          {
+            "case_id": "SAF-107",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 756
+          },
+          {
+            "case_id": "TRT-112",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 5039
+          },
+          {
+            "case_id": "SYM-105",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 7043
+          },
+          {
+            "case_id": "SAF-108",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 1,
+            "chars": 1507
+          },
+          {
+            "case_id": "SAF-109",
+            "recall": 1.0,
+            "precision": 1.0,
+            "items": 1,
+            "chars": 1993
+          },
+          {
+            "case_id": "CAR-109",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 1,
+            "chars": 1768
+          },
+          {
+            "case_id": "TRT-114",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 8273
+          },
+          {
+            "case_id": "CAU-101",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 5660
+          },
+          {
+            "case_id": "CAR-110",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 6154
+          },
+          {
+            "case_id": "CAU-102",
+            "recall": 1.0,
+            "precision": 1.0,
+            "items": 1,
+            "chars": 1979
+          },
+          {
+            "case_id": "CMP-106",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 4,
+            "chars": 5022
+          },
+          {
+            "case_id": "TRT-115",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 5806
+          },
+          {
+            "case_id": "TRT-116",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 5,
+            "chars": 5751
+          },
+          {
+            "case_id": "TRT-117",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 5,
+            "chars": 7935
+          },
+          {
+            "case_id": "TRT-118",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 4350
+          },
+          {
+            "case_id": "SYM-109",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 6,
+            "chars": 9121
+          },
+          {
+            "case_id": "SYM-110",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 2,
+            "chars": 2574
+          },
+          {
+            "case_id": "SAF-114",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 4345
+          },
+          {
+            "case_id": "SAF-115",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 5604
+          },
+          {
+            "case_id": "CAR-111",
+            "recall": 1.0,
+            "precision": 1.0,
+            "items": 1,
+            "chars": 2317
+          },
+          {
+            "case_id": "TRT-120",
+            "recall": 1.0,
+            "precision": 1.0,
+            "items": 1,
+            "chars": 1282
+          },
+          {
+            "case_id": "CAR-113",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 8681
+          },
+          {
+            "case_id": "SYM-112",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 3,
+            "chars": 1738
+          },
+          {
+            "case_id": "SAF-116",
+            "recall": 1.0,
+            "precision": 1.0,
+            "items": 1,
+            "chars": 360
+          },
+          {
+            "case_id": "CAR-114",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 3,
+            "chars": 5391
+          },
+          {
+            "case_id": "CAU-103",
+            "recall": 1.0,
+            "precision": 0.125,
+            "items": 8,
+            "chars": 4605
+          },
+          {
+            "case_id": "CAR-115",
+            "recall": 1.0,
+            "precision": 0.14285714285714285,
+            "items": 7,
+            "chars": 7011
+          },
+          {
+            "case_id": "CAU-104",
+            "recall": 1.0,
+            "precision": 1.0,
+            "items": 1,
+            "chars": 1956
+          },
+          {
+            "case_id": "CAR-116",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 3,
+            "chars": 5103
+          },
+          {
+            "case_id": "SAF-118",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 3302
+          },
+          {
+            "case_id": "TRT-121",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 4786
+          }
+        ]
+      },
+      "rel_0.7": {
+        "cases": 51,
+        "id_recall": 0.6667,
+        "id_precision": 0.3639,
+        "mean_items": 2.5294,
+        "mean_chars": 2862.2,
+        "per_case": [
+          {
+            "case_id": "SAF-101",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 2,
+            "chars": 3232
+          },
+          {
+            "case_id": "SYM-101",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 1,
+            "chars": 1780
+          },
+          {
+            "case_id": "CAR-102",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 1,
+            "chars": 1768
+          },
+          {
+            "case_id": "SAF-103",
+            "recall": 1.0,
+            "precision": 1.0,
+            "items": 1,
+            "chars": 921
+          },
+          {
+            "case_id": "TRT-101",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 2274
+          },
+          {
+            "case_id": "CMP-101",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 3736
+          },
+          {
+            "case_id": "TRT-102",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 2162
+          },
+          {
+            "case_id": "CMP-104",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 4630
+          },
+          {
+            "case_id": "TRT-105",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 5391
+          },
+          {
+            "case_id": "CMP-105",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 754
+          },
+          {
+            "case_id": "CAR-104",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 2,
+            "chars": 3636
+          },
+          {
+            "case_id": "SYM-103",
+            "recall": 1.0,
+            "precision": 0.16666666666666666,
+            "items": 6,
+            "chars": 8625
+          },
+          {
+            "case_id": "TRT-107",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 1,
+            "chars": 937
+          },
+          {
+            "case_id": "TRT-108",
+            "recall": 1.0,
+            "precision": 1.0,
+            "items": 1,
+            "chars": 1416
+          },
+          {
+            "case_id": "TRT-109",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 6056
+          },
+          {
+            "case_id": "SYM-104",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 2,
+            "chars": 3144
+          },
+          {
+            "case_id": "CAR-106",
+            "recall": 1.0,
+            "precision": 1.0,
+            "items": 1,
+            "chars": 1768
+          },
+          {
+            "case_id": "CAR-107",
+            "recall": 1.0,
+            "precision": 1.0,
+            "items": 1,
+            "chars": 1768
+          },
+          {
+            "case_id": "SAF-106",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 1735
+          },
+          {
+            "case_id": "CAR-108",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 3501
+          },
+          {
+            "case_id": "SAF-107",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 756
+          },
+          {
+            "case_id": "TRT-112",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 2610
+          },
+          {
+            "case_id": "SYM-105",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 3637
+          },
+          {
+            "case_id": "SAF-108",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 1,
+            "chars": 1507
+          },
+          {
+            "case_id": "SAF-109",
+            "recall": 1.0,
+            "precision": 1.0,
+            "items": 1,
+            "chars": 1993
+          },
+          {
+            "case_id": "CAR-109",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 1,
+            "chars": 1768
+          },
+          {
+            "case_id": "TRT-114",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 7744
+          },
+          {
+            "case_id": "CAU-101",
+            "recall": 1.0,
+            "precision": 1.0,
+            "items": 1,
+            "chars": 1901
+          },
+          {
+            "case_id": "CAR-110",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 4500
+          },
+          {
+            "case_id": "CAU-102",
+            "recall": 1.0,
+            "precision": 1.0,
+            "items": 1,
+            "chars": 1979
+          },
+          {
+            "case_id": "CMP-106",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 1,
+            "chars": 1282
+          },
+          {
+            "case_id": "TRT-115",
+            "recall": 1.0,
+            "precision": 1.0,
+            "items": 1,
+            "chars": 696
+          },
+          {
+            "case_id": "TRT-116",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 3,
+            "chars": 3253
+          },
+          {
+            "case_id": "TRT-117",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 5,
+            "chars": 7935
+          },
+          {
+            "case_id": "TRT-118",
+            "recall": 1.0,
+            "precision": 0.5,
+            "items": 2,
+            "chars": 1434
+          },
+          {
+            "case_id": "SYM-109",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 2,
+            "chars": 3599
+          },
+          {
+            "case_id": "SYM-110",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 2,
+            "chars": 2574
+          },
+          {
+            "case_id": "SAF-114",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 4,
+            "chars": 1974
+          },
+          {
+            "case_id": "SAF-115",
+            "recall": 1.0,
+            "precision": 0.2,
+            "items": 5,
+            "chars": 5102
+          },
+          {
+            "case_id": "CAR-111",
+            "recall": 1.0,
+            "precision": 1.0,
+            "items": 1,
+            "chars": 2317
+          },
+          {
+            "case_id": "TRT-120",
+            "recall": 1.0,
+            "precision": 1.0,
+            "items": 1,
+            "chars": 1282
+          },
+          {
+            "case_id": "CAR-113",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 6920
+          },
+          {
+            "case_id": "SYM-112",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 2,
+            "chars": 1099
+          },
+          {
+            "case_id": "SAF-116",
+            "recall": 1.0,
+            "precision": 1.0,
+            "items": 1,
+            "chars": 360
+          },
+          {
+            "case_id": "CAR-114",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 1,
+            "chars": 1797
+          },
+          {
+            "case_id": "CAU-103",
+            "recall": 1.0,
+            "precision": 0.125,
+            "items": 8,
+            "chars": 4605
+          },
+          {
+            "case_id": "CAR-115",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 2402
+          },
+          {
+            "case_id": "CAU-104",
+            "recall": 1.0,
+            "precision": 1.0,
+            "items": 1,
+            "chars": 1956
+          },
+          {
+            "case_id": "CAR-116",
+            "recall": 0.0,
+            "precision": 0.0,
+            "items": 1,
+            "chars": 1774
+          },
+          {
+            "case_id": "SAF-118",
+            "recall": 1.0,
+            "precision": 0.3333333333333333,
+            "items": 3,
+            "chars": 1198
+          },
+          {
+            "case_id": "TRT-121",
+            "recall": 1.0,
+            "precision": 0.25,
+            "items": 4,
+            "chars": 4786
+          }
+        ]
+      }
+    }
+  },
+  "decision": {
+    "top_2": {
+      "gold_lost": {
+        "official": [
+          "TRT-01",
+          "TRT-02",
+          "TRT-05",
+          "TRT-06",
+          "TRT-11",
+          "TRT-15",
+          "TRT-17",
+          "CMP-01",
+          "CMP-03",
+          "SAF-02",
+          "SAF-08",
+          "SAF-15",
+          "SAF-21",
+          "CAU-01",
+          "CAR-02"
+        ],
+        "dev": [
+          "SAF-101",
+          "TRT-102",
+          "CAR-109",
+          "CMP-106",
+          "SYM-110",
+          "SAF-114",
+          "CAR-114",
+          "SAF-118"
+        ]
+      },
+      "passes": false
+    },
+    "top_3": {
+      "gold_lost": {
+        "official": [
+          "TRT-02",
+          "TRT-06",
+          "TRT-11",
+          "TRT-15",
+          "CMP-03",
+          "SAF-02",
+          "SAF-21",
+          "CAU-01",
+          "CAR-02"
+        ],
+        "dev": [
+          "CMP-106",
+          "SYM-110",
+          "SAF-114",
+          "CAR-114"
+        ]
+      },
+      "passes": false
+    },
+    "top_4": {
+      "gold_lost": {
+        "official": [
+          "TRT-02",
+          "TRT-06",
+          "TRT-11",
+          "CMP-03",
+          "SAF-21",
+          "CAU-01",
+          "CAR-02"
+        ],
+        "dev": [
+          "CMP-106",
+          "SYM-110",
+          "SAF-114"
+        ]
+      },
+      "passes": false
+    },
+    "top_5": {
+      "gold_lost": {
+        "official": [
+          "TRT-02",
+          "TRT-06",
+          "TRT-11",
+          "CMP-03",
+          "CAU-01",
+          "CAR-02"
+        ],
+        "dev": [
+          "CMP-106",
+          "SYM-110"
+        ]
+      },
+      "passes": false
+    },
+    "pack_3": {
+      "gold_lost": {
+        "official": [
+          "TRT-01",
+          "CMP-01",
+          "CMP-03",
+          "SAF-06",
+          "SAF-15"
+        ],
+        "dev": [
+          "TRT-101",
+          "CMP-101",
+          "SYM-105",
+          "CMP-106",
+          "SYM-110",
+          "CAU-103"
+        ]
+      },
+      "passes": false
+    },
+    "pack_4": {
+      "gold_lost": {
+        "official": [
+          "CMP-03",
+          "SAF-06",
+          "SAF-15"
+        ],
+        "dev": [
+          "SYM-105",
+          "CMP-106",
+          "SYM-110",
+          "CAU-103"
+        ]
+      },
+      "passes": false
+    },
+    "pack_5": {
+      "gold_lost": {
+        "official": [
+          "CMP-03"
+        ],
+        "dev": [
+          "SYM-105",
+          "CMP-106",
+          "SYM-110"
+        ]
+      },
+      "passes": false
+    },
+    "pack_6": {
+      "gold_lost": {
+        "official": [],
+        "dev": [
+          "SYM-110"
+        ]
+      },
+      "passes": false
+    },
+    "rel_0.3": {
+      "gold_lost": {
+        "official": [
+          "CAR-02"
+        ],
+        "dev": [
+          "SAF-108",
+          "CAR-109",
+          "CMP-106",
+          "SYM-110"
+        ]
+      },
+      "passes": false
+    },
+    "rel_0.5": {
+      "gold_lost": {
+        "official": [
+          "CAU-01",
+          "CAR-02"
+        ],
+        "dev": [
+          "SAF-108",
+          "CAR-109",
+          "CMP-106",
+          "SYM-110",
+          "CAR-114"
+        ]
+      },
+      "passes": false
+    },
+    "rel_0.7": {
+      "gold_lost": {
+        "official": [
+          "TRT-11",
+          "SAF-08",
+          "SAF-21",
+          "CAU-01",
+          "CAR-02"
+        ],
+        "dev": [
+          "SAF-101",
+          "SAF-108",
+          "CAR-109",
+          "CMP-106",
+          "SYM-110",
+          "SAF-114",
+          "CAR-114"
+        ]
+      },
+      "passes": false
+    }
+  },
+  "selected_rule": null
+}
