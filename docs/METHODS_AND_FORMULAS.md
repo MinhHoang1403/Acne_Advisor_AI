@@ -22,7 +22,11 @@ documentation does not establish its quality or optimality on this corpus.
 
 The sparse channel is Qdrant-native BM25 with collection-side IDF and the current
 build configuration: `k1=1.2`, `b=0.75`, `avg_len=256`, tokenizer `word`, lowercase
-and ASCII folding enabled, language `none`, no stemming, and no stopword list.
+and ASCII folding enabled, stemmer `{"type": "none"}` and an empty stopword set
+(Qdrant 1.20.3). Earlier builds disabled stemming and stopwords with
+`language: "none"`, which Qdrant deprecated in 1.19 in favour of the explicit
+options (qdrant/qdrant#9376); re-indexing all 965 chunks with both settings on
+Qdrant 1.20.3 produced identical sparse vectors, so retrieval is unchanged.
 ASCII folding was retained because the bounded accented/unaccented comparison
 preserved accented evidence visibility and improved unaccented parity; it is not
 claimed as a language-independent optimum. Here `avg_len=256` is
