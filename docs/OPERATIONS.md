@@ -330,8 +330,9 @@ trúc với gói dữ liệu chuẩn). Tối đa 25 MB/tệp. Docker gắn `./da
 backend để kho mới còn sau khi rebuild image.
 
 > Lưu ý: mỗi lần nạp/sửa/xóa tạo build ID mới, `data/sources/manifest.yaml` và
-> `data/knowledge_build_manifest.json` (được Git theo dõi) thay đổi theo. Kết quả đánh giá
-> chính thức chỉ ứng với build `7f5511b8dda3979a5552`.
+> `data/knowledge_build_manifest.json` (được Git theo dõi) thay đổi theo. Build gốc hiện tại là
+> `4ebb569e53c6117ca1b5` (11/12/2026, Qdrant 1.20.3); kết quả đánh giá chỉ ứng với build đã
+> ghi trong báo cáo đánh giá.
 
 Starting the UI or API normally reuses the existing indexed knowledge.
 `scripts/init_schema.py` owns SQL schema initialization and does not create,

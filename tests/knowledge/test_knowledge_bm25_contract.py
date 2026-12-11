@@ -8,7 +8,6 @@ from src.ingestion.bm25 import (
     BM25_AVG_LEN,
     BM25_B,
     BM25_K1,
-    BM25_LANGUAGE,
     BM25_MODEL,
     bm25_document,
     bm25_sparse_vector_config,
@@ -25,7 +24,9 @@ def test_native_bm25_document_has_explicit_shared_options() -> None:
     assert document.options.b == BM25_B == 0.75
     assert document.options.avg_len == BM25_AVG_LEN == 256.0
     assert document.options.tokenizer == models.TokenizerType.WORD
-    assert document.options.language == BM25_LANGUAGE == "none"
+    assert document.options.language is None
+    assert document.options.stemmer == models.DisabledStemmerParams(type=models.NoStemmer.NONE)
+    assert document.options.stopwords == models.StopwordsSet()
     assert document.options.lowercase is True
     assert document.options.ascii_folding is True
     assert bm25_document("query").options == document.options
@@ -78,14 +79,16 @@ def test_bm25_parameters_are_pinned_to_the_contract_id() -> None:
     from src.ingestion.bm25 import BM25_CONTRACT_ID, bm25_config
 
     pinned = {
-        "qdrant_native_bm25_word_language_none_ascii_folding": {
+        "qdrant_native_bm25_word_no_stemmer_no_stopwords_ascii_folding": {
             "k": 1.2,
             "b": 0.75,
             "avg_len": 256.0,
             "tokenizer": "word",
-            "language": "none",
+            "language": None,
             "lowercase": True,
             "ascii_folding": True,
+            "stemmer": {"type": "none"},
+            "stopwords": {},
         }
     }
     config = bm25_config().model_dump(mode="json", exclude_none=True)

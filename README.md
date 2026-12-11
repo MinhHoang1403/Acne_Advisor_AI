@@ -137,7 +137,7 @@ flowchart LR
 ```
 
 - Kho cũ vẫn phục vụ chat trong suốt thời gian build; chỉ chuyển sang kho mới khi kiểm tra đạt.
-- Tài liệu gốc chỉ đọc. Xóa hết tài liệu đã nạp sẽ kích hoạt lại đúng build gốc (`7f5511b8dda3979a5552`) mà không cần embed lại.
+- Tài liệu gốc chỉ đọc. Xóa hết tài liệu đã nạp sẽ kích hoạt lại đúng build gốc (`4ebb569e53c6117ca1b5`) mà không cần embed lại.
 - Phân quyền: admin chính (`ADMIN_OWNER_EMAIL`) sửa/xóa tài liệu và bổ nhiệm admin phụ; admin phụ chỉ nạp thêm. Mọi quyền được kiểm tra ở server.
 
 ### Thông số mặc định
@@ -158,7 +158,7 @@ Công thức và căn cứ khoa học của từng bước nằm ở [docs/METHO
 
 ## 4. Kho tri thức
 
-Build đang kích hoạt: **`7f5511b8dda3979a5552`**, ghi trong [`data/knowledge_build_manifest.json`](data/knowledge_build_manifest.json).
+Build đang kích hoạt: **`4ebb569e53c6117ca1b5`** (Qdrant 1.20.3, 11/12/2026), ghi trong [`data/knowledge_build_manifest.json`](data/knowledge_build_manifest.json). Build này thay `7f5511b8dda3979a5552` chỉ ở cấu hình BM25 tường minh; 965 đoạn, ID đoạn và kết quả truy hồi giống hệt.
 
 | Thành phần | Quy mô / cấu hình |
 | --- | --- |
