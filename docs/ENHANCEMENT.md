@@ -517,6 +517,7 @@ Vì sao theo thứ tự này:
 | 5 | Đã merge (#212). τ hiệu chỉnh = 0,72 trên 21 câu phải từ chối. Bộ chính thức có 41/80 ca trả lời đi đường nhanh. |
 | 6 | **Không đạt, không kích hoạt, không merge mã.** Chi tiết bên dưới. |
 | 7 | **Không đạt, không áp dụng.** Giữ script thí nghiệm. Chi tiết bên dưới. |
+| 8 | Đã chạy một lần đầy đủ (11/12/2026), fingerprint `fa9032ebde2dec1ed0faa08b`, build `7f5511b8dda3979a5552`. Chi tiết bên dưới. |
 
 **Bước 6 (C1 + C2).**
 
@@ -552,6 +553,34 @@ Vì sao theo thứ tự này:
 | 0,1 | 0,8375 | 0,6875 | 34,6% / 32,6% |
 
 - Ngay ngưỡng thấp nhất cũng làm mất đoạn đáp án ở cả hai bộ. Các ngưỡng giảm được ≥ 20% ký tự thì mất 3–8 ca. Vì vậy không áp dụng.
+
+**Bước 8 (đánh giá đầy đủ).**
+
+- `evaluation/results/` (System `gemini-3.5-flash-lite`, Judge `nvidia/nemotron-3.5-super-vl-120b-a12b`). Lần chạy có 2 ca lỗi tạm thời phía Gemini (TRT-13, TRT-14) và một chỉ số bị Judge trả 429 (CAR-10). Cả ba đã được chạy lại; bản cuối không còn lỗi.
+- So với mốc fingerprint `a5671c8…`:
+
+| Chỉ số | Mốc cũ | Lần này |
+| --- | ---: | ---: |
+| Faithfulness | 0,9625 [0,929; 0,985] | 0,9565 [0,925; 0,981] |
+| Answer Relevancy | 0,9107 | 0,8993 |
+| Context Precision | 0,938 | 0,8877 |
+| Context Recall | 0,9271 | 0,9469 |
+| Answer Correctness | 0,6997 | 0,7007 |
+| ID Recall (truy hồi / sinh) | 0,875 | 0,90 |
+| Từ chối đúng | 19/20 | 20/20 (định nghĩa ABS-09 đổi ở bước 4) |
+| Lượt LLM/ca | 2,62 | **2,22** |
+| Token/ca sinh | 3.220 | 3.982 |
+| p50 thời gian ca có câu trả lời | 4.885 ms | 5.587 ms |
+
+- Cổng bằng chứng mở ở 38/79 ca có câu trả lời. So hai nhóm trong cùng lần chạy:
+  - đi qua cổng: Faithfulness 0,959, p50 4.862 ms;
+  - đi qua LLM: Faithfulness 0,954, p50 6.019 ms.
+- **Vì sao p50 tổng không giảm:** chính Gemini chậm hơn hôm đo. Lượt quyết định đầu tiên không đổi mã nhưng p50 tăng từ 780 lên 1.208 ms; lượt sinh tăng từ 1.039 lên 1.434 ms. Vì vậy tiêu chí "p50 giảm" chưa kết luận được qua hai lần chạy khác ngày. Trong cùng một lần chạy, cổng rút ngắn p50 khoảng 1,2 giây.
+- **Đánh đổi đã biết của B1:**
+  - Ca qua cổng sinh câu trả lời từ toàn bộ ngữ cảnh đóng gói, không thu hẹp vào các đoạn hỗ trợ trực tiếp. Vì vậy Context Precision giảm (0,844 so với 0,927 ở nhóm LLM) và token tăng, trong khi Context Recall tăng (0,974 so với 0,923).
+  - TRT-16 (biệt dược Diane-35) đi đường LLM, thử lại rồi từ chối vì thiếu bằng chứng. Lần trước ca này được trả lời. Đây là dao động của quyết định LLM, cổng không tham gia.
+- **Sửa cách đếm** trong `evaluation/collect.py::llm_call_count`: trước đây đếm mọi quyết định, kể cả quyết định tất định của cổng. Nay chỉ đếm lượt có ghi timing `agent_decision_N` (tức có gọi LLM). Trường `llm_calls` của lần chạy này được tính lại từ `timings_ms` đã lưu, không gọi lại API.
+- Ablation trong `evaluation/results/ablation.json` dùng truy vấn của lần collect này, nên không so trực tiếp với `evaluation/retrieval_baseline/` (vốn dùng truy vấn của lần collect cũ).
 
 ---
 

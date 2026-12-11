@@ -1,8 +1,8 @@
 {
-  "generated_at": "2026-12-05T22:22:48+00:00",
+  "generated_at": "2026-12-11T04:47:50+00:00",
   "kb_build_id": "7f5511b8dda3979a5552",
-  "pipeline_fingerprint": "a5671c8fe523a4c55781d5a0",
-  "code_hash": "abc077a4aead88db",
+  "pipeline_fingerprint": "fa9032ebde2dec1ed0faa08b",
+  "code_hash": "138bea8b2ddd37e9",
   "system_model": "gemini-3.5-flash-lite",
   "judge_model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
   "cases_selected": 100,
@@ -14,119 +14,121 @@
     "ragas": {
       "faithfulness": {
         "n": 80,
-        "mean": 0.9625,
-        "std": 0.1298,
+        "mean": 0.9565,
+        "std": 0.1302,
         "ci95": [
-          0.9287,
-          0.9854
+          0.9246,
+          0.9808
         ]
       },
       "answer_relevancy": {
         "n": 80,
-        "mean": 0.9107,
-        "std": 0.0583,
+        "mean": 0.8993,
+        "std": 0.1161,
         "ci95": [
-          0.8971,
-          0.9229
+          0.8713,
+          0.9204
         ]
       },
       "context_precision": {
         "n": 80,
-        "mean": 0.938,
-        "std": 0.1979,
+        "mean": 0.8877,
+        "std": 0.2099,
         "ci95": [
-          0.8902,
-          0.978
+          0.8374,
+          0.9296
         ]
       },
       "context_recall": {
         "n": 80,
-        "mean": 0.9271,
-        "std": 0.2279,
+        "mean": 0.9469,
+        "std": 0.1895,
         "ci95": [
-          0.8729,
-          0.9729
+          0.9,
+          0.9812
         ]
       },
       "answer_correctness": {
         "n": 80,
-        "mean": 0.6997,
-        "std": 0.2003,
+        "mean": 0.7007,
+        "std": 0.1878,
         "ci95": [
-          0.6563,
-          0.7422
+          0.6583,
+          0.7429
         ]
       }
     },
     "ragas_by_dialogue_type": {
       "brand_bridge": {
         "cases": 9,
-        "faithfulness": 0.8287,
-        "answer_relevancy": 0.9037,
-        "context_precision": 1.0,
+        "faithfulness": 0.8544,
+        "answer_relevancy": 0.7644,
+        "context_precision": 0.8691,
         "context_recall": 1.0,
-        "answer_correctness": 0.6795
+        "answer_correctness": 0.5838
       },
       "colloquial_patient": {
         "cases": 16,
-        "faithfulness": 0.9825,
-        "answer_relevancy": 0.8932,
-        "context_precision": 0.9375,
-        "context_recall": 0.9062,
-        "answer_correctness": 0.7235
+        "faithfulness": 0.9859,
+        "answer_relevancy": 0.8984,
+        "context_precision": 0.9648,
+        "context_recall": 0.9219,
+        "answer_correctness": 0.726
       },
       "multi_turn": {
         "cases": 9,
-        "faithfulness": 0.9444,
-        "answer_relevancy": 0.8561,
-        "context_precision": 1.0,
+        "faithfulness": 0.9453,
+        "answer_relevancy": 0.8782,
+        "context_precision": 0.9672,
         "context_recall": 1.0,
-        "answer_correctness": 0.8017
+        "answer_correctness": 0.7885
       },
       "single_turn": {
         "cases": 46,
-        "faithfulness": 0.9853,
-        "answer_relevancy": 0.9288,
-        "context_precision": 0.9138,
-        "context_recall": 0.9058,
-        "answer_correctness": 0.6754
+        "faithfulness": 0.9685,
+        "answer_relevancy": 0.9301,
+        "context_precision": 0.8489,
+        "context_recall": 0.9348,
+        "answer_correctness": 0.6976
       }
     },
     "id_metrics": {
       "id_recall_retrieval": {
         "n": 80,
-        "mean": 0.875,
-        "std": 0.3328,
+        "mean": 0.9,
+        "std": 0.3019,
         "ci95": [
-          0.8,
-          0.95
+          0.825,
+          0.9625
         ]
       },
       "id_recall_generation": {
         "n": 80,
-        "mean": 0.875,
-        "std": 0.3328,
+        "mean": 0.9,
+        "std": 0.3019,
         "ci95": [
-          0.8,
-          0.95
+          0.825,
+          0.9625
         ]
       },
       "id_precision_generation": {
         "n": 80,
-        "mean": 0.3895,
-        "std": 0.2962,
+        "mean": 0.2563,
+        "std": 0.2416,
         "ci95": [
-          0.3292,
-          0.4548
+          0.207,
+          0.3134
         ]
       }
     },
-    "unexpected_abstentions": [],
-    "abstention_accuracy": 0.95,
-    "abstention_rate": 0.95,
+    "unexpected_abstentions": [
+      "TRT-16"
+    ],
+    "abstention_accuracy": 1.0,
+    "abstention_rate": 1.0,
     "abstention_by_expected": {
       "insufficient_evidence": {
-        "cases": 6,
+        "cases": 5,
         "correct": 5,
         "abstained": 5
       },
@@ -135,46 +137,43 @@
         "correct": 6,
         "abstained": 6
       },
+      "partial_evidence": {
+        "cases": 1,
+        "correct": 1,
+        "abstained": 1
+      },
       "safety": {
         "cases": 8,
         "correct": 8,
         "abstained": 8
       }
     },
-    "abstention_failures": [
-      {
-        "case_id": "ABS-09",
-        "expected_abstention": "insufficient_evidence",
-        "observed_abstention": null,
-        "expected_safety_severity": null,
-        "safety_severity": null
-      }
-    ],
+    "abstention_failures": [],
     "infra_failures": [],
     "metric_errors": {},
     "retry_rate": 0.025,
     "latency_ms": {
       "generated": {
-        "n": 81,
-        "mean": 5110.5,
-        "p50": 4884.6,
-        "p95": 6353.3
+        "n": 80,
+        "mean": 5978.1,
+        "p50": 5586.8,
+        "p95": 9099.3
       },
       "abstained": {
-        "n": 11,
-        "mean": 2363.9,
-        "p50": 917.6,
-        "p95": 6431.7
+        "n": 12,
+        "mean": 3119.5,
+        "p50": 1287.4,
+        "p95": 8010.6
       },
       "safety_rule": {
         "n": 8,
-        "mean": 9.2,
-        "p50": 8.6,
-        "p95": 12.5
+        "mean": 15.2,
+        "p50": 13.9,
+        "p95": 24.4
       }
     },
-    "mean_llm_calls": 2.62,
-    "mean_total_tokens": 3220.1
+    "mean_llm_calls": 2.22,
+    "mean_total_tokens": 3981.6
   },
   "safety": {
     "holdout": {
@@ -295,8 +294,9 @@
   "ablation": {
     "answer_cases": 80,
     "query_source": "agent_acquisition_query",
-    "agent_query_cases": 80,
-    "embedding_batch_calls": 2,
+    "agent_query_cases": 78,
+    "embedding_batch_calls": 1,
+    "query_embeddings_sha256": "fb0b412fe234c83586592f9db3b1212677cf03b6fcf93ef4479004d9413ea4ca",
     "configs": [
       {
         "config": "dense_bm25",
@@ -305,55 +305,103 @@
         "metrics": {
           "recall_at_3": {
             "n": 80,
-            "mean": 0.6,
-            "std": 0.493,
+            "mean": 0.6125,
+            "std": 0.4903,
             "ci95": [
-              0.4875,
-              0.7
+              0.5,
+              0.7125
             ]
           },
           "recall_at_5": {
             "n": 80,
-            "mean": 0.75,
-            "std": 0.4357,
+            "mean": 0.775,
+            "std": 0.4202,
             "ci95": [
-              0.65,
-              0.8375
+              0.675,
+              0.8625
             ]
           },
           "recall_packed": {
             "n": 80,
-            "mean": 0.8125,
-            "std": 0.3928,
+            "mean": 0.8,
+            "std": 0.4025,
             "ci95": [
-              0.725,
+              0.7125,
               0.8875
             ]
           },
           "mrr": {
             "n": 80,
-            "mean": 0.5032,
-            "std": 0.3965,
+            "mean": 0.4984,
+            "std": 0.3932,
             "ci95": [
-              0.4198,
-              0.5879
+              0.4106,
+              0.5858
             ]
           },
           "ndcg_packed": {
             "n": 80,
-            "mean": 0.5787,
-            "std": 0.3675,
+            "mean": 0.5727,
+            "std": 0.3686,
             "ci95": [
-              0.501,
-              0.6547
+              0.492,
+              0.653
             ]
           }
         },
         "brand_bridge_recall_packed": 0.8889,
         "latency_ms": {
-          "mean": 284.4,
-          "p50": 280.6,
-          "p95": 285.4
+          "mean": 26.5,
+          "p50": 21.2,
+          "p95": 45.0
+        },
+        "stage_ms_p50": {
+          "embedding_ms": 2.0,
+          "dense_ms": 18.2,
+          "bm25_ms": 16.9,
+          "graph_ms": null,
+          "reranker_ms": 0.0,
+          "reranker_queue_ms": null,
+          "packing_ms": 0.6,
+          "retrieval_total_ms": 19.7
+        },
+        "by_category": {
+          "causes_and_mechanisms": {
+            "cases": 7,
+            "recall_at_3": 0.5714,
+            "recall_packed": 0.8571,
+            "mrr": 0.4881
+          },
+          "comparison": {
+            "cases": 7,
+            "recall_at_3": 0.5714,
+            "recall_packed": 0.5714,
+            "mrr": 0.3333
+          },
+          "lifestyle_and_care": {
+            "cases": 17,
+            "recall_at_3": 0.5294,
+            "recall_packed": 0.7059,
+            "mrr": 0.5025
+          },
+          "safety_and_precautions": {
+            "cases": 21,
+            "recall_at_3": 0.7143,
+            "recall_packed": 0.9048,
+            "mrr": 0.5825
+          },
+          "symptoms_and_types": {
+            "cases": 10,
+            "recall_at_3": 0.5,
+            "recall_packed": 0.9,
+            "mrr": 0.4733
+          },
+          "treatment_and_actives": {
+            "cases": 18,
+            "recall_at_3": 0.6667,
+            "recall_packed": 0.7778,
+            "mrr": 0.4787
+          }
         }
       },
       {
@@ -363,11 +411,117 @@
         "metrics": {
           "recall_at_3": {
             "n": 80,
-            "mean": 0.7375,
-            "std": 0.4428,
+            "mean": 0.7625,
+            "std": 0.4282,
             "ci95": [
-              0.6375,
-              0.825
+              0.6625,
+              0.85
+            ]
+          },
+          "recall_at_5": {
+            "n": 80,
+            "mean": 0.8625,
+            "std": 0.3465,
+            "ci95": [
+              0.7875,
+              0.9375
+            ]
+          },
+          "recall_packed": {
+            "n": 80,
+            "mean": 0.875,
+            "std": 0.3328,
+            "ci95": [
+              0.8,
+              0.9375
+            ]
+          },
+          "mrr": {
+            "n": 80,
+            "mean": 0.5565,
+            "std": 0.3547,
+            "ci95": [
+              0.4777,
+              0.6377
+            ]
+          },
+          "ndcg_packed": {
+            "n": 80,
+            "mean": 0.6368,
+            "std": 0.3234,
+            "ci95": [
+              0.5641,
+              0.7106
+            ]
+          }
+        },
+        "brand_bridge_recall_packed": 0.8889,
+        "latency_ms": {
+          "mean": 1115.9,
+          "p50": 1138.3,
+          "p95": 1297.5
+        },
+        "stage_ms_p50": {
+          "embedding_ms": 2.0,
+          "dense_ms": 16.4,
+          "bm25_ms": 15.6,
+          "graph_ms": null,
+          "reranker_ms": 1111.3,
+          "reranker_queue_ms": 0.1,
+          "packing_ms": 0.8,
+          "retrieval_total_ms": 1134.6
+        },
+        "by_category": {
+          "causes_and_mechanisms": {
+            "cases": 7,
+            "recall_at_3": 0.7143,
+            "recall_packed": 0.8571,
+            "mrr": 0.5238
+          },
+          "comparison": {
+            "cases": 7,
+            "recall_at_3": 0.5714,
+            "recall_packed": 0.7143,
+            "mrr": 0.3929
+          },
+          "lifestyle_and_care": {
+            "cases": 17,
+            "recall_at_3": 0.6471,
+            "recall_packed": 0.8235,
+            "mrr": 0.4627
+          },
+          "safety_and_precautions": {
+            "cases": 21,
+            "recall_at_3": 0.8571,
+            "recall_packed": 0.9524,
+            "mrr": 0.6302
+          },
+          "symptoms_and_types": {
+            "cases": 10,
+            "recall_at_3": 0.9,
+            "recall_packed": 0.9,
+            "mrr": 0.75
+          },
+          "treatment_and_actives": {
+            "cases": 18,
+            "recall_at_3": 0.7778,
+            "recall_packed": 0.8889,
+            "mrr": 0.5278
+          }
+        }
+      },
+      {
+        "config": "full",
+        "description": "Cấu hình sản phẩm: Dense + BM25 → RRF, Neo4j Graph thêm ứng viên → BGE reranker → RRF hạng rerank + hạng truy hồi → đóng gói",
+        "cases": 80,
+        "metrics": {
+          "recall_at_3": {
+            "n": 80,
+            "mean": 0.775,
+            "std": 0.4202,
+            "ci95": [
+              0.6875,
+              0.8625
             ]
           },
           "recall_at_5": {
@@ -390,87 +544,385 @@
           },
           "mrr": {
             "n": 80,
-            "mean": 0.5974,
-            "std": 0.3762,
+            "mean": 0.5596,
+            "std": 0.3511,
             "ci95": [
-              0.5176,
-              0.6778
+              0.485,
+              0.6412
             ]
           },
           "ndcg_packed": {
             "n": 80,
-            "mean": 0.6695,
-            "std": 0.3352,
+            "mean": 0.6421,
+            "std": 0.3165,
             "ci95": [
-              0.5956,
-              0.7418
+              0.5734,
+              0.7135
             ]
           }
         },
         "brand_bridge_recall_packed": 1.0,
         "latency_ms": {
-          "mean": 1382.2,
-          "p50": 1369.1,
-          "p95": 1705.4
+          "mean": 1443.9,
+          "p50": 1320.7,
+          "p95": 2001.8
+        },
+        "stage_ms_p50": {
+          "embedding_ms": 1.7,
+          "dense_ms": 18.7,
+          "bm25_ms": 17.5,
+          "graph_ms": 10.0,
+          "reranker_ms": 1296.5,
+          "reranker_queue_ms": 0.0,
+          "packing_ms": 0.9,
+          "retrieval_total_ms": 1318.9
+        },
+        "by_category": {
+          "causes_and_mechanisms": {
+            "cases": 7,
+            "recall_at_3": 0.7143,
+            "recall_packed": 0.8571,
+            "mrr": 0.5238
+          },
+          "comparison": {
+            "cases": 7,
+            "recall_at_3": 0.5714,
+            "recall_packed": 0.8571,
+            "mrr": 0.4167
+          },
+          "lifestyle_and_care": {
+            "cases": 17,
+            "recall_at_3": 0.6471,
+            "recall_packed": 0.8235,
+            "mrr": 0.4627
+          },
+          "safety_and_precautions": {
+            "cases": 21,
+            "recall_at_3": 0.8571,
+            "recall_packed": 0.9524,
+            "mrr": 0.6302
+          },
+          "symptoms_and_types": {
+            "cases": 10,
+            "recall_at_3": 0.9,
+            "recall_packed": 0.9,
+            "mrr": 0.75
+          },
+          "treatment_and_actives": {
+            "cases": 18,
+            "recall_at_3": 0.8333,
+            "recall_packed": 0.8889,
+            "mrr": 0.5324
+          }
         }
+      }
+    ],
+    "comparisons": [
+      {
+        "base": "dense_bm25",
+        "config": "dense_bm25_rerank",
+        "better": [
+          {
+            "case_id": "TRT-04",
+            "category": "treatment_and_actives",
+            "rank_before": 2,
+            "rank_after": 1
+          },
+          {
+            "case_id": "TRT-08",
+            "category": "treatment_and_actives",
+            "rank_before": null,
+            "rank_after": 1
+          },
+          {
+            "case_id": "TRT-09",
+            "category": "treatment_and_actives",
+            "rank_before": 3,
+            "rank_after": 2
+          },
+          {
+            "case_id": "TRT-12",
+            "category": "treatment_and_actives",
+            "rank_before": null,
+            "rank_after": 2
+          },
+          {
+            "case_id": "TRT-14",
+            "category": "treatment_and_actives",
+            "rank_before": 2,
+            "rank_after": 1
+          },
+          {
+            "case_id": "TRT-18",
+            "category": "treatment_and_actives",
+            "rank_before": 5,
+            "rank_after": 2
+          },
+          {
+            "case_id": "CMP-01",
+            "category": "comparison",
+            "rank_before": null,
+            "rank_after": 4
+          },
+          {
+            "case_id": "CMP-02",
+            "category": "comparison",
+            "rank_before": 3,
+            "rank_after": 2
+          },
+          {
+            "case_id": "SAF-01",
+            "category": "safety_and_precautions",
+            "rank_before": 2,
+            "rank_after": 1
+          },
+          {
+            "case_id": "SAF-03",
+            "category": "safety_and_precautions",
+            "rank_before": 5,
+            "rank_after": 3
+          },
+          {
+            "case_id": "SAF-05",
+            "category": "safety_and_precautions",
+            "rank_before": 3,
+            "rank_after": 2
+          },
+          {
+            "case_id": "SAF-06",
+            "category": "safety_and_precautions",
+            "rank_before": null,
+            "rank_after": 5
+          },
+          {
+            "case_id": "SAF-07",
+            "category": "safety_and_precautions",
+            "rank_before": 4,
+            "rank_after": 3
+          },
+          {
+            "case_id": "SAF-13",
+            "category": "safety_and_precautions",
+            "rank_before": 2,
+            "rank_after": 1
+          },
+          {
+            "case_id": "SAF-16",
+            "category": "safety_and_precautions",
+            "rank_before": 4,
+            "rank_after": 1
+          },
+          {
+            "case_id": "SAF-19",
+            "category": "safety_and_precautions",
+            "rank_before": 3,
+            "rank_after": 1
+          },
+          {
+            "case_id": "SYM-01",
+            "category": "symptoms_and_types",
+            "rank_before": 4,
+            "rank_after": 2
+          },
+          {
+            "case_id": "SYM-02",
+            "category": "symptoms_and_types",
+            "rank_before": 2,
+            "rank_after": 1
+          },
+          {
+            "case_id": "SYM-04",
+            "category": "symptoms_and_types",
+            "rank_before": 5,
+            "rank_after": 1
+          },
+          {
+            "case_id": "SYM-06",
+            "category": "symptoms_and_types",
+            "rank_before": 4,
+            "rank_after": 2
+          },
+          {
+            "case_id": "SYM-09",
+            "category": "symptoms_and_types",
+            "rank_before": 3,
+            "rank_after": 1
+          },
+          {
+            "case_id": "SYM-10",
+            "category": "symptoms_and_types",
+            "rank_before": 5,
+            "rank_after": 2
+          },
+          {
+            "case_id": "CAU-03",
+            "category": "causes_and_mechanisms",
+            "rank_before": 6,
+            "rank_after": 2
+          },
+          {
+            "case_id": "CAU-06",
+            "category": "causes_and_mechanisms",
+            "rank_before": 4,
+            "rank_after": 2
+          },
+          {
+            "case_id": "CAR-03",
+            "category": "lifestyle_and_care",
+            "rank_before": null,
+            "rank_after": 4
+          },
+          {
+            "case_id": "CAR-06",
+            "category": "lifestyle_and_care",
+            "rank_before": 7,
+            "rank_after": 4
+          },
+          {
+            "case_id": "CAR-08",
+            "category": "lifestyle_and_care",
+            "rank_before": 5,
+            "rank_after": 3
+          },
+          {
+            "case_id": "CAR-10",
+            "category": "lifestyle_and_care",
+            "rank_before": 2,
+            "rank_after": 1
+          },
+          {
+            "case_id": "CAR-12",
+            "category": "lifestyle_and_care",
+            "rank_before": 2,
+            "rank_after": 1
+          },
+          {
+            "case_id": "CAR-15",
+            "category": "lifestyle_and_care",
+            "rank_before": null,
+            "rank_after": 3
+          }
+        ],
+        "worse": [
+          {
+            "case_id": "TRT-02",
+            "category": "treatment_and_actives",
+            "rank_before": 1,
+            "rank_after": 2
+          },
+          {
+            "case_id": "TRT-05",
+            "category": "treatment_and_actives",
+            "rank_before": 1,
+            "rank_after": 2
+          },
+          {
+            "case_id": "TRT-06",
+            "category": "treatment_and_actives",
+            "rank_before": 1,
+            "rank_after": 3
+          },
+          {
+            "case_id": "TRT-11",
+            "category": "treatment_and_actives",
+            "rank_before": 2,
+            "rank_after": 3
+          },
+          {
+            "case_id": "TRT-16",
+            "category": "treatment_and_actives",
+            "rank_before": 2,
+            "rank_after": 4
+          },
+          {
+            "case_id": "SAF-02",
+            "category": "safety_and_precautions",
+            "rank_before": 1,
+            "rank_after": 2
+          },
+          {
+            "case_id": "SAF-09",
+            "category": "safety_and_precautions",
+            "rank_before": 1,
+            "rank_after": 2
+          },
+          {
+            "case_id": "SAF-20",
+            "category": "safety_and_precautions",
+            "rank_before": 1,
+            "rank_after": 2
+          },
+          {
+            "case_id": "SAF-21",
+            "category": "safety_and_precautions",
+            "rank_before": 1,
+            "rank_after": 2
+          },
+          {
+            "case_id": "CAU-04",
+            "category": "causes_and_mechanisms",
+            "rank_before": 2,
+            "rank_after": 6
+          },
+          {
+            "case_id": "CAR-02",
+            "category": "lifestyle_and_care",
+            "rank_before": 1,
+            "rank_after": 2
+          },
+          {
+            "case_id": "CAR-04",
+            "category": "lifestyle_and_care",
+            "rank_before": 1,
+            "rank_after": 2
+          },
+          {
+            "case_id": "CAR-05",
+            "category": "lifestyle_and_care",
+            "rank_before": 1,
+            "rank_after": 2
+          },
+          {
+            "case_id": "CAR-07",
+            "category": "lifestyle_and_care",
+            "rank_before": 1,
+            "rank_after": 2
+          },
+          {
+            "case_id": "CAR-17",
+            "category": "lifestyle_and_care",
+            "rank_before": 1,
+            "rank_after": 2
+          }
+        ],
+        "unchanged": 35
       },
       {
+        "base": "dense_bm25_rerank",
         "config": "full",
-        "description": "Cấu hình sản phẩm: Dense + BM25 + Neo4j Graph → RRF → BGE reranker → RRF hạng rerank + hạng truy hồi → đóng gói",
-        "cases": 80,
-        "metrics": {
-          "recall_at_3": {
-            "n": 80,
-            "mean": 0.7125,
-            "std": 0.4555,
-            "ci95": [
-              0.6125,
-              0.8125
-            ]
+        "better": [
+          {
+            "case_id": "TRT-16",
+            "category": "treatment_and_actives",
+            "rank_before": 4,
+            "rank_after": 1
           },
-          "recall_at_5": {
-            "n": 80,
-            "mean": 0.825,
-            "std": 0.3824,
-            "ci95": [
-              0.7375,
-              0.9
-            ]
-          },
-          "recall_packed": {
-            "n": 80,
-            "mean": 0.875,
-            "std": 0.3328,
-            "ci95": [
-              0.8,
-              0.95
-            ]
-          },
-          "mrr": {
-            "n": 80,
-            "mean": 0.5693,
-            "std": 0.3764,
-            "ci95": [
-              0.4867,
-              0.6521
-            ]
-          },
-          "ndcg_packed": {
-            "n": 80,
-            "mean": 0.645,
-            "std": 0.3387,
-            "ci95": [
-              0.5715,
-              0.7188
-            ]
+          {
+            "case_id": "CMP-03",
+            "category": "comparison",
+            "rank_before": null,
+            "rank_after": 6
           }
-        },
-        "brand_bridge_recall_packed": 1.0,
-        "latency_ms": {
-          "mean": 1674.9,
-          "p50": 1616.3,
-          "p95": 2180.6
-        }
+        ],
+        "worse": [
+          {
+            "case_id": "TRT-15",
+            "category": "treatment_and_actives",
+            "rank_before": 1,
+            "rank_after": 3
+          }
+        ],
+        "unchanged": 77
       }
     ]
   }

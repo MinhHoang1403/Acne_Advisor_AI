@@ -52,11 +52,17 @@ def case_signature(case: EvaluationCase, fingerprint: str, code_hash: str) -> st
 
 
 def llm_call_count(result: dict[str, Any]) -> int:
-    """Số lượt gọi LLM thực tế: mỗi lần ``decide`` cộng lần ``generate`` nếu có."""
+    """Số lượt gọi LLM thực tế: mỗi lần ``decide`` có gọi mô hình cộng lần ``generate`` nếu có.
+
+    Chỉ ``select_agent_action`` (lượt có gọi LLM) ghi timing ``agent_decision_N``; quyết định
+    tất định của cổng bằng chứng không ghi, nên không bị tính là một lượt gọi LLM.
+    """
 
     if result.get("safety_decision") or result.get("cache_hit"):
         return 0
-    return len(result.get("agent_decision_history") or []) + int(bool(result.get("generation_invoked")))
+    timings = result.get("performance_timings") or {}
+    decisions = sum(1 for key in timings if key.startswith("agent_decision_"))
+    return decisions + int(bool(result.get("generation_invoked")))
 
 
 def context_ids(result: dict[str, Any]) -> tuple[list[str], list[str]]:
