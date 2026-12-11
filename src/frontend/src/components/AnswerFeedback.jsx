@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { submitAnswerFeedback } from '../api/chatApi.js';
 
 const COMMENT_MAX_LENGTH = 500;
@@ -24,88 +24,122 @@ function ThumbIcon({ down = false }) {
   );
 }
 
-// Nút 👍/👎 cho câu trả lời đã lưu của tài khoản đăng nhập. Bấm 👎 mở ô ghi chú không bắt
-// buộc; ghi chú chỉ lưu trong cơ sở dữ liệu của dự án.
+// Thời gian hiện thông báo cảm ơn/xin lỗi trước khi tự ẩn.
+export const FEEDBACK_NOTICE_MS = 5000;
+
+const NOTICES = {
+  thanks: 'Cảm ơn bạn đã đánh giá!',
+  sorry: 'Xin lỗi vì câu trả lời chưa tốt. Bạn có thể cho biết lý do bên dưới.',
+  commentThanks: 'Cảm ơn góp ý của bạn.',
+  error: 'Chưa lưu được đánh giá, thử lại sau.',
+};
+
+// Nút 👍/👎 cho câu trả lời đã lưu của tài khoản đăng nhập. Đánh giá xong thì ẩn cả hai nút:
+// 👍 ẩn ngay và cảm ơn; 👎 xin lỗi, mở ô lý do (không bắt buộc), gửi hoặc bỏ qua thì ẩn.
+// Câu trả lời đã đánh giá từ trước không hiện nút nữa. Ghi chú chỉ lưu trong CSDL của dự án.
 export default function AnswerFeedback({ requestId, initialRating = null }) {
   const [rating, setRating] = useState(initialRating);
-  const [commentOpen, setCommentOpen] = useState(false);
+  const [phase, setPhase] = useState(initialRating == null ? 'choosing' : 'done');
+  const [notice, setNotice] = useState(null);
   const [comment, setComment] = useState('');
-  const [status, setStatus] = useState('idle');
+  const [saving, setSaving] = useState(false);
   const commentId = useId();
 
+  useEffect(() => {
+    if (!notice) return undefined;
+    const timer = window.setTimeout(() => setNotice(null), FEEDBACK_NOTICE_MS);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
   const send = async (nextRating, nextComment = null) => {
-    setStatus('saving');
+    setSaving(true);
     try {
       await submitAnswerFeedback({ requestId, rating: nextRating, comment: nextComment });
       setRating(nextRating);
-      setStatus(nextComment ? 'thanked' : 'idle');
       return true;
     } catch {
-      setStatus('error');
+      // Lỗi thì giữ nút để người dùng thử lại.
+      setNotice({ kind: 'error' });
       return false;
+    } finally {
+      setSaving(false);
     }
   };
 
   const rateUp = async () => {
-    setCommentOpen(false);
-    await send(1);
+    if (await send(1)) {
+      setPhase('done');
+      setNotice({ kind: 'thanks' });
+    }
   };
 
   const rateDown = async () => {
-    if (await send(-1)) setCommentOpen(true);
+    if (await send(-1)) {
+      setPhase('commenting');
+      setNotice({ kind: 'sorry' });
+    }
+  };
+
+  const finishComment = () => {
+    setComment('');
+    setPhase('done');
   };
 
   const submitComment = async (event) => {
     event.preventDefault();
     const text = comment.trim();
     if (!text) {
-      setCommentOpen(false);
+      finishComment();
       return;
     }
     if (await send(-1, text)) {
-      setComment('');
-      setCommentOpen(false);
+      finishComment();
+      setNotice({ kind: 'commentThanks' });
     }
   };
 
-  const saving = status === 'saving';
+  if (phase === 'done' && !notice) return null;
 
   return (
     <div className="answer-feedback">
-      <div className="answer-feedback-buttons" role="group" aria-label="Đánh giá câu trả lời">
-        <button
-          type="button"
-          className={`answer-copy-btn answer-feedback-btn ${rating === 1 ? 'answer-feedback-btn-active' : ''}`}
-          onClick={rateUp}
-          disabled={saving}
-          aria-pressed={rating === 1}
-          aria-label="Câu trả lời hữu ích"
-          title="Hữu ích"
-        >
-          <ThumbIcon />
-        </button>
-        <button
-          type="button"
-          className={`answer-copy-btn answer-feedback-btn ${rating === -1 ? 'answer-feedback-btn-active' : ''}`}
-          onClick={rateDown}
-          disabled={saving}
-          aria-pressed={rating === -1}
-          aria-label="Câu trả lời chưa tốt"
-          title="Chưa tốt"
-        >
-          <ThumbIcon down />
-        </button>
-        {status === 'error' && (
-          <span className="answer-feedback-note answer-feedback-error" role="status">
-            Chưa lưu được đánh giá, thử lại sau.
-          </span>
-        )}
-        {status === 'thanked' && (
-          <span className="answer-feedback-note" role="status">Cảm ơn góp ý của bạn.</span>
-        )}
-      </div>
+      {phase !== 'done' && (
+        <div className="answer-feedback-buttons" role="group" aria-label="Đánh giá câu trả lời">
+          <button
+            type="button"
+            className={`answer-copy-btn answer-feedback-btn ${rating === 1 ? 'answer-feedback-btn-active' : ''}`}
+            onClick={rateUp}
+            disabled={saving}
+            aria-pressed={rating === 1}
+            aria-label="Câu trả lời hữu ích"
+            title="Hữu ích"
+          >
+            <ThumbIcon />
+          </button>
+          <button
+            type="button"
+            className={`answer-copy-btn answer-feedback-btn ${rating === -1 ? 'answer-feedback-btn-active' : ''}`}
+            onClick={rateDown}
+            disabled={saving}
+            aria-pressed={rating === -1}
+            aria-label="Câu trả lời chưa tốt"
+            title="Chưa tốt"
+          >
+            <ThumbIcon down />
+          </button>
+        </div>
+      )}
 
-      {commentOpen && (
+      {notice && (
+        <span
+          key={notice.kind}
+          className={`answer-feedback-note ${notice.kind === 'error' ? 'answer-feedback-error' : ''}`}
+          role="status"
+        >
+          {NOTICES[notice.kind]}
+        </span>
+      )}
+
+      {phase === 'commenting' && (
         <form className="answer-feedback-form" onSubmit={submitComment}>
           <label htmlFor={commentId} className="answer-feedback-label">
             Câu trả lời chưa tốt ở đâu? (không bắt buộc)
@@ -117,9 +151,10 @@ export default function AnswerFeedback({ requestId, initialRating = null }) {
             maxLength={COMMENT_MAX_LENGTH}
             value={comment}
             onChange={(event) => setComment(event.target.value)}
+            autoFocus
           />
           <div className="answer-feedback-actions">
-            <button type="button" className="answer-copy-btn" onClick={() => setCommentOpen(false)}>
+            <button type="button" className="answer-copy-btn" onClick={finishComment} disabled={saving}>
               Bỏ qua
             </button>
             <button type="submit" className="answer-copy-btn answer-feedback-send" disabled={saving}>
