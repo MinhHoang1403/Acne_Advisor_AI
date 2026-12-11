@@ -318,3 +318,16 @@ test('answer feedback is only rendered for signed-in users and never sends ident
   assert.match(feedback, /maxLength=\{COMMENT_MAX_LENGTH\}/);
   assert.match(feedback, /aria-pressed=\{rating === -1\}/);
 });
+
+test('answer feedback hides both buttons once rated and shows a 5-second notice', () => {
+  const feedback = readSource('./AnswerFeedback.jsx');
+
+  assert.match(feedback, /export const FEEDBACK_NOTICE_MS = 5000;/);
+  assert.match(feedback, /setTimeout\(\(\) => setNotice\(null\), FEEDBACK_NOTICE_MS\)/);
+  // Đã đánh giá từ trước thì không hiện nút; 👍 xong ẩn ngay; 👎 mở ô lý do rồi ẩn khi gửi/bỏ qua.
+  assert.match(feedback, /useState\(initialRating == null \? 'choosing' : 'done'\)/);
+  assert.match(feedback, /if \(await send\(1\)\) {\s*setPhase\('done'\);\s*setNotice\({ kind: 'thanks' }\);/);
+  assert.match(feedback, /if \(await send\(-1\)\) {\s*setPhase\('commenting'\);\s*setNotice\({ kind: 'sorry' }\);/);
+  assert.match(feedback, /onClick=\{finishComment\}/);
+  assert.match(feedback, /\{phase !== 'done' && \(/);
+});
