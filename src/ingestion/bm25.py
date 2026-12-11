@@ -31,8 +31,12 @@ BM25_VECTOR_NAME = "bm25"
 # không phải ngưỡng chất lượng y khoa hay các giá trị được tuyên bố là tối ưu.
 BM25_K1 = 1.2
 BM25_B = 0.75
-# Đây là configured provider/index baseline gửi cho Qdrant, không phải average
-# length đã đo từ corpus và cũng chưa được chứng minh là tối ưu.
+# Mặc định của Qdrant (256). Tài liệu Qdrant định nghĩa ``avg_len`` là số từ trung bình của
+# trường được tìm; kho build ``7f5511b8dda3979a5552`` trung bình 127,9 từ/đoạn. Đặt bằng giá trị
+# thật đã đo hai lần bằng ablation offline (vector dense giữ nguyên) và cho kết quả trái chiều:
+# bước C1 (10/12/2026) mất 1 ca official; lần 11/12/2026 với truy vấn agent mới thì cấu hình
+# ``full`` được thêm 1 ca, nhưng ``dense_bm25`` mất 1 ca dev. Tác động nằm trong nhiễu nên giữ
+# 256 để không phải build lại kho đã đánh giá. Xem docs/METHODS_AND_FORMULAS.md, mục Native BM25.
 BM25_AVG_LEN = 256.0
 BM25_TOKENIZER = models.TokenizerType.WORD
 BM25_LANGUAGE = "none"

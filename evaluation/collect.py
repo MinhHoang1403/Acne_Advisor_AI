@@ -100,6 +100,62 @@ def context_texts(result: dict[str, Any]) -> list[str]:
     return texts
 
 
+def retrieval_layer_ids(result: dict[str, Any]) -> list[str]:
+    """ID đoạn đã đóng gói ở lượt truy hồi cuối, theo thứ tự đóng gói, trước khi LLM chọn đoạn."""
+
+    for trace in reversed(result.get("retrieval_attempt_traces") or []):
+        ids = [
+            str(item["item_id"])
+            for item in (trace or {}).get("packed_evidence") or []
+            if isinstance(item, dict) and item.get("item_id")
+        ]
+        if ids:
+            return list(dict.fromkeys(ids))
+    return []
+
+
+def fetch_chunk_payloads(ids: list[str]) -> dict[str, dict[str, Any]]:
+    """Đọc payload (văn bản + metadata) của các đoạn theo ID từ kho đang kích hoạt."""
+
+    import os
+
+    from qdrant_client import QdrantClient
+
+    from src.database.vector_store import QDRANT_COLLECTION_NAME, qdrant_client_kwargs
+
+    if not ids:
+        return {}
+    client = QdrantClient(**qdrant_client_kwargs())
+    try:
+        points = client.retrieve(
+            os.getenv("QDRANT_COLLECTION_NAME", QDRANT_COLLECTION_NAME), ids=ids, with_payload=True
+        )
+    finally:
+        client.close()
+    return {str(point.id): dict(point.payload or {}) for point in points}
+
+
+def retrieval_context_texts(result: dict[str, Any], fetch=fetch_chunk_payloads) -> list[str]:
+    """Văn bản các đoạn ở tầng truy hồi, cùng định dạng header với ``context_texts``.
+
+    RAGAS định nghĩa Context Precision/Recall là chỉ số của bộ truy hồi nên chấm trên đoạn
+    đã truy hồi; Faithfulness vẫn chấm trên đúng đoạn LLM sinh đã nhận (``context_texts``).
+    Nhờ vậy ca qua cổng bằng chứng và ca LLM chọn đoạn được chấm trên cùng một tầng.
+    """
+
+    from src.retrieval.context_packer import _render_header
+
+    ids = retrieval_layer_ids(result)
+    payloads = fetch(ids)
+    texts: list[str] = []
+    for index, chunk_id in enumerate(ids, 1):
+        payload = payloads.get(chunk_id) or {}
+        text = str(payload.get("text") or "").strip()
+        if text:
+            texts.append(f"{_render_header(payload, chunk_id, index)}\n{text}")
+    return texts
+
+
 def first_acquisition_query(result: dict[str, Any]) -> str | None:
     """Câu truy vấn song ngữ mà agent thực sự dùng ở lượt truy hồi đầu tiên."""
 
@@ -223,6 +279,7 @@ async def collect_records(
         record = build_record(
             case,
             result,
+            retrieval_contexts=retrieval_context_texts(result) if error is None else [],
             latency_ms=latency_ms,
             llm_calls=n_calls,
             error=error,

@@ -361,7 +361,7 @@ async def test_chat_metadata_preserves_non_generation_reason_without_fake_model(
                 "model": "gemini-3.5-flash-lite",
             },
             "is_in_domain": True,
-            "pipeline_manifest": {"phase": "production", "answer_cache_version": "v10"},
+            "pipeline_manifest": {"phase": "production", "answer_cache_version": "v11"},
         }
 
     async def fake_persist_chat_to_db(**kwargs):
@@ -409,7 +409,7 @@ async def test_chat_reports_history_not_saved_but_still_answers(monkeypatch):
             "is_in_domain": True,
             "actual_provider": "gemini",
             "actual_model": "gemini-3.5-flash-lite",
-            "pipeline_manifest": {"phase": "production", "answer_cache_version": "v10"},
+            "pipeline_manifest": {"phase": "production", "answer_cache_version": "v11"},
         }
 
     async def failing_persist_chat_to_db(**kwargs):
@@ -590,7 +590,7 @@ async def test_chat_prefers_client_history_and_uses_recent_db_fallback(monkeypat
             "fallback_type": "none",
             "actual_provider": "gemini",
             "actual_model": "gemini-3.5-flash-lite",
-            "pipeline_manifest": {"phase": "production", "answer_cache_version": "v10"},
+            "pipeline_manifest": {"phase": "production", "answer_cache_version": "v11"},
         }
 
     async def fake_load_recent_history(session_id: str, owner_user_id: str):

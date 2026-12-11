@@ -39,7 +39,7 @@ def _write_active_manifest(path: Path, build_id: str) -> None:
 
 
 def test_pipeline_fingerprint_is_deterministic_and_sensitive() -> None:
-    manifest = build_pipeline_version_manifest({"CACHE_ANSWER_VERSION": "v10"})
+    manifest = build_pipeline_version_manifest({"CACHE_ANSWER_VERSION": "v11"})
     reversed_manifest = dict(reversed(list(manifest.items())))
     changed = {**manifest, "context_packer_version": "bounded_provenance_packer_v3"}
 
@@ -131,20 +131,20 @@ def test_reranker_precision_partitions_pipeline_fingerprint_without_cache_bump()
         {
             "RERANKER_ENABLED": "true",
             "RERANKER_PRECISION": "float32",
-            "CACHE_ANSWER_VERSION": "v10",
+            "CACHE_ANSWER_VERSION": "v11",
         }
     )
     bfloat16 = build_pipeline_version_manifest(
         {
             "RERANKER_ENABLED": "true",
             "RERANKER_PRECISION": "bfloat16",
-            "CACHE_ANSWER_VERSION": "v10",
+            "CACHE_ANSWER_VERSION": "v11",
         }
     )
 
     assert float32["reranker"]["precision"] == "float32"
     assert bfloat16["reranker"]["precision"] == "bfloat16"
-    assert float32["answer_cache_version"] == bfloat16["answer_cache_version"] == "v10"
+    assert float32["answer_cache_version"] == bfloat16["answer_cache_version"] == "v11"
     assert compute_pipeline_fingerprint(float32) != compute_pipeline_fingerprint(bfloat16)
 
 
@@ -162,10 +162,10 @@ def test_retrieval_limits_partition_cache_identity() -> None:
 
 
 def test_retry_evidence_policy_partitions_cache_identity() -> None:
-    current = build_pipeline_version_manifest({"CACHE_ANSWER_VERSION": "v10"})
+    current = build_pipeline_version_manifest({"CACHE_ANSWER_VERSION": "v11"})
     previous = {**current, "retry_evidence_policy": "retain_deduplicate_rerank_repack"}
 
-    assert current["answer_cache_version"] == previous["answer_cache_version"] == "v10"
+    assert current["answer_cache_version"] == previous["answer_cache_version"] == "v11"
     assert compute_pipeline_fingerprint(current) != compute_pipeline_fingerprint(previous)
 
 
@@ -213,8 +213,8 @@ def test_primary_gemini_model_partitions_cache_identity() -> None:
 
 def test_legacy_cache_versions_are_promoted_to_v10() -> None:
     for version in ("", "v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9"):
-        assert get_answer_cache_version({"CACHE_ANSWER_VERSION": version}) == "v10"
-    assert get_answer_cache_version({"CACHE_ANSWER_VERSION": "v10"}) == "v10"
+        assert get_answer_cache_version({"CACHE_ANSWER_VERSION": version}) == "v11"
+    assert get_answer_cache_version({"CACHE_ANSWER_VERSION": "v11"}) == "v11"
 
 
 def test_legacy_answer_formatting_contract_is_promoted_to_v16() -> None:
@@ -231,13 +231,13 @@ def test_legacy_answer_formatting_contract_is_promoted_to_v16() -> None:
 def test_changed_semantic_contract_versions_partition_cache_without_v11() -> None:
     current = build_pipeline_version_manifest(
         {
-            "CACHE_ANSWER_VERSION": "v10",
+            "CACHE_ANSWER_VERSION": "v11",
             "ANSWER_FORMATTING_CONTRACT_VERSION": "answer_formatting_contract_v15",
             "SAFE_FALLBACK_FLOW_VERSION": "safe_fallback_flow_v1",
         }
     )
 
-    assert current["answer_cache_version"] == "v10"
+    assert current["answer_cache_version"] == "v11"
     assert (
         current["answer_formatting_contract_version"]
         == "bounded_list_and_terminal_qualifier_formatting"
@@ -257,13 +257,17 @@ def test_changed_semantic_contract_versions_partition_cache_without_v11() -> Non
 def test_legacy_prompt_version_is_promoted_to_current_prompt_contract() -> None:
     manifest = build_pipeline_version_manifest({"PROMPT_VERSION": "medical_prompt_v3"})
 
-    assert manifest["prompt_version"] == "answer_first_focused_medical_prompt"
+    assert manifest["prompt_version"] == "evidence_then_question_medical_prompt"
     previous = build_pipeline_version_manifest({"PROMPT_VERSION": "requested_scope_medical_prompt"})
-    assert previous["prompt_version"] == "answer_first_focused_medical_prompt"
+    assert previous["prompt_version"] == "evidence_then_question_medical_prompt"
+    before_query_last = build_pipeline_version_manifest(
+        {"PROMPT_VERSION": "answer_first_focused_medical_prompt"}
+    )
+    assert before_query_last["prompt_version"] == "evidence_then_question_medical_prompt"
 
 
 def test_changed_runtime_contract_owners_partition_cache_without_answer_version_bump() -> None:
-    current = build_pipeline_version_manifest({"CACHE_ANSWER_VERSION": "v10"})
+    current = build_pipeline_version_manifest({"CACHE_ANSWER_VERSION": "v11"})
     previous = {
         **current,
         "agent_decision_version": "minimal_agent_decision_v1",
@@ -272,7 +276,7 @@ def test_changed_runtime_contract_owners_partition_cache_without_answer_version_
         "answer_formatting_contract_version": "answer_formatting_contract_v13",
     }
 
-    assert current["answer_cache_version"] == previous["answer_cache_version"] == "v10"
+    assert current["answer_cache_version"] == previous["answer_cache_version"] == "v11"
     assert compute_pipeline_fingerprint(current) != compute_pipeline_fingerprint(previous)
 
 
@@ -296,14 +300,14 @@ def test_manifest_summary_is_a_compact_production_contract() -> None:
     assert summary["phase"] == "production"
     assert summary["architecture_version"] == ARCHITECTURE_VERSION
     assert summary["retrieval_architecture"] == "tri_channel_hybrid_graphrag"
-    assert summary["answer_cache_version"] == "v10"
+    assert summary["answer_cache_version"] == "v11"
     assert summary["evidence_grounding_version"] == "evidence_grounded_runtime_v2"
     assert summary["embedding_dimensions"] == 3072
     assert summary["qdrant_collection_name"] == "acne_knowledge"
 
 
 def test_current_pipeline_fingerprint_uses_environment(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("CACHE_ANSWER_VERSION", "v10")
+    monkeypatch.setenv("CACHE_ANSWER_VERSION", "v11")
 
     assert current_pipeline_fingerprint() == compute_pipeline_fingerprint(
         build_pipeline_version_manifest()
@@ -321,8 +325,8 @@ async def test_cache_store_metadata_has_production_fingerprint_and_v10(
         captured.update(kwargs)
 
     monkeypatch.setattr(cache_node, "set_answer_cache", fake_set_answer_cache)
-    monkeypatch.setenv("CACHE_ANSWER_VERSION", "v10")
-    manifest = build_pipeline_version_manifest({"CACHE_ANSWER_VERSION": "v10"})
+    monkeypatch.setenv("CACHE_ANSWER_VERSION", "v11")
+    manifest = build_pipeline_version_manifest({"CACHE_ANSWER_VERSION": "v11"})
 
     result = await cache_node.cache_store_node(
         {
@@ -353,7 +357,7 @@ async def test_cache_store_metadata_has_production_fingerprint_and_v10(
     assert result == {}
     assert captured["pipeline_fingerprint"] == "abc123fingerprint"
     assert captured["args"][3]["pipeline_fingerprint"] == "abc123fingerprint"
-    assert captured["args"][3]["answer_version"] == "v10"
+    assert captured["args"][3]["answer_version"] == "v11"
     assert captured["args"][3]["selected_evidence_ids"] == ["chunk-1"]
 
 

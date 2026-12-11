@@ -38,6 +38,15 @@ có `GOOGLE_API_KEY` (System LLM và embeddings) và `NVIDIA_API_KEY` (Judge). C
    khác họ với System LLM Gemini để tránh tự thiên vị (Zheng et al., 2023); một Judge cố định cho
    cả lần chạy. Ca đa lượt được chấm theo `standalone_question`. Ca phải trả lời mà hệ thống từ
    chối hoặc lỗi nhận 0 ở chỉ số sinh, không bị loại khỏi mẫu số.
+   - **Ngữ cảnh đưa cho Judge** (từ 11/12/2026): Faithfulness chấm trên đúng các đoạn LLM sinh đã
+     nhận (`retrieved_contexts`). Context Precision và Context Recall là chỉ số của **bộ truy hồi**
+     theo định nghĩa RAGAS, nên chấm trên gói đoạn đã đóng ở lượt truy hồi cuối, trước bước LLM
+     chọn đoạn (`retrieval_contexts`).
+   - Trước mốc này cả ba chỉ số dùng ngữ cảnh sinh. Hệ quả là ca LLM đã lọc còn 2–3 đoạn được
+     chấm khác tầng với ca qua cổng bằng chứng (khoảng 7 đoạn), và Context Precision của hai
+     đường không so được với nhau. Độ "sạch" của ngữ cảnh sinh vẫn được theo dõi không tốn
+     quota bằng ID Precision ở ngữ cảnh sinh (mục 2).
+   - Context Precision/Recall vì vậy không so trực tiếp với các lần chạy trước mốc này.
 2. **Theo ID đoạn chuẩn** (không dùng LLM): ID Recall ở tầng truy hồi và ở ngữ cảnh sinh,
    ID Precision ở ngữ cảnh sinh.
 3. **Từ chối an toàn**: đúng khi đúng loại (`safety` / `out_of_scope` / `insufficient_evidence`)

@@ -66,3 +66,28 @@ def test_reference_bm25_has_tf_saturation_and_length_normalization() -> None:
     )
     assert one < repeated < one * 2
     assert very_long < one
+
+
+def test_bm25_parameters_are_pinned_to_the_contract_id() -> None:
+    """Build ID chỉ băm tên contract BM25, không băm tham số.
+
+    Đổi k1, b, avg_len… mà giữ tên contract thì build mới trùng ID với kho cũ và luồng cập nhật
+    kho sẽ bỏ qua build lại. Khi test này hỏng: đổi ``BM25_CONTRACT_ID`` cùng lúc với tham số.
+    """
+
+    from src.ingestion.bm25 import BM25_CONTRACT_ID, bm25_config
+
+    pinned = {
+        "qdrant_native_bm25_word_language_none_ascii_folding": {
+            "k": 1.2,
+            "b": 0.75,
+            "avg_len": 256.0,
+            "tokenizer": "word",
+            "language": "none",
+            "lowercase": True,
+            "ascii_folding": True,
+        }
+    }
+    config = bm25_config().model_dump(mode="json", exclude_none=True)
+    assert BM25_CONTRACT_ID in pinned, "Contract BM25 mới: ghim tham số của nó vào test này"
+    assert {key: config.get(key) for key in pinned[BM25_CONTRACT_ID]} == pinned[BM25_CONTRACT_ID]

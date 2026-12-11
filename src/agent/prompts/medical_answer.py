@@ -78,8 +78,6 @@ def build_medical_prompt(
             lines.append(f"[{role}] {content}")
         lines.append("</CONVERSATION_HISTORY>")
 
-    lines.extend(("<CURRENT_QUESTION>", question, "</CURRENT_QUESTION>"))
-
     lines.append("<AVAILABLE_SOURCES>")
     if available_sources:
         for entry in available_sources:
@@ -94,6 +92,9 @@ def build_medical_prompt(
     if evidence is None:
         evidence = _render_legacy_contexts(contexts)
     lines.extend(("<EVIDENCE>", evidence or "NONE", "</EVIDENCE>"))
+    # Câu hỏi đặt sau bằng chứng: tài liệu Gemini (Long context, mục "Where is the best place to
+    # put my query") khuyến nghị đặt truy vấn ở cuối prompt, sau tài liệu.
+    lines.extend(("<CURRENT_QUESTION>", question, "</CURRENT_QUESTION>"))
     lines.extend(
         (
             "</USER_DATA>",
