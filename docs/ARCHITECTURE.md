@@ -414,7 +414,8 @@ only for the documented safety/failsafe paths in [Safety](SAFETY.md).
 The canonical pipeline is implemented under `src/ingestion/` and exposed by
 `scripts/knowledge_build.py` through the `build`, `validate`, and `status` commands. The
 current validated build is recorded in `data/knowledge_build_manifest.json` as
-`7f5511b8dda3979a5552`: one unified curated source package (`Acne_data_source.json`,
+`4ebb569e53c6117ca1b5` (rebuilt on Qdrant 1.20.3 from the same sources as
+`7f5511b8dda3979a5552`, with identical chunk IDs and retrieval results): one unified curated source package (`Acne_data_source.json`,
 covering 53 medical sources), 965 knowledge chunks, 32 EntityCards, and
 a Neo4j graph with 32 nodes and 27 relationships.
 

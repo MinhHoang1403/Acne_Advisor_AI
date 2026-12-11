@@ -36,7 +36,7 @@ BM25_VECTOR_NAME = "bm25"
 BM25_K1 = 1.2
 BM25_B = 0.75
 # Mặc định của Qdrant (256). Tài liệu Qdrant định nghĩa ``avg_len`` là số từ trung bình của
-# trường được tìm; kho build ``7f5511b8dda3979a5552`` trung bình 127,9 từ/đoạn. Đặt bằng giá trị
+# trường được tìm; kho (build ``7f5511b8dda3979a5552``/``4ebb569e53c6117ca1b5``) trung bình 127,9 từ/đoạn. Đặt bằng giá trị
 # thật đã đo hai lần bằng ablation offline (vector dense giữ nguyên) và cho kết quả trái chiều:
 # bước C1 (10/12/2026) mất 1 ca official; lần 11/12/2026 với truy vấn agent mới thì cấu hình
 # ``full`` được thêm 1 ca, nhưng ``dense_bm25`` mất 1 ca dev. Tác động nằm trong nhiễu nên giữ
