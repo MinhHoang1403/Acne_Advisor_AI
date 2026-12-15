@@ -21,6 +21,42 @@ export async function updateProfile(changes) {
   });
 }
 
+function postJson(path, body) {
+  return fetchJson(buildApiUrl(path), {
+    method: 'POST',
+    cache: 'no-store',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+}
+
+/** Tạo tài khoản riêng; server đăng nhập luôn và trả `recovery_code` (chỉ một lần). */
+export function registerAccount({ username, password, email, claimSession }) {
+  return postJson('/auth/register', {
+    username,
+    password,
+    email: email || null,
+    claim_session: claimSession || null,
+  });
+}
+
+export function loginWithPassword({ username, password, claimSession }) {
+  return postJson('/auth/login', { username, password, claim_session: claimSession || null });
+}
+
+/** Đặt lại mật khẩu bằng mã khôi phục hoặc mã admin cấp; trả mã khôi phục mới. */
+export function recoverAccount({ username, code, newPassword }) {
+  return postJson('/auth/recover', { username, code, new_password: newPassword });
+}
+
+export function changePassword({ currentPassword, newPassword }) {
+  return postJson('/auth/password', { current_password: currentPassword, new_password: newPassword });
+}
+
+export function regenerateRecoveryCode(currentPassword) {
+  return postJson('/auth/recovery-code', { current_password: currentPassword });
+}
+
 export async function logout() {
   return fetchJson(buildApiUrl('/auth/logout'), { method: 'POST' });
 }
@@ -50,4 +86,34 @@ const LOGIN_ERROR_MESSAGES = {
 export function loginErrorMessage(code) {
   if (!code) return null;
   return LOGIN_ERROR_MESSAGES[code] || 'Đăng nhập không thành công. Vui lòng thử lại.';
+}
+
+// Mã lỗi 429 của luồng xác thực có thông điệp riêng từ server (số giây phải chờ, hạn mức
+// đăng ký); các lỗi 429 khác vẫn dùng thông điệp chung.
+const AUTH_RATE_LIMIT_CODES = new Set(['too_many_attempts', 'signup_limited']);
+
+/** Thông điệp hiển thị cho lỗi từ các endpoint tài khoản riêng. */
+export function authErrorMessage(error) {
+  if (!error) return null;
+  if (error.status === 429 && AUTH_RATE_LIMIT_CODES.has(error.code) && error.detailMessage) {
+    return error.detailMessage;
+  }
+  if (error.name === 'TimeoutError') return 'Máy chủ phản hồi quá lâu. Vui lòng thử lại.';
+  if (error instanceof TypeError) return 'Không kết nối được máy chủ. Vui lòng kiểm tra kết nối rồi thử lại.';
+  return error.message || 'Có lỗi xảy ra. Vui lòng thử lại.';
+}
+
+/** Ô nào của form phải hiện lỗi này (để đặt `aria-invalid` và đưa focus về đúng ô). */
+export function authErrorField(error) {
+  switch (error?.code) {
+    case 'invalid_username':
+    case 'username_taken':
+      return 'username';
+    case 'weak_password':
+      return 'password';
+    case 'invalid_email':
+      return 'email';
+    default:
+      return null;
+  }
 }

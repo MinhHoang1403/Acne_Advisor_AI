@@ -1,4 +1,6 @@
 // Danh sách lựa chọn và giới hạn của hồ sơ cá nhân; khớp với kiểm tra ở `PATCH /auth/me`.
+import { validateOptionalEmail } from './authFields.js';
+
 export const DISPLAY_NAME_MAX_CHARS = 60;
 export const INTERESTS_MAX_CHARS = 300;
 export const BIO_MAX_CHARS = 500;
@@ -36,8 +38,13 @@ export function displayDateToIso(display) {
 const EDITABLE_FIELDS = ['display_name', 'birth_date', 'gender', 'skin_type', 'interests', 'bio'];
 
 /** Giá trị ban đầu của form từ hồ sơ server (null → chuỗi rỗng cho input có kiểm soát). */
+// Tài khoản riêng tự sửa được email (không bắt buộc); email Google do Google quản lý.
+function editableFieldsFor(user) {
+  return user?.auth_provider === 'local' ? [...EDITABLE_FIELDS, 'email'] : EDITABLE_FIELDS;
+}
+
 export function profileDraftFrom(user) {
-  const draft = Object.fromEntries(EDITABLE_FIELDS.map((name) => [name, user?.[name] ?? '']));
+  const draft = Object.fromEntries(editableFieldsFor(user).map((name) => [name, user?.[name] ?? '']));
   draft.birth_date = isoToDisplayDate(user?.birth_date);
   return draft;
 }
@@ -45,7 +52,7 @@ export function profileDraftFrom(user) {
 /** Các trường đã đổi so với hồ sơ hiện tại; chuỗi rỗng được gửi là null để xoá giá trị. */
 export function buildProfileChanges(user, draft) {
   const changes = {};
-  for (const name of EDITABLE_FIELDS) {
+  for (const name of editableFieldsFor(user)) {
     const raw = String(draft[name] ?? '').trim();
     // Ngày sinh hiển thị dd/mm/yyyy nhưng gửi lên server dạng ISO.
     const next = name === 'birth_date' && raw ? displayDateToIso(raw) ?? raw : raw;
@@ -69,5 +76,7 @@ export function validateProfileDraft(draft, today = new Date()) {
     return `Sở thích tối đa ${INTERESTS_MAX_CHARS} ký tự.`;
   }
   if (String(draft.bio ?? '').trim().length > BIO_MAX_CHARS) return `Giới thiệu tối đa ${BIO_MAX_CHARS} ký tự.`;
+  const emailError = validateOptionalEmail(draft.email);
+  if (emailError) return emailError;
   return null;
 }

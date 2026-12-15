@@ -1,6 +1,7 @@
-# Đăng nhập Google & phân quyền đoạn chat
+# Đăng nhập (Google, tài khoản riêng) & phân quyền đoạn chat
 
-Tài liệu mô tả cách Acne Advisor AI xác thực người dùng bằng Google (OpenID Connect),
+Tài liệu mô tả cách Acne Advisor AI xác thực người dùng bằng Google (OpenID Connect) hoặc
+tài khoản riêng (tên đăng nhập + mật khẩu, Mục 11),
 cách cô lập lịch sử chat theo tài khoản, chế độ khách, vai trò quản trị và các bước cấu hình.
 
 ## 1. Hành vi sản phẩm
@@ -8,7 +9,7 @@ cách cô lập lịch sử chat theo tài khoản, chế độ khách, vai trò
 | Trạng thái | Hành vi |
 | --- | --- |
 | **Khách** (mặc định) | Hỏi tối đa `GUEST_QUESTION_LIMIT` câu (mặc định 3). Đoạn chat chỉ nằm trong bộ nhớ trình duyệt: **reload là mất**, không lưu PostgreSQL. Cuối sidebar có nút **Đăng nhập** và số câu còn lại. |
-| **Khách bấm Đăng nhập** | Chuyển sang Google; đăng nhập xong quay về trang chính. Đoạn chat khách **đang mở** được chuyển vào tài khoản. |
+| **Khách bấm Đăng nhập / Đăng ký** | Mở hộp thoại: đăng nhập hoặc tạo tài khoản riêng, hoặc **Tiếp tục với Google**. Đăng ký xong được đăng nhập luôn. Đoạn chat khách **đang mở** được chuyển vào tài khoản. Khi tắt tài khoản riêng, nút Đăng nhập chuyển thẳng sang Google như trước. |
 | **Đã đăng nhập** | Chat không giới hạn; lịch sử riêng lưu PostgreSQL. Cuối sidebar hiện ảnh + tên; bấm vào để đổi tên hiển thị hoặc đăng xuất. |
 
 Giới hạn khách được **kiểm soát ở server**; giao diện chỉ hiển thị. Câu thứ 4 nhận
@@ -144,6 +145,10 @@ và thêm email từng người thử vào *Test users*. Deploy rộng hơn cầ
 | `GUEST_QUESTION_LIMIT` | `3` | Số câu tối đa của khách. |
 | `GUEST_IP_DAILY_LIMIT` | `20` | Tổng câu khách mỗi IP mỗi ngày (0 = tắt). |
 | `GUEST_TRANSCRIPT_TTL_SECONDS` | `7200` | Thời gian giữ tạm chat khách trong Redis. |
+| `LOCAL_AUTH_ENABLED` | `true` | `false` tắt toàn bộ tài khoản riêng (đăng nhập, đăng ký, khôi phục). |
+| `LOCAL_SIGNUP_ENABLED` | `true` | `false` chỉ tắt đăng ký mới (khi bị spam); tài khoản đã có vẫn đăng nhập được. |
+| `LOCAL_SIGNUP_IP_DAILY_LIMIT` | `5` | Số tài khoản tạo mới mỗi IP mỗi ngày (0 = tắt). |
+| `HIBP_CHECK_ENABLED` | `true` | Đối chiếu mật khẩu mới với Have I Been Pwned (Mục 11.2). |
 
 ## 8. Endpoint
 
@@ -154,12 +159,18 @@ và thêm email từng người thử vào *Test users*. Deploy rộng hơn cầ
 | `POST` | `/auth/logout` | mọi người | Xóa phiên phía server và cookie. |
 | `GET` | `/auth/google/login` | mọi người | Bắt đầu đăng nhập Google (`?claim_session=`). |
 | `GET` | `/auth/google/callback` | Google | Hoàn tất đăng nhập. |
+| `POST` | `/auth/register` | khách | Tạo tài khoản riêng, đăng nhập luôn; trả `recovery_code` một lần. |
+| `POST` | `/auth/login` | khách | Đăng nhập tài khoản riêng. |
+| `POST` | `/auth/recover` | khách | Đặt lại mật khẩu bằng mã khôi phục hoặc mã admin cấp; trả mã khôi phục mới, đăng xuất mọi thiết bị. |
+| `POST` | `/auth/password` | tài khoản riêng | Đổi mật khẩu (cần mật khẩu hiện tại); đăng xuất các thiết bị khác. |
+| `POST` | `/auth/recovery-code` | tài khoản riêng | Tạo mã khôi phục mới (cần mật khẩu hiện tại); mã cũ hết hiệu lực. |
 | `POST` | `/chat`, `/chat/stream` | khách (giới hạn) hoặc đã đăng nhập | Chat; khách không lưu DB. |
 | `GET/PATCH/DELETE` | `/chat/sessions...` | đã đăng nhập | Chỉ trên đoạn chat của chính mình. Danh sách message trả kèm `my_rating` của người gọi. |
 | `POST` | `/chat/feedback` | đã đăng nhập | 👍/👎 (`rating` 1 hoặc −1, ghi chú ≤ 500 ký tự) cho câu trả lời đã lưu của chính mình; câu của người khác trả 404, bấm lại thì ghi đè. Chỉ con số được gửi sang Langfuse (điểm `user_feedback`), ghi chú chỉ nằm trong PostgreSQL. |
 | `GET` | `/admin/feedback` | admin chính, admin phụ | 50 câu trả lời bị 👎 gần nhất: câu hỏi, trích câu trả lời, ghi chú, mã request; không kèm danh tính người đánh giá. |
 | `GET` | `/admin/users` | admin chính, admin phụ | Danh sách tài khoản kèm vai trò và số đoạn chat. |
-| `PUT` | `/admin/users/{id}/role` | admin chính | Bổ nhiệm (`admin`) hoặc gỡ (`user`) admin phụ. |
+| `PUT` | `/admin/users/{id}/role` | admin chính | Bổ nhiệm (`admin`) hoặc gỡ (`user`) admin phụ. Tài khoản riêng không bổ nhiệm được (`403 local_account_not_promotable`). |
+| `POST` | `/admin/users/{id}/reset-code` | admin chính, admin phụ | Cấp mã đặt lại mật khẩu cho tài khoản riêng của người khác (một lần, hạn 24 giờ). |
 | `DELETE` | `/admin/users/{id}` | admin chính, admin phụ | Xóa tài khoản thường cùng toàn bộ chat và phiên đăng nhập. |
 | `GET` | `/admin/knowledge`, `/admin/knowledge/jobs/{id}` | admin chính, admin phụ | Bộ tài liệu, kho đang phục vụ, tiến trình cập nhật. |
 | `POST` | `/admin/knowledge/documents` | admin chính, admin phụ | Nạp thêm tài liệu (multipart, ≤ 25 MB). |
@@ -169,8 +180,8 @@ và thêm email từng người thử vào *Test users*. Deploy rộng hơn cầ
 
 | Vai trò | Xác định | Quyền |
 | --- | --- | --- |
-| **Admin chính** | Email trùng `ADMIN_OWNER_EMAIL` (Google đã xác minh email) | Bổ nhiệm/gỡ admin phụ, xóa tài khoản thường, nạp/sửa/xóa tài liệu đã nạp. Không ai đổi quyền hay xóa được tài khoản này. |
-| **Admin phụ** | Cột `app_users.role = 'admin'`, do admin chính bổ nhiệm | Xóa tài khoản thường, nạp thêm tài liệu. |
+| **Admin chính** | Tài khoản **Google** có email trùng `ADMIN_OWNER_EMAIL` (Google đã xác minh email). Tài khoản riêng khai email này vẫn chỉ là người dùng. | Bổ nhiệm/gỡ admin phụ, xóa tài khoản thường, nạp/sửa/xóa tài liệu đã nạp. Không ai đổi quyền hay xóa được tài khoản này. |
+| **Admin phụ** | Tài khoản Google có `app_users.role = 'admin'`, do admin chính bổ nhiệm | Xóa tài khoản thường, nạp thêm tài liệu. |
 | **Người dùng** | Mặc định | Chỉ chat bằng model Gemini. |
 
 - Vai trò tính ở server trên mỗi request từ cookie phiên; giao diện chỉ ẩn/hiện nút.
@@ -187,3 +198,74 @@ và thêm email từng người thử vào *Test users*. Deploy rộng hơn cầ
 cách ly hai tài khoản trên mọi endpoint, giới hạn 3 câu (kể cả song song), cookie khách
 giả, hạn mức IP, hoàn lượt khi lỗi, chuyển chat khách khi đăng nhập, CSRF, phân quyền admin
 chính/phụ, xóa tài khoản và quyền trên bộ tài liệu.
+`tests/api/test_local_accounts.py` và `tests/test_passwords.py` kiểm tài khoản riêng (Mục 11.6).
+
+## 11. Tài khoản riêng (tên đăng nhập + mật khẩu)
+
+Dành cho người không muốn dùng Google. Không có email xác minh, nên tài khoản riêng **không
+bao giờ có quyền quản trị** và việc khôi phục dựa vào mã khôi phục hoặc admin.
+
+### 11.1 Tên đăng nhập và email
+
+- 3–32 ký tự `a-z 0-9 . _ -`, không đứng đầu/cuối hoặc liền nhau; không phân biệt hoa thường
+  (so sánh trên dạng chữ thường, cột `username_canonical` UNIQUE), hiển thị đúng như người dùng
+  gõ. Chặn tên dễ giả mạo (`admin`, `support`, `acne-advisor`...). Nguồn: RFC 8265 (PRECIS
+  UsernameCaseMapped).
+- Email không bắt buộc, chỉ để hiển thị; hệ thống không gửi thư, không dùng email để khôi phục
+  hay để cấp quyền. Sửa được trong **Thông tin cá nhân**.
+
+### 11.2 Mật khẩu
+
+| Luật | Giá trị | Nguồn |
+| --- | --- | --- |
+| Độ dài | 15–128 ký tự (đếm code point Unicode sau chuẩn hoá NFC); không ép chữ hoa/số/ký tự đặc biệt; cho dán và trình quản lý mật khẩu | NIST SP 800-63B-4 §3.1.1.2 (tối thiểu 15 khi mật khẩu là yếu tố duy nhất, không áp luật thành phần) |
+| Danh sách chặn | Mật khẩu chứa tên đăng nhập/email/tên dịch vụ, chuỗi lặp hoặc dãy liên tiếp, và mật khẩu đã lộ theo Have I Been Pwned | NIST SP 800-63B-4 §3.1.1.2; OWASP Authentication Cheat Sheet |
+| Have I Been Pwned | Range API k-anonymity: chỉ gửi 5 ký tự hex đầu của SHA-1, bật `Add-Padding`, timeout 2 s; lỗi mạng thì bỏ qua (không chặn đăng ký) | haveibeenpwned.com/API/v3#PwnedPasswords |
+| Lưu trữ | Argon2id (`argon2-cffi`, m = 64 MiB, t = 3, p = 4), tự băm lại khi tham số đổi; tối đa 4 phép băm đồng thời/tiến trình | OWASP Password Storage Cheat Sheet; RFC 9106 |
+
+### 11.3 Đăng nhập và chống dò mật khẩu
+
+- Sai tên hoặc sai mật khẩu đều trả cùng `401 invalid_credentials`; tên không tồn tại vẫn chạy
+  một phép kiểm Argon2 giả để thời gian phản hồi như nhau (OWASP Authentication Cheat Sheet).
+- Đếm lần sai theo tài khoản (HMAC của tên, bảng `login_throttle`, kể cả tên không tồn tại):
+  5 lần đầu miễn phí, sau đó phải chờ 30 s rồi gấp đôi mỗi lần, tối đa 1 giờ (`429
+  too_many_attempts` + `Retry-After`). Sai **100 lần liên tiếp** thì mật khẩu bị khoá
+  (`password_disabled`) cho tới khi đặt lại bằng mã (NIST SP 800-63B-4 §3.2.2 giới hạn 100 lần).
+- Đăng nhập/đăng ký thành công dùng chung cơ chế phiên với Google: token mới mỗi lần (chống
+  session fixation), cookie `__Host-`, chuyển đoạn chat khách đang mở.
+- Nginx vẫn giới hạn `/api/auth/` 30 request/phút/IP; đăng ký thêm hạn mức
+  `LOCAL_SIGNUP_IP_DAILY_LIMIT` tài khoản/IP/ngày (bảng `signup_ip_usage`).
+
+### 11.4 Khôi phục khi quên mật khẩu (không cần email)
+
+| Cách | Luồng |
+| --- | --- |
+| **Mã khôi phục** | Cấp lúc đăng ký: 20 ký tự Base32 Crockford (~100 bit), hiện **một lần** kèm Sao chép / Tải `.txt`; server chỉ lưu bản băm Argon2. Nhập ở **Quên mật khẩu** cùng mật khẩu mới; bỏ qua gạch nối, khoảng trắng, hoa thường, nhầm O/0 và I/L/1. |
+| **Mã do admin cấp** | Người dùng liên hệ admin; admin xác minh qua kênh đã biết rồi bấm **Cấp mã đặt lại** ở Quản trị › Tài khoản. Mã dùng một lần, hết hạn sau 24 giờ; cấp mã mới làm mã cũ mất hiệu lực. Admin phụ chỉ cấp cho tài khoản thường; không ai tự cấp cho mình. |
+
+Đặt lại thành công: mã đã dùng hết hiệu lực, cấp **mã khôi phục mới**, huỷ **mọi** phiên
+đăng nhập, không tự đăng nhập. Lần đăng nhập tiếp theo hiện cảnh báo một lần "mật khẩu vừa
+được đặt lại bằng ..." để chủ tài khoản phát hiện nếu không phải mình làm. Nhập sai mã cũng bị
+đếm và chặn như đăng nhập sai.
+
+Trong **Thông tin cá nhân › Bảo mật**: đổi mật khẩu (cần mật khẩu hiện tại, các thiết bị khác
+bị đăng xuất) và tạo mã khôi phục mới.
+
+### 11.5 Trang quản trị
+
+Quản trị › Tài khoản liệt kê tài khoản riêng cùng danh sách với tài khoản Google: tag nguồn
+(**Google** / **Tài khoản riêng**), `@tên đăng nhập`, email nếu có, số đoạn chat, lần đăng nhập
+cuối, tag **Đã khoá mật khẩu** và **Đã cấp mã đặt lại**. Tìm được theo tên đăng nhập. Xoá tài
+khoản riêng giống tài khoản Google thường. API không bao giờ trả bản băm mật khẩu hay mã.
+
+### 11.6 Kiểm thử và triển khai
+
+- `tests/api/test_local_accounts.py`: đăng ký + tự đăng nhập, luật tên/mật khẩu, trùng tên
+  không phân biệt hoa thường, hạn mức IP và cờ tắt, lỗi chung, chặn thử sai, khoá sau 100 lần,
+  khôi phục bằng mã (một lần, huỷ phiên, mã mới, cảnh báo một lần), đổi mật khẩu, quyền cấp
+  mã, tài khoản riêng không thành admin, `/admin/users` không lộ bản băm.
+- `tests/test_passwords.py`: k-anonymity HIBP (chỉ gửi tiền tố, bỏ dòng đệm, lỗi mạng), mã
+  khôi phục, luật mật khẩu, băm/kiểm.
+- Lược đồ: chạy `scripts/init_chat_schema.py` (chỉ `ADD COLUMN IF NOT EXISTS`, cho
+  `google_sub` nhận NULL, thêm ràng buộc `ck_app_users_identity`, bảng `login_throttle`,
+  `signup_ip_usage`); sao lưu `pg_dump` trước khi chạy trên DB thật.

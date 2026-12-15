@@ -72,11 +72,22 @@ class AuthSettings:
     admin_owner_email: str
     trusted_proxy_networks: tuple[ipaddress._BaseNetwork, ...]
     public_origins: tuple[str, ...]
+    # Tài khoản riêng (tên đăng nhập + mật khẩu). Tắt local_auth_enabled là tắt cả đăng
+    # nhập, đăng ký và khôi phục; tắt local_signup_enabled chỉ chặn tạo tài khoản mới.
+    local_auth_enabled: bool = True
+    local_signup_enabled: bool = True
+    local_signup_ip_daily_limit: int = 5
+    # Kiểm tra mật khẩu đã lộ qua Have I Been Pwned (k-anonymity) khi đặt/đổi mật khẩu.
+    pwned_passwords_check: bool = True
 
     @property
     def google_redirect_uri(self) -> str:
         """Redirect URI mặc định (phần tử đầu); rỗng khi chưa cấu hình."""
         return self.google_redirect_uris[0] if self.google_redirect_uris else ""
+
+    @property
+    def signup_available(self) -> bool:
+        return self.local_auth_enabled and self.local_signup_enabled
 
     @property
     def google_configured(self) -> bool:
@@ -143,6 +154,10 @@ def get_auth_settings() -> AuthSettings:
             os.getenv("AUTH_TRUSTED_PROXY_CIDRS", DEFAULT_TRUSTED_PROXY_CIDRS)
         ),
         public_origins=origins,
+        local_auth_enabled=_env_bool("LOCAL_AUTH_ENABLED", True),
+        local_signup_enabled=_env_bool("LOCAL_SIGNUP_ENABLED", True),
+        local_signup_ip_daily_limit=_env_int("LOCAL_SIGNUP_IP_DAILY_LIMIT", 5, 0, 1000),
+        pwned_passwords_check=_env_bool("HIBP_CHECK_ENABLED", True),
     )
 
 

@@ -91,7 +91,8 @@ CREATE INDEX IF NOT EXISTS idx_chat_sessions_hidden
 """
 
 
-# Người dùng đăng nhập bằng Google; ``google_sub`` là định danh ổn định do Google cấp.
+# Người dùng; ``google_sub`` là định danh ổn định do Google cấp (tài khoản riêng để NULL, xem
+# ADD_APP_USER_LOCAL_AUTH).
 CREATE_APP_USERS = """
 CREATE TABLE IF NOT EXISTS app_users (
     id              TEXT        PRIMARY KEY,
@@ -169,11 +170,76 @@ ALTER TABLE app_users
     ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'user';
 """
 
+# Tài khoản riêng (tên đăng nhập + mật khẩu) dùng chung bảng app_users với tài khoản Google.
+# google_sub thôi bắt buộc; ràng buộc ck_app_users_identity bảo đảm mỗi loại có đủ định danh.
+# Mật khẩu, mã khôi phục và mã đặt lại do admin cấp chỉ lưu dạng băm Argon2id.
+ALLOW_NON_GOOGLE_USERS = """
+ALTER TABLE app_users ALTER COLUMN google_sub DROP NOT NULL;
+"""
+
+ADD_APP_USER_LOCAL_AUTH = """
+ALTER TABLE app_users
+    ADD COLUMN IF NOT EXISTS auth_provider          TEXT        NOT NULL DEFAULT 'google',
+    ADD COLUMN IF NOT EXISTS username               TEXT,
+    ADD COLUMN IF NOT EXISTS username_canonical     TEXT,
+    ADD COLUMN IF NOT EXISTS password_hash          TEXT,
+    ADD COLUMN IF NOT EXISTS password_disabled      BOOLEAN     NOT NULL DEFAULT false,
+    ADD COLUMN IF NOT EXISTS recovery_code_hash     TEXT,
+    ADD COLUMN IF NOT EXISTS admin_reset_code_hash  TEXT,
+    ADD COLUMN IF NOT EXISTS admin_reset_expires_at TIMESTAMPTZ,
+    ADD COLUMN IF NOT EXISTS admin_reset_issued_by  TEXT,
+    ADD COLUMN IF NOT EXISTS security_notice        TEXT;
+"""
+
+CREATE_INDEX_USERNAME = """
+CREATE UNIQUE INDEX IF NOT EXISTS uq_app_users_username_canonical
+    ON app_users (username_canonical);
+"""
+
+# PostgreSQL không có ADD CONSTRAINT IF NOT EXISTS nên kiểm tra pg_constraint trước.
+ADD_APP_USER_IDENTITY_CHECK = """
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'ck_app_users_identity') THEN
+        ALTER TABLE app_users ADD CONSTRAINT ck_app_users_identity CHECK (
+            (auth_provider = 'google' AND google_sub IS NOT NULL)
+            OR (auth_provider = 'local' AND username_canonical IS NOT NULL AND password_hash IS NOT NULL)
+        );
+    END IF;
+END $$;
+"""
+
+# Đếm thử sai theo tài khoản (khóa = HMAC tên đăng nhập, kể cả tên chưa tồn tại) để giới
+# hạn đoán mật khẩu/mã khôi phục theo NIST SP 800-63B-4 §3.2.2.
+CREATE_LOGIN_THROTTLE = """
+CREATE TABLE IF NOT EXISTS login_throttle (
+    key_hash        TEXT        NOT NULL,
+    purpose         TEXT        NOT NULL,
+    failures        INTEGER     NOT NULL DEFAULT 0,
+    blocked_until   TIMESTAMPTZ,
+    updated_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (key_hash, purpose)
+);
+"""
+
+# Số tài khoản riêng tạo mỗi IP (băm HMAC) mỗi ngày UTC, chống đăng ký hàng loạt.
+CREATE_SIGNUP_IP_USAGE = """
+CREATE TABLE IF NOT EXISTS signup_ip_usage (
+    ip_hash         TEXT        NOT NULL,
+    usage_day       TEXT        NOT NULL,
+    signup_count    INTEGER     NOT NULL DEFAULT 0,
+    PRIMARY KEY (ip_hash, usage_day)
+);
+"""
+
+# Chỉ gán cho tài khoản Google: email của tài khoản riêng là tự khai, chưa xác minh.
 ASSIGN_LEGACY_SESSIONS = """
 UPDATE chat_sessions
-SET owner_user_id = (SELECT id FROM app_users WHERE lower(email) = lower(:email))
+SET owner_user_id = (
+    SELECT id FROM app_users WHERE auth_provider = 'google' AND lower(email) = lower(:email)
+)
 WHERE owner_user_id IS NULL
-  AND EXISTS (SELECT 1 FROM app_users WHERE lower(email) = lower(:email))
+  AND EXISTS (SELECT 1 FROM app_users WHERE auth_provider = 'google' AND lower(email) = lower(:email))
 """
 
 
@@ -202,7 +268,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--assign-legacy-to",
         metavar="EMAIL",
-        help="Gán các đoạn chat chưa có chủ cho tài khoản đã đăng nhập với email này.",
+        help="Gán các đoạn chat chưa có chủ cho tài khoản Google đã đăng nhập với email này.",
     )
     return parser.parse_args(argv)
 
@@ -245,6 +311,12 @@ async def main(argv: list[str] | None = None) -> int:
             await conn.execute(text(CREATE_APP_USERS))
             await conn.execute(text(ADD_APP_USER_PROFILE_FIELDS))
             await conn.execute(text(ADD_APP_USER_ROLE))
+            await conn.execute(text(ALLOW_NON_GOOGLE_USERS))
+            await conn.execute(text(ADD_APP_USER_LOCAL_AUTH))
+            await conn.execute(text(CREATE_INDEX_USERNAME))
+            await conn.execute(text(ADD_APP_USER_IDENTITY_CHECK))
+            await conn.execute(text(CREATE_LOGIN_THROTTLE))
+            await conn.execute(text(CREATE_SIGNUP_IP_USAGE))
             await conn.execute(text(CREATE_AUTH_SESSIONS))
             await conn.execute(text(CREATE_GUEST_VISITORS))
             await conn.execute(text(CREATE_GUEST_IP_USAGE))

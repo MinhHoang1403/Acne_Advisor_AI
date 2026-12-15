@@ -129,8 +129,12 @@ function AccountPanel({ auth, onLogin, onOpenProfile, onOpenAdmin, onLogout }) {
               </span>
             )}
           </span>
-          {auth.user.email && (
-            <span className="sidebar-account-email" title={auth.user.email}>{auth.user.email}</span>
+          {auth.user.auth_provider === 'local' ? (
+            <span className="sidebar-account-email" title={`@${auth.user.username}`}>@{auth.user.username}</span>
+          ) : (
+            auth.user.email && (
+              <span className="sidebar-account-email" title={auth.user.email}>{auth.user.email}</span>
+            )
           )}
         </span>
         <AccountMenu onOpenProfile={onOpenProfile} onOpenAdmin={isAdmin ? onOpenAdmin : null} onLogout={onLogout} />
@@ -143,15 +147,20 @@ function AccountPanel({ auth, onLogin, onOpenProfile, onOpenAdmin, onLogout }) {
       <button
         type="button"
         className="sidebar-login-btn"
-        onClick={onLogin}
+        onClick={() => onLogin('login')}
         disabled={!auth.loginAvailable}
-        title={auth.loginAvailable ? 'Đăng nhập bằng tài khoản Google' : 'Đăng nhập Google chưa được cấu hình'}
+        title={auth.loginAvailable ? undefined : 'Đăng nhập chưa được cấu hình'}
       >
         <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" aria-hidden="true">
           <path strokeLinecap="round" strokeLinejoin="round" d="M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4M10 17l5-5-5-5M15 12H3" />
         </svg>
         Đăng nhập
       </button>
+      {auth.signupAvailable && (
+        <button type="button" className="sidebar-signup-btn" onClick={() => onLogin('register')}>
+          Đăng ký
+        </button>
+      )}
     </div>
   );
 }

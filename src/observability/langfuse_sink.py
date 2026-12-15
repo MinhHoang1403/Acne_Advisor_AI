@@ -79,8 +79,10 @@ _PROHIBITED_ATTRIBUTE_MARKERS = (
     "prompt",
     "question",
     "reasoning",
+    "recovery",
     "secret",
     "token",
+    "username",
 )
 
 

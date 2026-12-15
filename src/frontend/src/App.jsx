@@ -4,9 +4,11 @@ import ChatWindow from './components/ChatWindow.jsx';
 import ProfileDialog from './components/ProfileDialog.jsx';
 import AdminConsole from './components/AdminConsole.jsx';
 import ConfirmDialog from './components/ConfirmDialog.jsx';
+import AuthDialog from './components/AuthDialog.jsx';
 import { nextRevealLength } from './utils/streamReveal.js';
 import ConnectionStatus from './components/ConnectionStatus.jsx';
 import { resolveConnectionState } from './utils/connectionState.js';
+import { securityNoticeText } from './utils/authFields.js';
 import {
   CONNECTION_STATES,
   HEALTH_TIMING,
@@ -93,7 +95,19 @@ function isOverlaySidebarViewport() {
 
 export default function App() {
   // State dùng chung của shell chat.
-  const [auth, setAuth] = useState({ status: 'loading', user: null, guest: null, loginAvailable: false });
+  const [auth, setAuth] = useState({
+    status: 'loading',
+    user: null,
+    guest: null,
+    loginAvailable: false,
+    googleAvailable: false,
+    localAvailable: false,
+    signupAvailable: false,
+  });
+  // Hộp thoại tài khoản đang mở: { mode: 'login' | 'register', claimSession } hoặc null.
+  const [authDialog, setAuthDialog] = useState(null);
+  // Cảnh báo một lần khi mật khẩu vừa được đặt lại bằng mã (server chỉ gửi một lần).
+  const [securityNotice, setSecurityNotice] = useState(null);
   const [profileOpen, setProfileOpen] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
   // Hộp xác nhận cho thao tác xoá: { title, message, confirmLabel, onConfirm }.
@@ -180,7 +194,12 @@ export default function App() {
         user: nextUser,
         guest: me.authenticated ? null : me.guest,
         loginAvailable: Boolean(me.login_available),
+        googleAvailable: Boolean(me.google_available),
+        localAvailable: Boolean(me.local_available),
+        signupAvailable: Boolean(me.signup_available),
       });
+      const noticeText = securityNoticeText(nextUser?.security_notice);
+      if (noticeText) setSecurityNotice(noticeText);
       return me;
     } catch (err) {
       setAuth((prev) => (prev.status === 'ready' ? prev : { ...prev, status: 'unavailable' }));
@@ -572,13 +591,34 @@ export default function App() {
     });
   }, [userId, handleDeleteAllSessions]);
 
-  // Đăng nhập: chuyển cả trang sang backend → Google. Đoạn chat khách đang mở được
-  // ghi nhớ (chỉ ID) để server chuyển nội dung nó giữ tạm vào tài khoản sau đăng nhập.
-  const handleLogin = useCallback(() => {
-    const claimable = isGuest && activeSession && activeSession.messages.length > 0;
-    savePendingGuestClaim(claimable ? activeSessionId : null);
-    window.location.assign(googleLoginUrl(claimable ? activeSessionId : null));
-  }, [isGuest, activeSession, activeSessionId]);
+  // Đoạn chat khách đang mở (chỉ ID) để server chuyển nội dung nó giữ tạm vào tài khoản
+  // sau khi đăng nhập/đăng ký.
+  const claimableSessionId = isGuest && activeSession && activeSession.messages.length > 0 ? activeSessionId : null;
+
+  // Đăng nhập Google: chuyển cả trang sang backend → Google.
+  const handleGoogleLogin = useCallback(() => {
+    savePendingGuestClaim(claimableSessionId);
+    window.location.assign(googleLoginUrl(claimableSessionId));
+  }, [claimableSessionId]);
+
+  // Nút Đăng nhập/Đăng ký: mở hộp thoại nếu có tài khoản riêng, nếu không thì sang Google.
+  const handleLogin = useCallback((mode = 'login') => {
+    if (auth.localAvailable) {
+      setAuthDialog({ mode: mode === 'register' ? 'register' : 'login', claimSession: claimableSessionId });
+    } else {
+      handleGoogleLogin();
+    }
+  }, [auth.localAvailable, claimableSessionId, handleGoogleLogin]);
+
+  // Đăng nhập/đăng ký tài khoản riêng xong (cookie phiên đã được đặt): nạp lại danh tính.
+  const handleLocalSignedIn = useCallback(async (user) => {
+    pendingClaimRef.current = authDialog?.claimSession || null;
+    setAuthDialog(null);
+    setError(null);
+    const noticeText = securityNoticeText(user?.security_notice);
+    if (noticeText) setSecurityNotice(noticeText);
+    await refreshAuth();
+  }, [authDialog, refreshAuth]);
 
   const handleLogout = useCallback(async () => {
     chatAbortRef.current?.abort();
@@ -590,9 +630,15 @@ export default function App() {
     // Xóa cache của tài khoản trên máy này để người dùng sau không thấy lịch sử.
     clearLocalChatCache(userId);
     setProfileOpen(false);
+    setSecurityNotice(null);
     setError(null);
     await refreshAuth();
   }, [userId, refreshAuth]);
+
+  // Đổi mật khẩu/đăng xuất nơi khác làm phiên này hết hạn: nạp lại danh tính.
+  const handleSessionChanged = useCallback(async () => {
+    await refreshAuth();
+  }, [refreshAuth]);
 
   const handleSaveProfile = useCallback(async (changes) => {
     const me = await updateProfile(changes);
@@ -605,7 +651,7 @@ export default function App() {
       if (!trimmedMessage || isLoading || requestInFlight.current) return false;
       // Chỉ để hiển thị sớm; server mới là nơi thực sự chặn khách vượt hạn mức.
       if (guestLimitReached) {
-        setError('Bạn đã dùng hết số câu hỏi dành cho khách. Vui lòng đăng nhập bằng Google để tiếp tục.');
+        setError('Bạn đã dùng hết số câu hỏi dành cho khách. Vui lòng đăng nhập hoặc tạo tài khoản để tiếp tục.');
         return false;
       }
 
@@ -957,7 +1003,32 @@ export default function App() {
           user={auth.user}
           onClose={() => setProfileOpen(false)}
           onSave={handleSaveProfile}
+          onSessionChanged={handleSessionChanged}
         />
+      )}
+      {authDialog && !auth.user && (
+        <AuthDialog
+          initialMode={authDialog.mode}
+          googleAvailable={auth.googleAvailable}
+          signupAvailable={auth.signupAvailable}
+          claimSession={authDialog.claimSession}
+          onGoogle={handleGoogleLogin}
+          onSignedIn={handleLocalSignedIn}
+          onClose={() => setAuthDialog(null)}
+        />
+      )}
+      {securityNotice && auth.user && (
+        <div className="security-notice" role="alert">
+          <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3zM12 8v5M12 16h.01" />
+          </svg>
+          <p>{securityNotice}</p>
+          <button type="button" className="profile-close" onClick={() => setSecurityNotice(null)} aria-label="Đóng thông báo">
+            <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
+        </div>
       )}
     </div>
   );

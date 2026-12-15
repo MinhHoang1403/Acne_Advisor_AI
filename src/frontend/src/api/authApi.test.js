@@ -30,3 +30,16 @@ test('login error codes map to Vietnamese messages without echoing raw input', (
   assert.match(loginErrorMessage('invalid_state'), /hết hạn hoặc không hợp lệ/);
   assert.equal(loginErrorMessage('<script>'), 'Đăng nhập không thành công. Vui lòng thử lại.');
 });
+
+test('auth errors keep the server wait time and point at the right field', async () => {
+  const { authErrorField, authErrorMessage } = await import('./authApi.js');
+  const throttled = Object.assign(new Error('Hệ thống đang nhận quá nhiều yêu cầu.'), {
+    status: 429, code: 'too_many_attempts', detailMessage: 'Vui lòng thử lại sau 30 giây.',
+  });
+  assert.equal(authErrorMessage(throttled), 'Vui lòng thử lại sau 30 giây.');
+  const other429 = Object.assign(new Error('Chung'), { status: 429, code: 'rate', detailMessage: 'raw' });
+  assert.equal(authErrorMessage(other429), 'Chung');
+  assert.equal(authErrorField({ code: 'username_taken' }), 'username');
+  assert.equal(authErrorField({ code: 'weak_password' }), 'password');
+  assert.equal(authErrorField({ code: 'invalid_credentials' }), null);
+});

@@ -202,8 +202,8 @@ export default function ChatWindow({
       {/* Hết lượt khách: chỉ là gợi ý hiển thị, server vẫn là nơi chặn thật sự. */}
       {guestLimitReached && (
         <div className="guest-limit-banner" role="status">
-          <span>Bạn đã dùng hết số câu hỏi dành cho khách. Đăng nhập bằng Google để tiếp tục trò chuyện và lưu lịch sử.</span>
-          <button type="button" className="guest-limit-login" onClick={onLogin} disabled={!loginAvailable}>
+          <span>Bạn đã dùng hết số câu hỏi dành cho khách. Đăng nhập hoặc tạo tài khoản để tiếp tục trò chuyện và lưu lịch sử.</span>
+          <button type="button" className="guest-limit-login" onClick={() => onLogin('login')} disabled={!loginAvailable}>
             Đăng nhập
           </button>
         </div>
