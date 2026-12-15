@@ -148,7 +148,7 @@ và thêm email từng người thử vào *Test users*. Deploy rộng hơn cầ
 | `LOCAL_AUTH_ENABLED` | `true` | `false` tắt toàn bộ tài khoản riêng (đăng nhập, đăng ký, khôi phục). |
 | `LOCAL_SIGNUP_ENABLED` | `true` | `false` chỉ tắt đăng ký mới (khi bị spam); tài khoản đã có vẫn đăng nhập được. |
 | `LOCAL_SIGNUP_IP_DAILY_LIMIT` | `5` | Số tài khoản tạo mới mỗi IP mỗi ngày (0 = tắt). |
-| `PWNED_PASSWORDS_CHECK` | `true` | Đối chiếu mật khẩu mới với Have I Been Pwned (Mục 11.2). |
+| `HIBP_CHECK_ENABLED` | `true` | Đối chiếu mật khẩu mới với Have I Been Pwned (Mục 11.2). |
 
 ## 8. Endpoint
 

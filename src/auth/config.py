@@ -157,7 +157,7 @@ def get_auth_settings() -> AuthSettings:
         local_auth_enabled=_env_bool("LOCAL_AUTH_ENABLED", True),
         local_signup_enabled=_env_bool("LOCAL_SIGNUP_ENABLED", True),
         local_signup_ip_daily_limit=_env_int("LOCAL_SIGNUP_IP_DAILY_LIMIT", 5, 0, 1000),
-        pwned_passwords_check=_env_bool("PWNED_PASSWORDS_CHECK", True),
+        pwned_passwords_check=_env_bool("HIBP_CHECK_ENABLED", True),
     )
 
 
