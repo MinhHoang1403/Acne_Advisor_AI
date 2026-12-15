@@ -16,7 +16,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 # Các trường hồ sơ người dùng được phép tự sửa (danh sách trắng cho câu UPDATE).
 PROFILE_FIELDS = ("display_name", "birth_date", "gender", "skin_type", "interests", "bio")
-USER_COLUMNS = "id, email, google_name, avatar_url, role, " + ", ".join(PROFILE_FIELDS)
+# Cột trả về cho phiên, /auth/me và trang quản trị. KHÔNG chứa hash mật khẩu/mã khôi phục:
+# các cột bí mật chỉ được đọc qua ``get_local_credentials``.
+USER_COLUMNS = (
+    "id, email, google_name, avatar_url, role, auth_provider, username, security_notice, "
+    + ", ".join(PROFILE_FIELDS)
+)
 ASSIGNABLE_ROLES = frozenset({"user", "admin"})
 DISPLAY_NAME_MAX_CHARS = 60
 
@@ -42,10 +47,10 @@ async def upsert_google_user(session: AsyncSession, claims: dict[str, Any]) -> d
     result = await session.execute(
         text(f"""
             INSERT INTO app_users
-                (id, google_sub, email, google_name, display_name, avatar_url,
+                (id, google_sub, auth_provider, email, google_name, display_name, avatar_url,
                  created_at, updated_at, last_login_at)
             VALUES
-                (:id, :sub, :email, :google_name, :display_name, :avatar_url, :now, :now, :now)
+                (:id, :sub, 'google', :email, :google_name, :display_name, :avatar_url, :now, :now, :now)
             ON CONFLICT (google_sub) DO UPDATE SET
                 email = EXCLUDED.email,
                 google_name = EXCLUDED.google_name,
@@ -68,14 +73,16 @@ async def upsert_google_user(session: AsyncSession, claims: dict[str, Any]) -> d
 
 
 async def update_profile(session: AsyncSession, user_id: str, changes: dict[str, Any]) -> Optional[dict]:
-    """Cập nhật một phần hồ sơ; chỉ nhận cột trong ``PROFILE_FIELDS`` nên không thể ghi cột khác."""
+    """Cập nhật một phần hồ sơ; chỉ nhận cột trong ``PROFILE_FIELDS`` (và ``email`` của tài khoản riêng)."""
 
-    columns = [name for name in PROFILE_FIELDS if name in changes]
+    columns = [name for name in (*PROFILE_FIELDS, "email") if name in changes]
     assignments = "".join(f"{name} = :{name}, " for name in columns)
+    # Email chỉ tự sửa được ở tài khoản riêng; email Google do Google quản lý.
+    provider_guard = " AND auth_provider = 'local'" if "email" in changes else ""
     result = await session.execute(
         text(f"""
             UPDATE app_users SET {assignments}updated_at = :now
-            WHERE id = :id
+            WHERE id = :id{provider_guard}
             RETURNING {USER_COLUMNS}
         """),
         {**{name: changes[name] for name in columns}, "id": user_id, "now": utc_now()},
@@ -123,6 +130,7 @@ async def list_users(session: AsyncSession) -> list[dict]:
     result = await session.execute(
         text("""
             SELECT u.id, u.email, u.display_name, u.avatar_url, u.role, u.created_at, u.last_login_at,
+                   u.auth_provider, u.username, u.password_disabled, u.admin_reset_expires_at,
                    (SELECT count(*) FROM chat_sessions s WHERE s.owner_user_id = u.id) AS chat_count
             FROM app_users u
             ORDER BY u.last_login_at DESC, u.created_at DESC
@@ -240,3 +248,233 @@ async def release_ip_question(session: AsyncSession, ip_hash: str, usage_day: st
         """),
         {"ip_hash": ip_hash, "usage_day": usage_day},
     )
+
+
+# ---------------------------------------------------------------------------
+# Tài khoản riêng (tên đăng nhập + mật khẩu)
+# ---------------------------------------------------------------------------
+
+async def create_local_user(
+    session: AsyncSession,
+    *,
+    username: str,
+    username_canonical: str,
+    email: Optional[str],
+    password_hash: str,
+    recovery_code_hash: str,
+) -> dict:
+    """Tạo tài khoản riêng; trùng ``username_canonical`` ném ``IntegrityError`` (UNIQUE)."""
+
+    now = utc_now()
+    result = await session.execute(
+        text(f"""
+            INSERT INTO app_users
+                (id, auth_provider, username, username_canonical, email, display_name,
+                 password_hash, recovery_code_hash, created_at, updated_at, last_login_at)
+            VALUES
+                (:id, 'local', :username, :canonical, :email, :display_name,
+                 :password_hash, :recovery_code_hash, :now, :now, :now)
+            RETURNING {USER_COLUMNS}
+        """),
+        {
+            "id": str(uuid.uuid4()),
+            "username": username,
+            "canonical": username_canonical,
+            "email": email,
+            "display_name": username[:DISPLAY_NAME_MAX_CHARS],
+            "password_hash": password_hash,
+            "recovery_code_hash": recovery_code_hash,
+            "now": now,
+        },
+    )
+    return dict(result.mappings().one())
+
+
+async def get_local_credentials(session: AsyncSession, username_canonical: str) -> Optional[dict]:
+    """Hàm duy nhất đọc các cột bí mật; chỉ dùng trong luồng xác thực, không trả ra API."""
+
+    result = await session.execute(
+        text("""
+            SELECT id, role, password_hash, password_disabled, recovery_code_hash,
+                   admin_reset_code_hash, admin_reset_expires_at
+            FROM app_users
+            WHERE auth_provider = 'local' AND username_canonical = :canonical
+        """),
+        {"canonical": username_canonical},
+    )
+    row = result.mappings().fetchone()
+    return dict(row) if row else None
+
+
+async def get_local_credentials_by_id(session: AsyncSession, user_id: str) -> Optional[dict]:
+    result = await session.execute(
+        text("""
+            SELECT id, username, email, password_hash, password_disabled
+            FROM app_users WHERE id = :id AND auth_provider = 'local'
+        """),
+        {"id": user_id},
+    )
+    row = result.mappings().fetchone()
+    return dict(row) if row else None
+
+
+async def record_login(session: AsyncSession, user_id: str, *, new_password_hash: Optional[str] = None) -> Optional[dict]:
+    """Cập nhật lần đăng nhập (và hash mới khi cần băm lại); trả hồ sơ người dùng."""
+
+    rehash = ", password_hash = :password_hash" if new_password_hash else ""
+    params: dict[str, Any] = {"id": user_id, "now": utc_now()}
+    if new_password_hash:
+        params["password_hash"] = new_password_hash
+    result = await session.execute(
+        text(f"""
+            UPDATE app_users SET last_login_at = :now{rehash}
+            WHERE id = :id
+            RETURNING {USER_COLUMNS}
+        """),
+        params,
+    )
+    row = result.mappings().fetchone()
+    return dict(row) if row else None
+
+
+async def set_password(
+    session: AsyncSession,
+    user_id: str,
+    *,
+    password_hash: str,
+    recovery_code_hash: Optional[str] = None,
+    security_notice: Optional[str] = None,
+) -> None:
+    """Đặt mật khẩu mới: mở lại mật khẩu bị vô hiệu, huỷ mã đặt lại do admin cấp."""
+
+    recovery = ", recovery_code_hash = :recovery_code_hash" if recovery_code_hash else ""
+    params: dict[str, Any] = {
+        "id": user_id, "password_hash": password_hash, "notice": security_notice, "now": utc_now(),
+    }
+    if recovery_code_hash:
+        params["recovery_code_hash"] = recovery_code_hash
+    await session.execute(
+        text(f"""
+            UPDATE app_users
+            SET password_hash = :password_hash, password_disabled = false,
+                admin_reset_code_hash = NULL, admin_reset_expires_at = NULL, admin_reset_issued_by = NULL,
+                security_notice = :notice, updated_at = :now{recovery}
+            WHERE id = :id AND auth_provider = 'local'
+        """),
+        params,
+    )
+
+
+async def set_recovery_code(session: AsyncSession, user_id: str, recovery_code_hash: str) -> None:
+    await session.execute(
+        text("""
+            UPDATE app_users SET recovery_code_hash = :hash, updated_at = :now
+            WHERE id = :id AND auth_provider = 'local'
+        """),
+        {"id": user_id, "hash": recovery_code_hash, "now": utc_now()},
+    )
+
+
+async def set_admin_reset_code(
+    session: AsyncSession, user_id: str, *, code_hash: str, expires_at: datetime, issued_by: str
+) -> None:
+    """Lưu mã đặt lại do admin cấp (ghi đè mã cũ nên mã cũ mất hiệu lực)."""
+
+    await session.execute(
+        text("""
+            UPDATE app_users
+            SET admin_reset_code_hash = :hash, admin_reset_expires_at = :expires_at,
+                admin_reset_issued_by = :issued_by, updated_at = :now
+            WHERE id = :id AND auth_provider = 'local'
+        """),
+        {"id": user_id, "hash": code_hash, "expires_at": expires_at, "issued_by": issued_by, "now": utc_now()},
+    )
+
+
+async def disable_password(session: AsyncSession, user_id: str) -> None:
+    """Vô hiệu mật khẩu sau quá nhiều lần sai (NIST §3.2.2); chỉ mở lại bằng mã khôi phục."""
+
+    await session.execute(
+        text("UPDATE app_users SET password_disabled = true, updated_at = :now WHERE id = :id"),
+        {"id": user_id, "now": utc_now()},
+    )
+
+
+async def pop_security_notice(session: AsyncSession, user_id: str) -> None:
+    await session.execute(
+        text("UPDATE app_users SET security_notice = NULL WHERE id = :id"), {"id": user_id}
+    )
+
+
+async def delete_user_sessions(session: AsyncSession, user_id: str, *, keep_token_hash: Optional[str] = None) -> None:
+    """Huỷ mọi phiên đăng nhập của user (trừ phiên ``keep_token_hash`` nếu có)."""
+
+    if keep_token_hash:
+        await session.execute(
+            text("DELETE FROM auth_sessions WHERE user_id = :user_id AND id <> :keep"),
+            {"user_id": user_id, "keep": keep_token_hash},
+        )
+    else:
+        await session.execute(text("DELETE FROM auth_sessions WHERE user_id = :user_id"), {"user_id": user_id})
+
+
+async def get_throttle(session: AsyncSession, key_hash: str, purpose: str) -> Optional[dict]:
+    result = await session.execute(
+        text("SELECT failures, blocked_until FROM login_throttle WHERE key_hash = :key AND purpose = :purpose"),
+        {"key": key_hash, "purpose": purpose},
+    )
+    row = result.mappings().fetchone()
+    return dict(row) if row else None
+
+
+async def record_failure(session: AsyncSession, key_hash: str, purpose: str) -> int:
+    """Tăng nguyên tử số lần sai liên tiếp; trả số lần sai sau khi tăng."""
+
+    now = utc_now()
+    # Dọn bản ghi lâu không dùng để bảng không phình (không cần tác vụ nền).
+    await session.execute(
+        text("DELETE FROM login_throttle WHERE updated_at < :cutoff"), {"cutoff": now - timedelta(days=30)}
+    )
+    result = await session.execute(
+        text("""
+            INSERT INTO login_throttle (key_hash, purpose, failures, updated_at)
+            VALUES (:key, :purpose, 1, :now)
+            ON CONFLICT (key_hash, purpose) DO UPDATE
+                SET failures = login_throttle.failures + 1, updated_at = :now
+            RETURNING failures
+        """),
+        {"key": key_hash, "purpose": purpose, "now": now},
+    )
+    return int(result.scalar_one())
+
+
+async def set_throttle_block(session: AsyncSession, key_hash: str, purpose: str, blocked_until: datetime) -> None:
+    await session.execute(
+        text("UPDATE login_throttle SET blocked_until = :until WHERE key_hash = :key AND purpose = :purpose"),
+        {"key": key_hash, "purpose": purpose, "until": blocked_until},
+    )
+
+
+async def clear_throttle(session: AsyncSession, key_hash: str, purpose: str) -> None:
+    await session.execute(
+        text("DELETE FROM login_throttle WHERE key_hash = :key AND purpose = :purpose"),
+        {"key": key_hash, "purpose": purpose},
+    )
+
+
+async def reserve_signup_ip(session: AsyncSession, ip_hash: str, usage_day: str, limit: int) -> bool:
+    """Tăng số đăng ký của IP trong ngày; ``False`` khi IP đã đạt hạn mức."""
+
+    await session.execute(text("DELETE FROM signup_ip_usage WHERE usage_day < :day"), {"day": usage_day})
+    result = await session.execute(
+        text("""
+            INSERT INTO signup_ip_usage (ip_hash, usage_day, signup_count)
+            VALUES (:ip_hash, :usage_day, 1)
+            ON CONFLICT (ip_hash, usage_day) DO UPDATE
+                SET signup_count = signup_ip_usage.signup_count + 1
+                WHERE signup_ip_usage.signup_count < :limit
+            RETURNING signup_count
+        """),
+        {"ip_hash": ip_hash, "usage_day": usage_day, "limit": limit},
+    )
+    return result.fetchone() is not None

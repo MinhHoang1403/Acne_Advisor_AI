@@ -26,6 +26,7 @@ logger = logging.getLogger(__name__)
 
 from src.api.admin_routes import resume_library_jobs, router as admin_router
 from src.api.auth_routes import router as auth_router
+from src.api.local_auth_routes import router as local_auth_router
 from src.api.chat_routes import _log_error_type, router as chat_router
 from src.api.schemas import HealthResponse, ModelsResponse, RetrieveResponse
 from src.api.session_routes import router as session_router
@@ -81,6 +82,7 @@ app = FastAPI(
     dependencies=[Depends(verify_csrf)],
 )
 app.include_router(auth_router)
+app.include_router(local_auth_router)
 app.include_router(admin_router)
 app.include_router(chat_router)
 app.include_router(session_router)

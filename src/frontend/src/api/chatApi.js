@@ -98,6 +98,10 @@ export async function parseApiError(response, fallbackPrefix = 'Lỗi server') {
     error.code = detail.code;
     error.retryable = detail.retryable;
     error.errorType = detail.error_type;
+    // Lý do chi tiết (vd mật khẩu yếu vì đã lộ) và số giây phải chờ khi bị giới hạn thử sai.
+    error.reason = detail.reason;
+    error.detailMessage = backendMessage;
+    error.retryAfter = Number(detail.retry_after || response.headers.get('Retry-After')) || undefined;
   }
   return error;
 }

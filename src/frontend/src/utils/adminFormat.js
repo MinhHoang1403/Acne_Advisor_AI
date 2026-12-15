@@ -11,9 +11,34 @@ export function isAdminRole(role) {
   return role === 'owner' || role === 'admin';
 }
 
-/** Chỉ admin chính đổi quyền, không tự đổi mình và không ai đổi được admin chính. */
+export function isLocalAccount(user) {
+  return user?.auth_provider === 'local';
+}
+
+/**
+ * Chỉ admin chính đổi quyền, không tự đổi mình và không ai đổi được admin chính. Tài khoản
+ * riêng không được bổ nhiệm admin (đăng ký tự do, không có xác minh danh tính bên ngoài).
+ */
 export function canChangeRole(viewer, target) {
-  return viewer?.role === 'owner' && target.id !== viewer.id && target.role !== 'owner';
+  if (viewer?.role !== 'owner' || target.id === viewer.id || target.role === 'owner') return false;
+  return !(isLocalAccount(target) && target.role !== 'admin');
+}
+
+/** Admin cấp mã đặt lại mật khẩu cho tài khoản riêng của người khác. */
+export function canIssueResetCode(viewer, target) {
+  if (!isAdminRole(viewer?.role) || target.id === viewer.id || !isLocalAccount(target)) return false;
+  return viewer.role === 'owner' || target.role === 'user';
+}
+
+/** Dòng nhận diện tài khoản: @tên đăng nhập (kèm email nếu có) hoặc email Google. */
+export function accountIdentifier(user) {
+  if (isLocalAccount(user)) return user.email ? `@${user.username} · ${user.email}` : `@${user.username}`;
+  return user.email || 'Không có email';
+}
+
+/** Chuỗi tìm kiếm của một tài khoản: tên hiển thị, email và tên đăng nhập. */
+export function accountSearchText(user) {
+  return `${user.display_name} ${user.email || ''} ${user.username || ''}`.toLowerCase();
 }
 
 /** Admin chính và admin phụ chỉ xóa được tài khoản thường, không tự xóa mình. */

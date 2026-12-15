@@ -5,6 +5,9 @@ Phân quyền:
   sửa/xóa tài liệu đã nạp.
 - Admin phụ chỉ xóa được tài khoản thường và nạp thêm tài liệu.
 - Không ai đổi quyền hay xóa được admin chính, và không ai tự xóa chính mình ở đây.
+- Tài khoản riêng (tên đăng nhập + mật khẩu) hiện chung danh sách với tài khoản Google nhưng
+  không được bổ nhiệm admin (chỉ một yếu tố xác thực). Admin cấp được mã đặt lại mật khẩu cho
+  tài khoản riêng: admin chính cho mọi tài khoản riêng, admin phụ chỉ cho tài khoản thường.
 - Tài liệu gốc của hệ thống không sửa/xóa được qua API này (xem ``src/ingestion/library.py``).
 Mọi quyết định quyền đều tính ở server từ phiên đăng nhập, không tin dữ liệu client.
 """
@@ -15,12 +18,14 @@ import asyncio
 import logging
 import sys
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from typing import Any, Literal, Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+from src.auth import passwords
 from src.auth.identity import (
     Principal,
     open_db_session,
@@ -45,6 +50,16 @@ class AdminUser(BaseModel):
     chat_count: int = 0
     created_at: Optional[datetime] = None
     last_login_at: Optional[datetime] = None
+    auth_provider: Literal["google", "local"] = "google"
+    username: Optional[str] = None
+    # Tài khoản riêng: mật khẩu bị vô hiệu sau 100 lần sai; hạn của mã đặt lại đang hiệu lực.
+    password_disabled: bool = False
+    reset_code_expires_at: Optional[datetime] = None
+
+
+class ResetCodeResponse(BaseModel):
+    code: str
+    expires_at: datetime
 
 
 class NegativeFeedback(BaseModel):
@@ -77,7 +92,22 @@ def _admin_user(row: dict) -> AdminUser:
         chat_count=int(row.get("chat_count") or 0),
         created_at=row.get("created_at") or None,
         last_login_at=row.get("last_login_at") or None,
+        auth_provider=row.get("auth_provider") or "google",
+        username=row.get("username"),
+        password_disabled=bool(row.get("password_disabled")),
+        reset_code_expires_at=_active_reset_expiry(row.get("admin_reset_expires_at")),
     )
+
+
+def _active_reset_expiry(value) -> Optional[datetime]:
+    """Chỉ trả hạn của mã đặt lại còn hiệu lực (SQLite test trả chuỗi, PostgreSQL trả datetime)."""
+
+    if value is None:
+        return None
+    expires_at = value if isinstance(value, datetime) else datetime.fromisoformat(str(value))
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+    return expires_at if expires_at > auth_repo.utc_now() else None
 
 
 async def _load_target(db, user_id: str) -> dict:
@@ -151,6 +181,14 @@ async def update_role(user_id: str, body: RoleUpdateRequest, principal: Principa
             target = await _load_target(db, user_id)
             if user_role(target) == "owner":
                 raise _error(403, "owner_protected", "Không thể thay đổi quyền của admin chính.")
+            if body.role == "admin" and target.get("auth_provider") == "local":
+                # NIST SP 800-63B-4 §2.2: quyền quản trị cần xác thực hai yếu tố; tài khoản
+                # riêng mới chỉ có mật khẩu.
+                raise _error(
+                    403,
+                    "local_account_not_promotable",
+                    "Tài khoản riêng chưa có xác thực hai lớp nên không thể làm admin.",
+                )
             await auth_repo.set_user_role(db, user_id, body.role)
             target["role"] = body.role
     except HTTPException:
@@ -195,6 +233,50 @@ async def delete_user(user_id: str, principal: Principal = Depends(require_admin
     return {"deleted": True}
 
 
+# Mã đặt lại do admin cấp hết hạn sau 24 giờ: mốc NIST SP 800-63B-4 §4.2.1.2 đặt cho mã
+# khôi phục gửi qua email (kênh gần nhất với việc admin trao mã cho người dùng).
+RESET_CODE_TTL = timedelta(hours=24)
+
+
+@router.post("/users/{user_id}/reset-code", response_model=ResetCodeResponse)
+async def issue_reset_code(user_id: str, principal: Principal = Depends(require_admin)):
+    """Cấp mã đặt lại mật khẩu dùng một lần cho tài khoản riêng bị mất cả mật khẩu lẫn mã khôi phục.
+
+    Đường khôi phục cuối qua người hỗ trợ (OWASP Forgot Password Cheat Sheet). Admin phải tự
+    xác minh chủ tài khoản ngoài hệ thống trước khi trao mã. Mã chỉ trả một lần.
+    """
+
+    if user_id == principal.require_user_id():
+        raise _error(400, "cannot_reset_self", "Không thể tự cấp mã đặt lại cho chính mình.")
+    code = passwords.new_recovery_code()
+    code_hash = await passwords.hash_secret(passwords.normalize_recovery_code(code) or "")
+    expires_at = auth_repo.utc_now() + RESET_CODE_TTL
+    db = await open_db_session()
+    try:
+        async with db.begin():
+            target = await _load_target(db, user_id)
+            if target.get("auth_provider") != "local":
+                raise _error(404, "user_not_found", "Chỉ cấp được mã đặt lại cho tài khoản riêng.")
+            # Admin phụ chỉ cấp cho tài khoản thường (tài khoản riêng luôn là "user"; kiểm tra
+            # thêm cột role phòng dữ liệu bị sửa tay).
+            if user_role(principal.user) != "owner" and target.get("role") == "admin":
+                raise _error(403, "admin_protected", "Chỉ admin chính được cấp mã cho tài khoản này.")
+            await auth_repo.set_admin_reset_code(
+                db, user_id, code_hash=code_hash, expires_at=expires_at, issued_by=principal.require_user_id()
+            )
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.warning("Admin reset code issue failed: error_type=%s", exc.__class__.__name__)
+        raise _service_unavailable() from exc
+    finally:
+        await db.close()
+    logger.info("Admin issued a password reset code")
+    response = JSONResponse(ResetCodeResponse(code=code, expires_at=expires_at).model_dump(mode="json"))
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 # ---------------------------------------------------------------------------
 # Quản lý bộ tài liệu của kho tri thức
 # ---------------------------------------------------------------------------
@@ -208,7 +290,7 @@ def _library_error(exc: library.LibraryError) -> HTTPException:
 
 def _actor(principal: Principal) -> str:
     user = principal.signed_in_user()
-    return str(user.get("display_name") or user.get("google_name") or user.get("email") or "Admin")
+    return str(user.get("display_name") or user.get("google_name") or user.get("email") or user.get("username") or "Admin")
 
 
 async def _spawn_library_process(command: str, job_id: str) -> None:

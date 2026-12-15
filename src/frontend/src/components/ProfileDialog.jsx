@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import AccountSecurity from './AccountSecurity.jsx';
 import {
   BIO_MAX_CHARS,
   DISPLAY_NAME_MAX_CHARS,
@@ -15,7 +16,7 @@ import {
 // Hộp thông tin cá nhân của chính người đang đăng nhập: xem email/ảnh Google và sửa hồ sơ
 // tự khai. Backend lấy danh tính từ cookie phiên, không nhận user_id từ đây. Các trường
 // này chỉ để hiển thị trong cài đặt, không được gửi kèm câu hỏi cho trợ lý.
-export default function ProfileDialog({ user, onClose, onSave }) {
+export default function ProfileDialog({ user, onClose, onSave, onSessionChanged }) {
   const [draft, setDraft] = useState(() => profileDraftFrom(user));
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState(null);
@@ -23,6 +24,7 @@ export default function ProfileDialog({ user, onClose, onSave }) {
   const dialogRef = useRef(null);
   const datePickerRef = useRef(null);
   const today = new Date().toISOString().slice(0, 10);
+  const isLocal = user.auth_provider === 'local';
 
   // Chỉ focus ô tên khi vừa mở; App render lại sau khi lưu không được kéo con trỏ về.
   useEffect(() => {
@@ -85,7 +87,11 @@ export default function ProfileDialog({ user, onClose, onSave }) {
           ) : null}
           <div className="profile-heading">
             <h2 id="profile-title" className="profile-title">Thông tin cá nhân</h2>
-            {user.email && <p className="profile-email">{user.email}</p>}
+            {isLocal ? (
+              <p className="profile-email">@{user.username}</p>
+            ) : (
+              user.email && <p className="profile-email">{user.email}</p>
+            )}
           </div>
           <button type="button" className="profile-close" onClick={onClose} aria-label="Đóng">
             <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
@@ -111,6 +117,26 @@ export default function ProfileDialog({ user, onClose, onSave }) {
                 <p className="profile-hint">Tên trên Google: {user.google_name}</p>
               )}
             </div>
+
+            {isLocal && (
+              <div className="profile-field">
+                <label htmlFor="profile-email" className="profile-label">
+                  Email<span className="auth-optional"> (không bắt buộc)</span>
+                </label>
+                <input
+                  id="profile-email"
+                  type="email"
+                  className="profile-input"
+                  value={draft.email}
+                  maxLength={254}
+                  onChange={update('email')}
+                  autoComplete="email"
+                  spellCheck={false}
+                  aria-describedby="profile-email-hint"
+                />
+                <p id="profile-email-hint" className="profile-hint">Chỉ để hiển thị; không dùng để lấy lại mật khẩu.</p>
+              </div>
+            )}
 
             <div className="profile-row">
               <div className="profile-field">
@@ -195,6 +221,8 @@ export default function ProfileDialog({ user, onClose, onSave }) {
               />
               <p className="profile-hint profile-counter">{draft.bio.length}/{BIO_MAX_CHARS}</p>
             </div>
+
+            {isLocal && <AccountSecurity username={user.username} onSessionChanged={onSessionChanged} />}
           </div>
 
           <div className="profile-footer">

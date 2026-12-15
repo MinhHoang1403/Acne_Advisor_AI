@@ -19,6 +19,8 @@ dependencies = [
     "fastapi>=0.135.0,<1.0.0",
     "uvicorn[standard]>=0.30.0,<1.0.0",
     "httpx>=0.28.1,<1.0.0",
+    # Băm mật khẩu tài khoản riêng bằng Argon2id (OWASP Password Storage Cheat Sheet).
+    "argon2-cffi>=25.1.0,<26.0.0",
     "langchain-core>=1.4.7,<2.0.0",
     "langgraph>=1.2.0,<2.0.0",
     "langfuse>=4.15.4,<5.0.0",

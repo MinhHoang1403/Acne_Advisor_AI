@@ -2,11 +2,16 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ConfirmDialog from './ConfirmDialog.jsx';
 import FeedbackPanel from './FeedbackPanel.jsx';
 import KnowledgeLibrary from './KnowledgeLibrary.jsx';
-import { deleteUser, fetchAdminUsers, setUserRole } from '../api/adminApi.js';
+import RecoveryCodePanel from './RecoveryCodePanel.jsx';
+import { deleteUser, fetchAdminUsers, issueResetCode, setUserRole } from '../api/adminApi.js';
 import {
   ROLE_LABELS,
+  accountIdentifier,
+  accountSearchText,
   canChangeRole,
   canDeleteUser,
+  canIssueResetCode,
+  isLocalAccount,
   deleteBlockedReason,
   formatDateTime,
   formatNumber,
@@ -57,7 +62,7 @@ function UserAvatar({ user }) {
   );
 }
 
-function UsersPanel({ viewer, requestConfirm, notify }) {
+function UsersPanel({ viewer, requestConfirm, notify, showResetCode }) {
   const [users, setUsers] = useState(null);
   const [error, setError] = useState(null);
   const [query, setQuery] = useState('');
@@ -80,9 +85,7 @@ function UsersPanel({ viewer, requestConfirm, notify }) {
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
     if (!users || !needle) return users || [];
-    return users.filter((user) =>
-      `${user.display_name} ${user.email || ''}`.toLowerCase().includes(needle),
-    );
+    return users.filter((user) => accountSearchText(user).includes(needle));
   }, [users, query]);
 
   const changeRole = async (target, role) => {
@@ -106,7 +109,7 @@ function UsersPanel({ viewer, requestConfirm, notify }) {
   const confirmDelete = (target) =>
     requestConfirm({
       title: 'Xóa tài khoản này?',
-      message: `Tài khoản ${target.email || target.display_name} và toàn bộ ${formatNumber(
+      message: `Tài khoản ${isLocalAccount(target) ? `@${target.username}` : target.email || target.display_name} và toàn bộ ${formatNumber(
         target.chat_count,
       )} đoạn chat sẽ bị xóa vĩnh viễn. Người dùng sẽ bị đăng xuất và phải đăng nhập lại như tài khoản mới.`,
       confirmLabel: 'Xóa tài khoản',
@@ -124,6 +127,30 @@ function UsersPanel({ viewer, requestConfirm, notify }) {
       },
     });
 
+  const confirmResetCode = (target) =>
+    requestConfirm({
+      title: `Cấp mã đặt lại cho @${target.username}?`,
+      message:
+        'Chỉ làm khi đã xác minh người yêu cầu đúng là chủ tài khoản (ví dụ hỏi lại qua kênh liên lạc đã biết). ' +
+        'Mã dùng được một lần trong 24 giờ; mã cấp trước đó (nếu có) sẽ mất hiệu lực. Mật khẩu hiện tại vẫn dùng được cho tới khi mã được dùng.',
+      confirmLabel: 'Cấp mã',
+      tone: 'neutral',
+      onConfirm: async () => {
+        setBusyId(target.id);
+        try {
+          const result = await issueResetCode(target.id);
+          setUsers((prev) =>
+            prev.map((user) => (user.id === target.id ? { ...user, reset_code_expires_at: result.expires_at } : user)),
+          );
+          showResetCode({ username: target.username, code: result.code, expiresAt: result.expires_at });
+        } catch (err) {
+          notify('error', err.message || 'Không cấp được mã đặt lại.');
+        } finally {
+          setBusyId(null);
+        }
+      },
+    });
+
   if (error && !users) {
     return (
       <div className="admin-empty" role="alert">
@@ -135,6 +162,7 @@ function UsersPanel({ viewer, requestConfirm, notify }) {
   if (!users) return <div className="admin-loading" aria-live="polite">Đang tải danh sách tài khoản…</div>;
 
   const adminCount = users.filter((user) => user.role === 'admin').length;
+  const localCount = users.filter(isLocalAccount).length;
 
   return (
     <div className="admin-panel">
@@ -143,6 +171,8 @@ function UsersPanel({ viewer, requestConfirm, notify }) {
           <strong>{formatNumber(users.length)}</strong> tài khoản
           <span className="admin-dot" aria-hidden="true">·</span>
           <strong>{formatNumber(adminCount)}</strong> admin phụ
+          <span className="admin-dot" aria-hidden="true">·</span>
+          <strong>{formatNumber(localCount)}</strong> tài khoản riêng
         </p>
         <div className="admin-search">
           <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
@@ -151,7 +181,7 @@ function UsersPanel({ viewer, requestConfirm, notify }) {
           <input
             type="search"
             className="admin-search-input"
-            placeholder="Tìm theo tên hoặc email"
+            placeholder="Tìm theo tên, email hoặc tên đăng nhập"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             aria-label="Tìm tài khoản"
@@ -175,10 +205,23 @@ function UsersPanel({ viewer, requestConfirm, notify }) {
                 <div className="admin-row-title">
                   <span className="admin-row-name" title={user.display_name}>{user.display_name}</span>
                   <RoleBadge role={user.role} />
+                  <span className={`admin-source-tag ${isLocalAccount(user) ? 'admin-source-local' : ''}`}>
+                    {isLocalAccount(user) ? 'Tài khoản riêng' : 'Google'}
+                  </span>
+                  {user.password_disabled && (
+                    <span className="admin-status-tag admin-status-warn" title="Sai mật khẩu quá nhiều lần liên tiếp; cần đặt lại bằng mã">
+                      Đã khoá mật khẩu
+                    </span>
+                  )}
+                  {user.reset_code_expires_at && (
+                    <span className="admin-status-tag" title={`Hết hạn ${formatDateTime(user.reset_code_expires_at)}`}>
+                      Đã cấp mã đặt lại
+                    </span>
+                  )}
                   {self && <span className="admin-self-tag">Bạn</span>}
                 </div>
                 <p className="admin-row-meta">
-                  <span title={user.email || ''}>{user.email || 'Không có email'}</span>
+                  <span title={accountIdentifier(user)}>{accountIdentifier(user)}</span>
                   <span className="admin-dot" aria-hidden="true">·</span>
                   <span>{formatNumber(user.chat_count)} đoạn chat</span>
                   {user.last_login_at && (
@@ -198,6 +241,11 @@ function UsersPanel({ viewer, requestConfirm, notify }) {
                     onClick={() => changeRole(user, user.role === 'admin' ? 'user' : 'admin')}
                   >
                     {user.role === 'admin' ? 'Gỡ quyền admin' : 'Bổ nhiệm admin'}
+                  </button>
+                )}
+                {canIssueResetCode(viewer, user) && (
+                  <button type="button" className="admin-btn" disabled={busy} onClick={() => confirmResetCode(user)}>
+                    Cấp mã đặt lại
                   </button>
                 )}
                 {deletable && (
@@ -235,6 +283,8 @@ export default function AdminConsole({ viewer, onClose }) {
   const [tab, setTab] = useState('users');
   const [confirmRequest, setConfirmRequest] = useState(null);
   const [toast, setToast] = useState(null);
+  // Mã đặt lại vừa cấp: chỉ hiện một lần, server chỉ giữ bản băm.
+  const [resetCode, setResetCode] = useState(null);
   const dialogRef = useRef(null);
   const tabRefs = useRef({});
 
@@ -245,11 +295,12 @@ export default function AdminConsole({ viewer, onClose }) {
   useEffect(() => {
     const handleKey = (event) => {
       // Escape lúc đang mở hộp xác nhận chỉ đóng hộp xác nhận.
-      if (event.key === 'Escape' && !confirmRequest) onClose();
+      // Escape lúc đang hiện mã đặt lại cũng không đóng (tránh mất mã chưa chép).
+      if (event.key === 'Escape' && !confirmRequest && !resetCode) onClose();
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [onClose, confirmRequest]);
+  }, [onClose, confirmRequest, resetCode]);
 
   useEffect(() => {
     if (!toast) return undefined;
@@ -319,7 +370,9 @@ export default function AdminConsole({ viewer, onClose }) {
           id={`admin-tabpanel-${tab}`}
           aria-labelledby={`admin-tab-${tab}`}
         >
-          {tab === 'users' && <UsersPanel viewer={viewer} requestConfirm={requestConfirm} notify={notify} />}
+          {tab === 'users' && (
+            <UsersPanel viewer={viewer} requestConfirm={requestConfirm} notify={notify} showResetCode={setResetCode} />
+          )}
           {tab === 'library' && <KnowledgeLibrary requestConfirm={requestConfirm} notify={notify} />}
           {tab === 'feedback' && <FeedbackPanel />}
         </div>
@@ -336,6 +389,7 @@ export default function AdminConsole({ viewer, onClose }) {
           title={confirmRequest.title}
           message={confirmRequest.message}
           confirmLabel={confirmRequest.confirmLabel}
+          tone={confirmRequest.tone}
           onCancel={() => setConfirmRequest(null)}
           onConfirm={() => {
             const action = confirmRequest.onConfirm;
@@ -343,6 +397,24 @@ export default function AdminConsole({ viewer, onClose }) {
             action();
           }}
         />
+      )}
+
+      {resetCode && (
+        <div className="profile-backdrop">
+          <div className="profile-dialog auth-dialog" role="dialog" aria-modal="true" aria-labelledby="admin-reset-title">
+            <RecoveryCodePanel
+              titleId="admin-reset-title"
+              title={`Mã đặt lại cho @${resetCode.username}`}
+              description="Gửi mã này cho người dùng qua kênh riêng. Họ nhập mã ở mục Quên mật khẩu để đặt mật khẩu mới."
+              username={resetCode.username}
+              code={resetCode.code}
+              note={`Dùng một lần, hết hạn ${formatDateTime(resetCode.expiresAt)}. Mã chỉ hiện một lần; cấp mã mới sẽ làm mã này mất hiệu lực.`}
+              requireAck={false}
+              doneLabel="Đóng"
+              onDone={() => setResetCode(null)}
+            />
+          </div>
+        </div>
       )}
     </div>
   );

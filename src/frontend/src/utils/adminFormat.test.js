@@ -45,3 +45,22 @@ test('document helpers', () => {
   assert.equal(jobStepIndex({ stage: 'building' }), 2);
   assert.equal(jobStepIndex({ stage: 'queued' }), -1);
 });
+
+test('local accounts: never promoted, reset codes follow the admin hierarchy', async () => {
+  const { accountIdentifier, accountSearchText, canChangeRole, canIssueResetCode } = await import('./adminFormat.js');
+  const owner = { id: 'o', role: 'owner', auth_provider: 'google' };
+  const helper = { id: 'h', role: 'admin', auth_provider: 'google' };
+  const local = { id: 'l', role: 'user', auth_provider: 'local', username: 'hoang', email: null, display_name: 'Hoàng' };
+  const google = { id: 'g', role: 'user', auth_provider: 'google', email: 'g@example.com', display_name: 'G' };
+
+  assert.equal(canChangeRole(owner, local), false);
+  assert.equal(canChangeRole(owner, google), true);
+  assert.equal(canIssueResetCode(owner, local), true);
+  assert.equal(canIssueResetCode(helper, local), true);
+  assert.equal(canIssueResetCode(owner, google), false);
+  assert.equal(canIssueResetCode({ ...local, role: 'user' }, local), false);
+  assert.equal(accountIdentifier(local), '@hoang');
+  assert.equal(accountIdentifier({ ...local, email: 'h@example.com' }), '@hoang · h@example.com');
+  assert.equal(accountIdentifier(google), 'g@example.com');
+  assert.match(accountSearchText(local), /hoang/);
+});

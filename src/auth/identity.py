@@ -180,15 +180,22 @@ Role = Literal["owner", "admin", "user"]
 
 
 def user_role(user: Optional[dict], settings: Optional[AuthSettings] = None) -> Role:
-    """Vai trò hiệu lực: admin chính theo email đã xác minh, admin phụ theo cột ``role``."""
+    """Vai trò hiệu lực: admin chính theo email Google, admin phụ theo cột ``role`` (chỉ tài khoản Google)."""
 
     if not user:
         return "user"
-    owner_email = (settings or get_auth_settings()).admin_owner_email
-    email = str(user.get("email") or "").strip().casefold()
-    if owner_email and email == owner_email:
-        return "owner"
-    return "admin" if user.get("role") == "admin" else "user"
+    provider = user.get("auth_provider") or "google"
+    if provider == "google":
+        # Chỉ email Google (đã được Google xác minh) mới xác định admin chính. Email của tài
+        # khoản riêng là tự khai, nếu so ở đây thì ai cũng tự nhận được quyền admin chính.
+        owner_email = (settings or get_auth_settings()).admin_owner_email
+        email = str(user.get("email") or "").strip().casefold()
+        if owner_email and email == owner_email:
+            return "owner"
+        return "admin" if user.get("role") == "admin" else "user"
+    # Tài khoản riêng chỉ có một yếu tố xác thực (mật khẩu) nên không bao giờ có quyền admin
+    # (NIST SP 800-63B-4 §2.2: mức AAL2 cần hai yếu tố), kể cả nếu cột role bị sửa tay.
+    return "user"
 
 
 def _forbidden() -> HTTPException:
@@ -258,7 +265,7 @@ def guest_limit_exceeded() -> HTTPException:
         status_code=403,
         detail={
             "code": "guest_limit_reached",
-            "message": f"Bạn đã dùng hết {limit} câu hỏi dành cho khách. Vui lòng đăng nhập bằng Google để tiếp tục.",
+            "message": f"Bạn đã dùng hết {limit} câu hỏi dành cho khách. Vui lòng đăng nhập hoặc tạo tài khoản để tiếp tục.",
         },
     )
 

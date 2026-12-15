@@ -39,3 +39,15 @@ test('birth date converts between dd/mm/yyyy and real ISO dates', () => {
   assert.equal(displayDateToIso('29/02/2024'), '2024-02-29');
   assert.equal(displayDateToIso('29/02/2023'), null);
 });
+
+test('local accounts edit their optional email, Google accounts never send it', async () => {
+  const { buildProfileChanges, profileDraftFrom, validateProfileDraft } = await import('./profileFields.js');
+  const local = { auth_provider: 'local', display_name: 'Hoang', email: null };
+  const draft = { ...profileDraftFrom(local), email: 'me@example.com' };
+  assert.deepEqual(buildProfileChanges(local, draft), { email: 'me@example.com' });
+  assert.ok(validateProfileDraft({ ...draft, email: 'sai' }));
+
+  const google = { auth_provider: 'google', display_name: 'Lan', email: 'lan@example.com' };
+  assert.equal('email' in profileDraftFrom(google), false);
+  assert.deepEqual(buildProfileChanges(google, { ...profileDraftFrom(google), email: 'x@example.com' }), {});
+});

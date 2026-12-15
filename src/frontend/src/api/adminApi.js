@@ -34,6 +34,11 @@ export function setUserRole(userId, role) {
   });
 }
 
+/** Cấp mã đặt lại mật khẩu (dùng một lần, hạn 24 giờ) cho tài khoản riêng. */
+export function issueResetCode(userId) {
+  return adminRequest(`/admin/users/${encodeURIComponent(userId)}/reset-code`, { method: 'POST' });
+}
+
 export function deleteUser(userId) {
   return adminRequest(`/admin/users/${encodeURIComponent(userId)}`, { method: 'DELETE' });
 }
