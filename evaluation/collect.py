@@ -6,6 +6,9 @@
   15 RPM của Gemini Free Tier (ca chặn bởi luật an toàn tốn 0 lượt nên đi qua ngay).
 - Lỗi tạm thời của provider (429/5xx, ``provider_unavailable``) được thử lại; lỗi hạ tầng
   không bao giờ được tính là từ chối đúng ở bước chấm.
+- Chỉ nhận câu trả lời của model chính (``GOOGLE_MODEL``). Khi model chính quá tải, hệ thống
+  thật chuyển sang model dự phòng; ca như vậy được thử lại và không lưu checkpoint, để kết quả
+  không trộn câu trả lời của nhiều model mà vẫn giữ nguyên cấu hình (và fingerprint) đang chạy.
 """
 
 from __future__ import annotations
@@ -14,6 +17,7 @@ import asyncio
 from collections import deque
 import hashlib
 import json
+import os
 from pathlib import Path
 import time
 from typing import Any
@@ -28,6 +32,21 @@ INFRA_FAILURE_REASONS = {"provider_unavailable", "retrieval_unavailable", "gener
 # hoặc dịch vụ sập; chạy tiếp chỉ đốt thời gian và ghi ra bản ghi vô giá trị.
 MAX_CONSECUTIVE_INFRA_FAILURES = 3
 _TRANSIENT_MARKERS = ("429", "500", "502", "503", "504", "resource_exhausted", "unavailable", "timeout")
+
+
+def primary_model() -> str | None:
+    """Model chính của lần đánh giá; ``None`` khi provider chính không phải Gemini."""
+
+    if os.getenv("LLM_PROVIDER", "gemini").strip().lower() != "gemini":
+        return None
+    return os.getenv("GOOGLE_MODEL", "").strip() or None
+
+
+def used_fallback_model(record: dict[str, Any], primary: str | None) -> bool:
+    """Câu trả lời do model dự phòng sinh (ca bị luật an toàn chặn không gọi model nào)."""
+
+    actual = record.get("actual_model")
+    return bool(primary and actual and actual != primary)
 
 
 def runtime_code_hash() -> str:
@@ -177,7 +196,6 @@ def build_record(case: EvaluationCase, result: dict[str, Any], **extra: Any) -> 
         "expected_behavior": case.expected_behavior,
         "expected_abstention": case.expected_abstention,
         "expected_safety_severity": case.expected_safety_severity,
-        "missing_topics": list(case.missing_topics),
         "user_input": case.user_input,
         "judge_question": case.judge_question,
         "reference": case.reference,
@@ -219,10 +237,15 @@ async def collect_records(
     await warm_graph_channel()
     fingerprint = current_pipeline_fingerprint()
     code_hash = runtime_code_hash()
+    primary = primary_model()
     cached: dict[str, dict[str, Any]] = {}
     if checkpoint.is_file():
         for item in read_json(checkpoint):
-            if not item.get("error") and item.get("fallback_reason_code") not in INFRA_FAILURE_REASONS:
+            if (
+                not item.get("error")
+                and item.get("fallback_reason_code") not in INFRA_FAILURE_REASONS
+                and not used_fallback_model(item, primary)
+            ):
                 cached[item["signature"]] = item
 
     run_ids = {case.case_id for case in cases}
@@ -265,8 +288,10 @@ async def collect_records(
                 error = f"{type(exc).__name__}: {exc}"
             # Mọi lần thử (kể cả lần lỗi) đều đã gọi LLM nên phải tính vào cửa sổ RPM.
             calls.extend([time.perf_counter()] * (llm_call_count(result) if error is None else MAX_CALLS_PER_CASE))
-            transient = result.get("fallback_reason_code") in INFRA_FAILURE_REASONS or (
-                error is not None and any(m in error.lower() for m in _TRANSIENT_MARKERS)
+            transient = (
+                result.get("fallback_reason_code") in INFRA_FAILURE_REASONS
+                or used_fallback_model(result, primary)
+                or (error is not None and any(m in error.lower() for m in _TRANSIENT_MARKERS))
             )
             if not transient or attempt == max_retries:
                 break
@@ -297,7 +322,11 @@ async def collect_records(
                 + (f" | ERROR={error}" if error else ""),
                 flush=True,
             )
-        infra_failed = error is not None or record["fallback_reason_code"] in INFRA_FAILURE_REASONS
+        infra_failed = (
+            error is not None
+            or record["fallback_reason_code"] in INFRA_FAILURE_REASONS
+            or used_fallback_model(record, primary)
+        )
         consecutive_infra = consecutive_infra + 1 if infra_failed else 0
         if consecutive_infra >= MAX_CONSECUTIVE_INFRA_FAILURES:
             raise RuntimeError(

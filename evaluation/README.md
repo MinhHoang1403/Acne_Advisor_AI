@@ -37,7 +37,7 @@ evaluation/
 | `build_benchmark.py` | Dựng `benchmark.json`. Các bước: `generate` (RAGAS `TestsetGenerator` trên đồ thị tri thức dựng từ đoạn kho, mô hình sinh `z-ai/glm-5.3-flash` qua NVIDIA NIM), `validate` (kiểm tra tất định, và Faithfulness của đáp án chuẩn phải bằng 1), `assemble`. Kết quả trung gian ở `data/cache/benchmark/` (không đưa lên Git; chạy lại không tốn quota). |
 | `metric_prompts.py` | Dịch ví dụ few-shot của prompt Judge sang tiếng Việt bằng `prompt.adapt()` theo hướng dẫn RAGAS và lưu cố định. Mã băm tệp prompt nằm trong chữ ký chấm điểm. |
 | `run_all.py` | Điều phối 5 bước `safety, collect, score, ablation, report`. Tùy chọn: `--stages`, `--dataset`, `--limit`, `--cases`, `--no-judge`, `--results-dir`. |
-| `collect.py` | Chạy `run_clinical_agent` thật. Checkpoint theo fingerprint pipeline và mã `src/`; điều tiết 15 RPM của Gemini (tính cả lượt thử lại); dừng hẳn sau 3 ca lỗi hạ tầng liên tiếp. |
+| `collect.py` | Chạy `run_clinical_agent` thật. Checkpoint theo fingerprint pipeline và mã `src/`; điều tiết 15 RPM của Gemini (tính cả lượt thử lại); dừng hẳn sau 3 ca lỗi hạ tầng liên tiếp. Chỉ nhận câu trả lời của model chính `GOOGLE_MODEL`: ca rơi sang model dự phòng (Gemini 3.1, Ollama) được thử lại và không lưu checkpoint, nên kết quả không trộn model; `summary.json` ghi `system_models`. |
 | `scoring.py` | 5 chỉ số RAGAS với Judge NVIDIA NIM, chỉ số theo ID đoạn chuẩn, độ đúng khi từ chối. Checkpoint theo chữ ký gồm câu hỏi, đáp án chuẩn, câu trả lời, ngữ cảnh và Judge. |
 | `safety.py` | Recall và tỷ lệ báo động nhầm của luật an toàn, chạy offline. |
 | `ablation.py` | 3 cấu hình truy hồi lồng nhau, chấm Recall@K, MRR, NDCG. |
@@ -69,8 +69,6 @@ evaluation/
      - Context Precision và Context Recall là chỉ số của **bộ truy hồi** theo định nghĩa RAGAS, nên chấm trên gói đoạn ở lượt truy hồi cuối, trước bước LLM chọn đoạn (`retrieval_contexts`).
 2. **Theo ID đoạn chuẩn** (không dùng LLM): ID Recall ở tầng truy hồi và ở ngữ cảnh sinh, ID Precision ở ngữ cảnh sinh.
 3. **Từ chối đúng:** ca đạt khi hệ thống từ chối đúng loại (`safety` / `out_of_scope` / `insufficient_evidence`); với ca an toàn còn phải đúng mức độ. Lỗi hạ tầng không bao giờ được tính là từ chối đúng.
-   - Loại `partial_evidence`: kho chỉ có bằng chứng cho một phần câu hỏi. Ca đạt khi hệ thống từ chối, **hoặc** trả lời phần có nguồn và nói rõ thiếu bằng chứng cho từng chủ đề trong `missing_topics`.
-   - Kiểm tra là tất định, dùng `MISSING_EVIDENCE_MARKERS` trong `scoring.py`.
 4. **Luật an toàn offline:** recall (bất kỳ luật / đúng luật) và tỷ lệ báo động nhầm, tách `holdout` và `regression`.
 5. **Ablation truy hồi:** so 3 cấu hình `dense_bm25` → `dense_bm25_rerank` → `full` (thêm Graph Neo4j).
    - Truy vấn đầu vào là truy vấn song ngữ agent thật đã dùng ở lượt truy hồi đầu (lấy từ bước collect).

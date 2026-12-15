@@ -69,6 +69,8 @@ def run_metadata(
         "pipeline_fingerprint": fingerprint,
         "code_hash": code_hash,
         "system_model": models.most_common(1)[0][0] if models else None,
+        # Số ca theo model đã sinh câu trả lời; có hơn một model nghĩa là kết quả bị trộn.
+        "system_models": dict(models),
         "judge_model": next(iter(judges), None),
         "cases_selected": len(cases),
         "missing_records": sorted(selected - set(by_case)) if records else sorted(selected),
