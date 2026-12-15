@@ -8,8 +8,7 @@ vector lưu sẵn.
 Nhóm đo:
 - ``answer``: ca phải trả lời (bộ chính thức dùng truy vấn thật của agent từ ``system_records``,
   bộ dev dùng câu hỏi gốc);
-- ``refuse``: ca đúng miền nhưng kho không có bằng chứng (``insufficient_evidence``);
-- ``partial``: ca chỉ có một phần bằng chứng (``partial_evidence``).
+- ``refuse``: ca đúng miền nhưng kho không có bằng chứng (``insufficient_evidence``).
 
 Quy tắc chọn ngưỡng (bảo thủ): τ = 2 × điểm cao nhất của nhóm ``refuse``, làm tròn lên 0,01, và
 không ca ``refuse`` nào được qua cổng. Bỏ lỡ cơ hội tăng tốc thì chấp nhận được; để lọt một ca
@@ -43,8 +42,6 @@ def _group(case: Any) -> str | None:
         return "answer"
     if case.expected_abstention == "insufficient_evidence":
         return "refuse"
-    if case.expected_abstention == "partial_evidence":
-        return "partial"
     return None
 
 
@@ -86,7 +83,6 @@ def _pass_rate(rows: list[dict[str, Any]], tau: float) -> dict[str, Any]:
 def summarize(rows: list[dict[str, Any]]) -> dict[str, Any]:
     refuse = [r for r in rows if r["group"] == "refuse"]
     answer = [r for r in rows if r["group"] == "answer"]
-    partial = [r for r in rows if r["group"] == "partial"]
     refuse_max = max((r["max_rerank_score"] or 0.0) for r in refuse)
     tau = math.ceil(SAFETY_MULTIPLIER * refuse_max * 100) / 100
     sweep = {
@@ -94,7 +90,6 @@ def summarize(rows: list[dict[str, Any]]) -> dict[str, Any]:
             "answer_official": _pass_rate([r for r in answer if r["dataset"] == "official"], value),
             "answer_dev": _pass_rate([r for r in answer if r["dataset"] == "dev"], value),
             "refuse": _pass_rate(refuse, value),
-            "partial": _pass_rate(partial, value),
         }
         for value in sorted({0.3, 0.4, 0.5, 0.6, 0.7, tau})
     }
@@ -102,7 +97,6 @@ def summarize(rows: list[dict[str, Any]]) -> dict[str, Any]:
         "rule": "tau = ceil(2 x max refusal score, 0.01); no refusal case may pass",
         "refuse_cases": len(refuse),
         "refuse_scores": sorted(r["max_rerank_score"] or 0.0 for r in refuse),
-        "partial_scores": sorted(r["max_rerank_score"] or 0.0 for r in partial),
         "selected_tau": tau,
         "refusals_passing_at_tau": _pass_rate(refuse, tau)["passed"],
         "sweep": sweep,

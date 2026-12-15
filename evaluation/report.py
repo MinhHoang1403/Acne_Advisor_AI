@@ -138,6 +138,9 @@ def render_markdown(summary: dict[str, Any]) -> str:
         "- Giá trị trung bình kèm CI95 bootstrap percentile (2.000 lần, seed 20261130).",
         "",
     ]
+    if len(summary.get("system_models") or {}) > 1:
+        mix = ", ".join(f"{model}: {n}" for model, n in summary["system_models"].items())
+        lines += [f"> **Cảnh báo:** câu trả lời đến từ nhiều model ({mix}); chạy lại bước collect.", ""]
     for key, label in (("missing_records", "chưa chạy hệ thống"), ("missing_scores", "chưa được chấm")):
         if summary.get(key):
             lines += [f"> **Cảnh báo:** {len(summary[key])} ca {label}: {', '.join(summary[key][:10])}", ""]
