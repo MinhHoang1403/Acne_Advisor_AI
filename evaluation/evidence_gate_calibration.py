@@ -28,7 +28,7 @@ from pathlib import Path
 from typing import Any
 
 from evaluation.ablation import QUERY_EMBEDDING_CACHE_PATH, ablation_queries, prewarm_embeddings
-from evaluation.common import DATASET_PATH, load_dataset
+from evaluation.common import DATASET_PATH, DEV_DATASET_PATH, RESULTS_DIR, load_dataset
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 OUTPUT_PATH = Path(__file__).resolve().parent / "calibration" / "evidence_gate.json"
@@ -127,7 +127,7 @@ def _load_stored_vectors(path: Path) -> None:
 
 async def run(results_records: Path) -> dict[str, Any]:
     _, official = load_dataset(DATASET_PATH)
-    _, dev = load_dataset(DATASET_PATH.parent / "dev_dataset.json")
+    _, dev = load_dataset(DEV_DATASET_PATH)
     official = [c for c in official if _group(c)]
     dev = [c for c in dev if _group(c)]
     records = json.loads(results_records.read_text(encoding="utf-8"))
@@ -147,7 +147,7 @@ async def run(results_records: Path) -> dict[str, Any]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--records", type=Path, default=DATASET_PATH.parent / "results" / "system_records.json")
+    parser.add_argument("--records", type=Path, default=RESULTS_DIR / "system_records.json")
     parser.add_argument("--output", type=Path, default=OUTPUT_PATH)
     args = parser.parse_args()
     result = asyncio.run(run(args.records))

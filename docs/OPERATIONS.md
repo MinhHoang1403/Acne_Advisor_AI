@@ -368,9 +368,8 @@ exception messages. Export failures fail open and never change the response.
 
 The effective fingerprint is reported in chat metadata and Langfuse; it
 depends on the active knowledge build and runtime configuration. Do not copy a
-digest from an older report into configuration. The official final evaluation
-(`evaluation/results/`) records fingerprint `a5671c8fe523a4c55781d5a0` and build
-`7f5511b8dda3979a5552`. Never hard-code either digest or remove manifest fields
+digest from an older report into configuration. Each evaluation run records its fingerprint and build in
+`evaluation/results/summary.json`. Never hard-code either digest or remove manifest fields
 to force equality.
 
 Because the fingerprint is assembled from hand-maintained version strings,

@@ -20,8 +20,8 @@ https://docs.ragas.io/en/stable/getstarted/rag_testset_generation/) và mã ngu�
    - Judge: Faithfulness của đáp án chuẩn trên đúng đoạn nguồn phải bằng 1, tức mọi mệnh đề đều có
      trong đoạn. Đây cũng là chỉ số Faithfulness mà bộ đánh giá dùng, với prompt tiếng Việt đã lưu.
 3. ``assemble``: ghép 80 ca trả lời đã qua kiểm tra tự động và đọc duyệt (RAGAS khuyến nghị người xem lại
-   và chọn câu hỏi trước khi đưa vào bộ cuối; ca bị loại ghi ở ``evaluation/benchmark_review.json``) với 20 ca
-   phải từ chối viết tay (``evaluation/abstain_cases.json``; RAGAS không sinh loại ca này).
+   và chọn câu hỏi trước khi đưa vào bộ cuối; ca bị loại ghi ở ``evaluation/datasets/benchmark_review.json``) với 20 ca
+   phải từ chối viết tay (``evaluation/datasets/abstain_cases.json``; RAGAS không sinh loại ca này).
 
 Đoạn chuẩn của bộ dev bị loại khỏi đồ thị trước khi sinh, để tinh chỉnh trên bộ dev không làm lộ benchmark.
 
@@ -51,11 +51,11 @@ import unicodedata
 
 import httpx
 
-from evaluation.common import EVALUATION_DIR, PROJECT_ROOT, read_json, write_json
+from evaluation.common import DATASET_PATH, DATASETS_DIR, DEV_DATASET_PATH, PROJECT_ROOT, read_json, write_json
 from evaluation.scoring import NVIDIA_BASE_URL, SlidingWindowLimiter
 
 CACHE_DIR = PROJECT_ROOT / "data" / "cache" / "benchmark"
-REVIEW_PATH = EVALUATION_DIR / "benchmark_review.json"
+REVIEW_PATH = DATASETS_DIR / "benchmark_review.json"
 GENERATOR_MODEL = "z-ai/glm-5.3-flash"
 EMBEDDING_MODEL = "nvidia/nemotron-3.5-embed-1b"
 SEED = 20261211
@@ -381,7 +381,7 @@ def _skip_runaway_outputs(distribution: list[tuple[Any, float]]) -> None:
 
 
 def _dev_gold_chunk_ids() -> set[str]:
-    dev = read_json(EVALUATION_DIR / "dev_dataset.json")["cases"]
+    dev = read_json(DEV_DATASET_PATH)["cases"]
     return {chunk_id for case in dev for chunk_id in case.get("reference_context_ids") or []}
 
 
@@ -529,7 +529,7 @@ async def validate_candidates() -> Path:
     # Câu hỏi bộ cũ cũng tính là "đã có", để bộ mới không lặp lại ca của bộ cũ.
     kept_tokens: list[tuple[str, set[str]]] = [
         (f"bộ cũ {case['case_id']}", _tokens(case["user_input"]))
-        for case in read_json(EVALUATION_DIR / "dataset.json")["cases"]
+        for case in read_json(DATASET_PATH)["cases"]
     ]
     results: list[dict[str, Any]] = []
     try:
@@ -579,7 +579,7 @@ async def validate_candidates() -> Path:
 # --------------------------------------------------------------------------- bước assemble
 
 
-ABSTAIN_PATH = EVALUATION_DIR / "abstain_cases.json"
+ABSTAIN_PATH = DATASETS_DIR / "abstain_cases.json"
 
 
 def _case_from_candidate(item: dict[str, Any], case_id: str, chunks: dict[str, dict[str, Any]]) -> dict[str, Any]:
@@ -618,7 +618,7 @@ def select_answer_cases(kept: list[dict[str, Any]], size: int) -> list[dict[str,
 
 
 def assemble(answer_size: int) -> None:
-    """Ghi ``evaluation/dataset.json``: ca trả lời đã qua kiểm tra và không bị loại khi duyệt + ca từ chối."""
+    """Ghi ``evaluation/datasets/benchmark.json``: ca trả lời đã qua kiểm tra và không bị loại khi duyệt + ca từ chối."""
 
     from src.knowledge.versioning import resolve_active_knowledge_build_id
 
@@ -634,7 +634,7 @@ def assemble(answer_size: int) -> None:
     ]
     abstain = read_json(ABSTAIN_PATH)["cases"]
     cases = answers + abstain
-    write_json(EVALUATION_DIR / "dataset.json", {
+    write_json(DATASET_PATH, {
         "dataset_name": "acne_advisor_ragas_benchmark",
         "version": f"ragas_testset_{SEED}",
         "language": "vi",
@@ -648,7 +648,7 @@ def assemble(answer_size: int) -> None:
         ),
         "cases": cases,
     })
-    print(f"[assemble] dataset.json: {len(answers)} ca trả lời + {len(abstain)} ca từ chối", flush=True)
+    print(f"[assemble] benchmark.json: {len(answers)} ca trả lời + {len(abstain)} ca từ chối", flush=True)
 
 
 def main() -> None:

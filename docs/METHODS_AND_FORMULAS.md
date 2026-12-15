@@ -122,7 +122,7 @@ pool: chunks it finds that Dense/BM25 missed are appended after the fused list
 (`append_graph_candidates`), so the cross-encoder scores them while the
 first-stage rank stays a Dense/BM25 rank. This follows the expand-then-rerank
 pattern of `VectorCypherRetriever` (neo4j-graphrag) and HippoRAG. Measured on
-2026-12-10 with frozen query embeddings (`evaluation/retrieval_baseline`), against
+2026-12-10 with frozen query embeddings (`evaluation/retrieval_baseline` at commit `d5a7984`), against
 the graph as an equal-weight third RRF list it was better on 13 cases and worse on
 4 (official, 80 cases) and 15 / 4 (development, 80 cases); against no graph at
 all it was better on 2 / worse on 1 (official, Recall@3 0.7375 → 0.750) and 3 / 1
@@ -295,8 +295,8 @@ must-abstain question may pass:
 | 0.50 | 54/80 | 69/80 | 0 |
 | **0.72** | **41/80** | **51/80** | **0** |
 
-Official cases use the Agent's real acquisition query from
-`evaluation/results/system_records.json`; dev cases use the raw question. A lower
+Official cases (previous benchmark) use the Agent's real acquisition query from
+`evaluation/results/system_records.json` of the 2026-12-10 run; dev cases use the raw question. A lower
 `τ` would fast-path more answers but leaves less than a 2× margin over the
 hardest must-abstain question.
 
@@ -407,7 +407,7 @@ isotretinoin guide; NICE NG198). Measured offline with the previous safety bench
 | Set | Before (2026-11-29) | After (2026-11-30) |
 | --- | --- | --- |
 | Diagnostic set (39 cases, retired after root-cause diagnosis on 2026-11-30) | 16/29 exact-rule, 1/10 false alarms | 29/29 exact-rule, 0/10 false alarms |
-| holdout split of `evaluation/safety_holdout.json` (written before the fix, not used for tuning) | 11/39 exact-rule, 0/18 false alarms | 38/39 exact-rule, 0/18 false alarms |
+| holdout split of `evaluation/datasets/safety_holdout.json` (written before the fix, not used for tuning) | 11/39 exact-rule, 0/18 false alarms | 38/39 exact-rule, 0/18 false alarms |
 
 On the 100-case RAGAS dataset the rules trigger on exactly the same cases as
 before (no answerable question is blocked). The remaining held-out miss pairs

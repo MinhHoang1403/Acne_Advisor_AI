@@ -630,7 +630,7 @@
       "claim_supported": "The vendor's reference retriever first finds nodes by vector search, then follows graph relationships with a Cypher query to add related context, rather than fusing a separate graph ranking.",
       "project_method": "Graph results widen the reranker candidate pool instead of entering RRF as a third ranked list",
       "date_verified": "2026-12-10",
-      "limitations": "Documentation describes a retrieval pattern, not an evaluated result; the decision to adopt it here rests on the project's own ablation (evaluation/retrieval_baseline, 2026-12-10)."
+      "limitations": "Documentation describes a retrieval pattern, not an evaluated result; the decision to adopt it here rests on the project's own ablation (evaluation/retrieval_baseline at commit d5a7984, 2026-12-10)."
     },
     {
       "source_id": "yan_corrective_rag_2024",

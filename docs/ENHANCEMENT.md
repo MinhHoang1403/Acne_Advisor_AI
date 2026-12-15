@@ -2,6 +2,8 @@
 
 > Lập ngày 10/12/2026. Kế hoạch này dựa trên bản đánh giá chuyên sâu "Architectural Audit & Upgrade Roadmap". Bản đánh giá viết ở commit `38bb364`. Mọi nhận định trong đó đã được **đối chiếu lại với mã nguồn hiện tại** trên nhánh `feat/group-b-graph-latency` (commit `5673c30`) và với số liệu đo thật trong `evaluation/results/`.
 >
+> **Ghi chú 15/12/2026:** thư mục đánh giá đã được tổ chức lại. Các tệp nhắc trong tài liệu này (`evaluation/results/`, `retrieval_baseline/`, `context_pruning_ablation.py`, `evidence_gate_context_selection.py`, `dataset.json`, `dev_dataset.json`) nằm ở commit `d5a7984`; bộ đề hiện ở `evaluation/datasets/`.
+>
 > **Trạng thái:** Nhóm B đã khép lại ở #204 (GĐ4 merge vào `main` ngày 10/12/2026). Kế hoạch đã được rà lại trên `main` tại `65f538a` và bổ sung số đo khả thi chạy hoàn toàn trên máy (mục 4, Giai đoạn 0). Kế hoạch **sẵn sàng triển khai** theo thứ tự ở mục 6.
 
 ---
