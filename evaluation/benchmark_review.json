@@ -1,0 +1,17 @@
+{
+  "drop": {
+    "CAND-002": "đáp án dựa trên ký hiệu bảng 'ne' (không có bằng chứng), dễ hiểu sai thành thiếu dữ liệu an toàn",
+    "CAND-057": "đáp án chỉ diễn giải ký hiệu bảng 'ne', không có nội dung lâm sàng",
+    "CAND-095": "đáp án chỉ diễn giải ký hiệu bảng 'ne', không có nội dung lâm sàng",
+    "CAND-009": "tra cứu số điện thoại, không phải câu hỏi về da mụn",
+    "CAND-111": "tra cứu lỗi đăng nhập và lịch bảo trì website năm 2018",
+    "CAND-010": "câu hỏi trích số liệu thô từ bảng, không tự nhiên với người dùng",
+    "CAND-034": "điểm Acne-QoL trích từ bảng, không có ý nghĩa với người hỏi",
+    "CAND-014": "hỏi về chính tài liệu (evidence review L), đáp án không có nội dung",
+    "CAND-054": "hỏi về phạm vi của một tổng quan, không phải câu hỏi về da mụn",
+    "CAND-040": "định nghĩa giả dược, không phải câu hỏi về da mụn",
+    "CAND-058": "đáp án không trả lời câu hỏi về mụn (chỉ liệt kê dịch vụ trẻ hóa da)",
+    "CAND-086": "nám da khi mang thai, ngoài phạm vi da mụn",
+    "CAND-096": "trùng ý với CAND-103 (azithromycin dài hạn), phần hệ vi sinh lấy từ nghiên cứu hen suyễn"
+  }
+}

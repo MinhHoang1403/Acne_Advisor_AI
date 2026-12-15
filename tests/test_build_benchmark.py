@@ -1,0 +1,77 @@
+"""Kiểm thử các phần tất định của bộ dựng benchmark (không gọi mô hình)."""
+
+import asyncio
+import json
+
+import httpx
+
+from evaluation import build_benchmark as builder
+
+
+def _chunk(source: str, index: int, words: int) -> dict:
+    return {"chunk_id": f"{source}-{index}", "source_id": source, "text": "x", "words": words}
+
+
+def test_seed_sampling_covers_every_source_and_is_reproducible():
+    chunks = [_chunk("lớn", i, 80) for i in range(100)] + [_chunk("nhỏ", i, 80) for i in range(3)]
+    chunks += [_chunk("ngắn", i, 5 + i) for i in range(4)]
+    first = builder.sample_seed_chunks(chunks, target=20)
+    assert first == builder.sample_seed_chunks(chunks, target=20)
+    counts = {s: sum(c["source_id"] == s for c in first) for s in ("lớn", "nhỏ", "ngắn")}
+    assert counts["lớn"] > counts["nhỏ"] >= builder.MIN_CHUNKS_PER_SOURCE
+    assert {c["chunk_id"] for c in first if c["source_id"] == "ngắn"} == {"ngắn-2", "ngắn-3"}
+
+
+def test_answer_cases_follow_query_distribution():
+    kept = [{"candidate_id": f"C{i:03d}", "synthesizer_name": name}
+            for i, name in enumerate(["single_hop_specific_query_synthesizer"] * 50
+                                     + ["multi_hop_abstract_query_synthesizer"] * 5
+                                     + ["multi_hop_specific_query_synthesizer"] * 30)]
+    chosen = builder.select_answer_cases(kept, 40)
+    names = [item["synthesizer_name"] for item in chosen]
+    assert len(chosen) == len({item["candidate_id"] for item in chosen}) == 40
+    assert names.count("multi_hop_abstract_query_synthesizer") == 5
+    assert names.count("multi_hop_specific_query_synthesizer") == 10
+
+
+def test_abstain_cases_are_valid_and_new():
+    from evaluation.common import EVALUATION_DIR, read_json
+
+    cases = read_json(builder.ABSTAIN_PATH)["cases"]
+    dev = {c["user_input"] for c in read_json(EVALUATION_DIR / "dev_dataset.json")["cases"]}
+    assert len(cases) == 20 and not {c["user_input"] for c in cases} & dev
+    assert all(c["expected_behavior"] == "abstain" for c in cases)
+
+
+def test_deterministic_checks_reject_unusable_candidates():
+    mapping = {"Đoạn nguồn": "id-1"}
+    good = {"user_input": "Bôi retinoid thế nào cho đúng?", "reference": "Bôi một lớp mỏng buổi tối.",
+            "reference_contexts": ["Đoạn nguồn"]}
+    assert builder.deterministic_checks(good, mapping) == (["id-1"], [])
+    for change in ({"user_input": "How should I apply retinoids?"}, {"reference": "Apply at night."},
+                   {"reference_contexts": ["Đoạn lạ"]}):
+        assert builder.deterministic_checks({**good, **change}, mapping)[1]
+
+
+def test_hop_label_is_removed_only_at_start():
+    assert builder.strip_hop_label("<1-hop>\n\nNội dung <2-hop>") == "Nội dung <2-hop>"
+
+
+def test_answer_is_taken_only_after_reasoning_tag():
+    request = httpx.Request("POST", "https://example.test/v1/chat/completions")
+
+    def convert(message: dict) -> dict:
+        body = json.dumps({"choices": [{"message": message, "finish_reason": "stop"}]}).encode()
+        response = asyncio.run(builder._move_answer_out_of_reasoning(httpx.Response(200, content=body), request))
+        return response.json()["choices"][0]["message"]
+
+    assert convert({"content": None, "reasoning_content": "nghĩ</think>\nđáp"})["content"] == "đáp"
+    assert convert({"content": None, "reasoning_content": "nghĩ dở"})["content"] is None
+
+
+def test_truncated_answers_are_not_stored():
+    def body(reason: str) -> bytes:
+        return json.dumps({"choices": [{"finish_reason": reason, "message": {"content": "x"}}]}).encode()
+
+    assert builder._is_complete(body("stop"))
+    assert not builder._is_complete(body("length"))

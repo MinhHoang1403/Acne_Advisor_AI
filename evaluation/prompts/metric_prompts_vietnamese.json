@@ -1,0 +1,318 @@
+{
+  "target_language": "vietnamese",
+  "translator_model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "faithfulness.statement_generator_prompt": {
+    "class": "StatementGeneratorPrompt",
+    "language": "vietnamese",
+    "instruction": "Given a question and an answer, analyze the complexity of each sentence in the answer. Break down each sentence into one or more fully understandable statements. Ensure that no pronouns are used in any statement.",
+    "examples": [
+      {
+        "input": {
+          "question": "Albert Einstein là ai và ông nổi tiếng nhất về điều gì?",
+          "answer": "Ông là một nhà vật lý lý thuyết người Đức, được công nhận rộng rãi là một trong những nhà vật lý vĩ đại và có ảnh hưởng nhất mọi thời đại. Ông nổi tiếng nhất với việc phát triển lý thuyết tương đối, ông còn có những đóng góp quan trọng cho sự phát triển của lý thuyết cơ học lượng tử."
+        },
+        "output": {
+          "statements": [
+            "Albert Einstein là một nhà vật lý lý thuyết người Đức.",
+            "Albert Einstein được công nhận là một trong những nhà vật lý vĩ đại và có ảnh hưởng nhất mọi thời đại.",
+            "Albert Einstein nổi tiếng nhất với việc phát triển lý thuyết tương đối.",
+            "Albert Einstein có những đóng góp quan trọng cho sự phát triển của lý thuyết cơ học lượng tử."
+          ]
+        }
+      }
+    ]
+  },
+  "faithfulness.nli_statement_prompt": {
+    "class": "NLIStatementPrompt",
+    "language": "vietnamese",
+    "instruction": "Your task is to judge the faithfulness of a series of statements based on a given context. For each statement you must return verdict as 1 if the statement can be directly inferred based on the context or 0 if the statement can not be directly inferred based on the context.",
+    "examples": [
+      {
+        "input": {
+          "context": "John là sinh viên tại Đại học XYZ. Anh đang theo học ngành Khoa học Máy tính. Học kỳ này, anh đăng ký học một số môn học, bao gồm Cấu trúc Dữ liệu, Thuật toán và Quản trị Cơ sở dữ liệu. John là một sinh viên chăm chỉ và dành nhiều thời gian để học tập và hoàn thành bài tập. Anh thường ở lại thư viện muộn để làm việc trên các dự án của mình.",
+          "statements": [
+            "John đang chuyên ngành Sinh học.",
+            "John đang học một môn học về Trí tuệ Nhân tạo.",
+            "John là một sinh viên tận tâm.",
+            "John có một công việc bán thời gian."
+          ]
+        },
+        "output": {
+          "statements": [
+            {
+              "statement": "John đang chuyên ngành Sinh học.",
+              "reason": "Chuyên ngành của John được nêu rõ là Khoa học Máy tính, không phải Sinh học.",
+              "verdict": 0
+            },
+            {
+              "statement": "John đang học một môn học về Trí tuệ Nhân tạo.",
+              "reason": "Ngữ cảnh đề cập đến các môn học về Cấu trúc Dữ liệu, Thuật toán và Quản trị Cơ sở dữ liệu, nhưng không đề cập đến Trí tuệ Nhân tạo.",
+              "verdict": 0
+            },
+            {
+              "statement": "John là một sinh viên tận tâm.",
+              "reason": "Ngữ cảnh cho biết John là một sinh viên chăm chỉ, dành nhiều thời gian để học tập và hoàn thành bài tập.",
+              "verdict": 1
+            },
+            {
+              "statement": "John có một công việc bán thời gian.",
+              "reason": "Không có thông tin nào trong ngữ cảnh về việc John có một công việc bán thời gian.",
+              "verdict": 0
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "answer_relevancy.prompt": {
+    "class": "AnswerRelevancePrompt",
+    "language": "vietnamese",
+    "instruction": "Generate a question for the given answer and identify if the answer is noncommittal.\nGive noncommittal as 1 if the answer is noncommittal (evasive, vague, or ambiguous) and 0 if the answer is substantive.\nExamples of noncommittal answers: \"I don't know\", \"I'm not sure\", \"It depends\".",
+    "examples": [
+      {
+        "input": {
+          "response": "Albert Einstein sinh ra ở Đức."
+        },
+        "output": {
+          "question": "Albert Einstein sinh ra ở đâu?",
+          "noncommittal": 0
+        }
+      },
+      {
+        "input": {
+          "response": "Thủ đô của Pháp là Paris, một thành phố nổi tiếng về kiến trúc và văn hóa."
+        },
+        "output": {
+          "question": "Thủ đô của Pháp là gì?",
+          "noncommittal": 0
+        }
+      },
+      {
+        "input": {
+          "response": "Tôi không biết về tính năng đột phá của chiếc điện thoại thông minh được phát minh vào năm 2023 vì tôi không có thông tin sau năm 2022."
+        },
+        "output": {
+          "question": "Tính năng đột phá của chiếc điện thoại thông minh được phát minh vào năm 2023 là gì?",
+          "noncommittal": 1
+        }
+      }
+    ]
+  },
+  "context_precision.prompt": {
+    "class": "ContextPrecisionPrompt",
+    "language": "vietnamese",
+    "instruction": "Given question, answer and context verify if the context was useful in arriving at the given answer. Give verdict as \"1\" if useful and \"0\" if not with json output.",
+    "examples": [
+      {
+        "input": {
+          "question": "Bạn có thể nói cho tôi biết về Albert Einstein gì không?",
+          "context": "Albert Einstein (14 tháng 3 năm 1879 – 18 tháng 4 năm 1955) là một nhà vật lý lý thuyết người Đức, được coi là một trong những nhà khoa học vĩ đại và có ảnh hưởng nhất mọi thời đại. Được biết đến nhiều nhất với việc phát triển lý thuyết tương đối, ông cũng đã có những đóng góp quan trọng cho cơ học lượng tử, và do đó là một nhân vật trung tâm trong việc định hình lại cách hiểu khoa học về tự nhiên mà vật lý hiện đại đã đạt được trong những thập kỷ đầu của thế kỷ hai mươi. Công thức tương đương khối lượng–năng lượng E = mc2 của ông, phát sinh từ lý thuyết tương đối, đã được gọi là 'phương trình nổi tiếng nhất thế giới'. Ông đã nhận giải Nobel Vật lý năm 1921 'dành cho những đóng góp của ông cho vật lý lý thuyết, và đặc biệt là vì phát hiện ra định luật hiệu quang điện', một bước quan trọng trong sự phát triển của lý thuyết lượng tử. Công trình của ông cũng được biết đến nhờ ảnh hưởng lên triết học của khoa học. Trong một cuộc bình chọn năm 1999 của 130 nhà vật lý hàng đầu trên toàn thế giới do tạp chí Anh Physics World thực hiện, Einstein được xếp hạng là nhà vật lý vĩ đại nhất mọi thời đại. Những thành tựu trí tuệ và sự sáng tạo của ông đã làm cho Einstein trở thành từ đồng nghĩa với thiên tài.",
+          "answer": "Albert Einstein, sinh ngày 14 tháng 3 năm 1879, là một nhà vật lý lý thuyết người Đức, được coi là một trong những nhà khoa học vĩ đại và có ảnh hưởng nhất mọi thời đại. Ông đã nhận giải Nobel Vật lý năm 1921 vì những đóng góp của ông cho vật lý lý thuyết."
+        },
+        "output": {
+          "reason": "Ngữ cảnh được cung cấp thực sự hữu ích trong việc đạt được câu trả lời đã cho. Ngữ cảnh bao gồm thông tin quan trọng về cuộc đời và những đóng góp của Albert Einstein, được phản ánh trong câu trả lời.",
+          "verdict": 1
+        }
+      },
+      {
+        "input": {
+          "question": "Ai đã giành giải vô địch ICC World Cup năm 2020?",
+          "context": "Giải ICC Men's T20 World Cup năm 2022, được tổ chức từ ngày 16 tháng 10 đến ngày 13 tháng 11 năm 2022 tại Úc, là lần thứ tám của giải đấu. Ban đầu được lên lịch cho năm 2020, nó đã bị hoãn do đại dịch COVID-19. Anh đã giành chiến thắng, đánh bại Pakistan năm wickets trong trận chung kết để giành chức vô địch ICC Men's T20 World Cup lần thứ hai của họ.",
+          "answer": "Anh"
+        },
+        "output": {
+          "reason": "ngữ cảnh đã hữu ích trong việc làm rõ tình huống liên quan đến ICC World Cup năm 2020 và chỉ ra rằng Anh là người chiến thắng của giải đấu dự định được tổ chức vào năm 2020 nhưng thực tế đã diễn ra vào năm 2022.",
+          "verdict": 1
+        }
+      },
+      {
+        "input": {
+          "question": "Núi cao nhất thế giới là gì?",
+          "context": "Dãy Andes là dãy núi lục địa dài nhất thế giới, nằm ở Nam Mỹ. Nó trải dài qua bảy quốc gia và có nhiều đỉnh cao nhất ở bán cầu Tây. Dãy núi này được biết đến với các hệ sinh thái đa dạng, bao gồm cao nguyên Andes ở độ cao và rừng mưa Amazon.",
+          "answer": "Núi Everest."
+        },
+        "output": {
+          "reason": "ngữ cảnh được cung cấp bàn về dãy núi Andes, tuy ấn tượng, nhưng không bao gồm núi Everest hoặc liên quan trực tiếp đến câu hỏi về núi cao nhất thế giới.",
+          "verdict": 0
+        }
+      }
+    ]
+  },
+  "context_recall.prompt": {
+    "class": "ContextRecallPrompt",
+    "language": "vietnamese",
+    "instruction": "Given a context and an answer, analyze each statement in the answer and classify if the statement can be attributed to the given context or not.\nUse only binary classification: 1 if the statement can be attributed to the context, 0 if it cannot.\nProvide detailed reasoning for each classification.",
+    "examples": [
+      {
+        "input": {
+          "question": "Bạn có thể nói cho tôi biết về Albert Einstein gì không?",
+          "context": "Albert Einstein (14 tháng 3 năm 1879 - 18 tháng 4 năm 1955) là một nhà vật lý lý thuyết người Đức, được công nhận rộng rãi là một trong những nhà khoa học vĩ đại và có ảnh hưởng nhất mọi thời đại. Được biết đến nhiều nhất với việc phát triển thuyết tương đối, ông cũng đã có những đóng góp quan trọng cho cơ học lượng tử, và do đó là một nhân vật trung tâm trong việc định hình lại cách hiểu khoa học về tự nhiên mà vật lý hiện đại đã đạt được trong những thập kỷ đầu của thế kỷ hai mươi. Công thức tương đương khối lượng-năng lượng E = mc2 của ông, phát sinh từ thuyết tương đối, đã được gọi là 'phương trình nổi tiếng nhất thế giới'. Ông đã nhận giải Nobel Vật lý năm 1921 'vì những đóng góp của mình cho vật lý lý thuyết, và đặc biệt là vì phát hiện ra định luật hiệu quang điện', một bước quan trọng trong sự phát triển của thuyết lượng tử. Công trình của ông cũng được biết đến nhờ ảnh hưởng của nó lên triết học của khoa học. Trong một cuộc bình chọn năm 1999 của 130 nhà vật lý hàng đầu trên toàn thế giới do tạp chí Anh Physics World thực hiện, Einstein được xếp hạng là nhà vật lý vĩ đại nhất mọi thời đại. Những thành tựu trí tuệ và sự sáng tạo của ông đã khiến Einstein trở thành từ đồng nghĩa với thiên tài.",
+          "answer": "Albert Einstein, sinh ngày 14 tháng 3 năm 1879, là một nhà vật lý lý thuyết người Đức, được công nhận rộng rãi là một trong những nhà khoa học vĩ đại và có ảnh hưởng nhất mọi thời đại. Ông đã nhận giải Nobel Vật lý năm 1921 vì những đóng góp của mình cho vật lý lý thuyết. Ông đã công bố 4 bài báo vào năm 1905. Einstein chuyển đến Thụy Sĩ vào năm 1895."
+        },
+        "output": {
+          "classifications": [
+            {
+              "statement": "Albert Einstein, sinh ngày 14 tháng 3 năm 1879, là một nhà vật lý lý thuyết người Đức, được công nhận rộng rãi là một trong những nhà khoa học vĩ đại và có ảnh hưởng nhất mọi thời đại.",
+              "reason": "Ngày sinh của Einstein được đề cập rõ ràng trong ngữ cảnh.",
+              "attributed": 1
+            },
+            {
+              "statement": "Ông đã nhận giải Nobel Vật lý năm 1921 vì những đóng góp của mình cho vật lý lý thuyết.",
+              "reason": "Câu chính xác có trong ngữ cảnh đã cho.",
+              "attributed": 1
+            },
+            {
+              "statement": "Ông đã công bố 4 bài báo vào năm 1905.",
+              "reason": "Không có đề cập về các bài báo ông viết trong ngữ cảnh đã cho.",
+              "attributed": 0
+            },
+            {
+              "statement": "Einstein chuyển đến Thụy Sĩ vào năm 1895.",
+              "reason": "Không có bằng chứng hỗ trợ cho điều này trong ngữ cảnh đã cho.",
+              "attributed": 0
+            }
+          ]
+        }
+      },
+      {
+        "input": {
+          "question": "Ai đã giành Cúp thế giới ICC năm 2020?",
+          "context": "Cúp thế giới T20 Nam ICC năm 2022, diễn ra từ ngày 16 tháng 10 đến ngày 13 tháng 11 năm 2022, tại Úc, là kỳ thứ tám của giải đấu. Ban đầu được lên lịch cho năm 2020, nó đã bị hoãn do đại dịch COVID-19. Anh đã giành chiến thắng, đánh bại Pakistan năm wickets trong trận chung kết để giành chức vô địch Cúp thế giới T20 Nam ICC lần thứ hai của họ.",
+          "answer": "Anh"
+        },
+        "output": {
+          "classifications": [
+            {
+              "statement": "Anh",
+              "reason": "Ngữ cảnh làm rõ rằng Anh đã giành chiến thắng kỳ thứ hai (ban đầu được lên lịch cho năm 2020).",
+              "attributed": 1
+            }
+          ]
+        }
+      },
+      {
+        "input": {
+          "question": "Núi cao nhất thế giới là gì?",
+          "context": "Dãy núi Andes là dãy núi lục địa dài nhất thế giới, nằm ở Nam Mỹ. Nó trải dài qua bảy quốc gia và có nhiều đỉnh cao nhất ở bán cầu Tây. Dãy núi này được biết đến với các hệ sinh thái đa dạng, bao gồm cao nguyên Andes ở độ cao và rừng mưa Amazon.",
+          "answer": "Núi Everest."
+        },
+        "output": {
+          "classifications": [
+            {
+              "statement": "Núi Everest.",
+              "reason": "Ngữ cảnh được cung cấp thảo luận về dãy núi Andes, không bao gồm núi Everest hoặc liên quan trực tiếp đến núi cao nhất thế giới.",
+              "attributed": 0
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "answer_correctness.statement_generator_prompt": {
+    "class": "StatementGeneratorPrompt",
+    "language": "vietnamese",
+    "instruction": "Given a question and an answer, analyze the complexity of each sentence in the answer. Break down each sentence into one or more fully understandable statements. Ensure that no pronouns are used in any statement.",
+    "examples": [
+      {
+        "input": {
+          "question": "Albert Einstein là ai và ông được biết đến nhất với điều gì?",
+          "answer": "Ông là một nhà vật lý lý thuyết người Đức, được công nhận rộng rãi là một trong những nhà vật lý vĩ đại và có ảnh hưởng nhất mọi thời đại. Ông được biết đến nhất với việc phát triển lý thuyết tương đối, ông còn có những đóng góp quan trọng cho sự phát triển của lý thuyết cơ học lượng tử."
+        },
+        "output": {
+          "statements": [
+            "Albert Einstein là một nhà vật lý lý thuyết người Đức.",
+            "Albert Einstein được công nhận là một trong những nhà vật lý vĩ đại và có ảnh hưởng nhất mọi thời đại.",
+            "Albert Einstein được biết đến nhất với việc phát triển lý thuyết tương đối.",
+            "Albert Einstein có những đóng góp quan trọng cho sự phát triển của lý thuyết cơ học lượng tử."
+          ]
+        }
+      }
+    ]
+  },
+  "answer_correctness.correctness_classifier_prompt": {
+    "class": "CorrectnessClassifierPrompt",
+    "language": "vietnamese",
+    "instruction": "Given a ground truth and an answer statements, analyze each statement and classify them in one of the following categories: TP (true positive): statements that are present in answer that are also directly supported by the one or more statements in ground truth, FP (false positive): statements present in the answer but not directly supported by any statement in ground truth, FN (false negative): statements found in the ground truth but not present in answer. Each statement can only belong to one of the categories. Provide a reason for each classification.",
+    "examples": [
+      {
+        "input": {
+          "question": "Cái gì cung cấp năng lượng cho mặt trời và chức năng chính của nó là gì?",
+          "answer": [
+            "Mặt trời được cung cấp năng lượng bởi phân hạch nhân, tương tự như các lò phản ứng nhân trên Trái Đất.",
+            "Chức năng chính của mặt trời là cung cấp ánh sáng cho hệ mặt trời."
+          ],
+          "ground_truth": [
+            "Mặt trời được cung cấp năng lượng bởi hợp hạch nhân, trong đó các nguyên tử hydro hợp lại tạo ra héli.",
+            "Quá trình hợp hạch này trong lõi mặt trải giải ra một lượng năng lượng khổng lồ.",
+            "Năng lượng từ mặt trời cung cấp nhiệt và ánh sáng, điều cần thiết cho sự sống trên Trái Đất.",
+            "Ánh sáng mặt trời đóng vai trò quan trọng trong hệ thống khí hậu của Trái Đất.",
+            "Ánh nắng mặt trời giúp thúc đẩy thời tiết và dòng chảy đại dương."
+          ]
+        },
+        "output": {
+          "TP": [
+            {
+              "statement": "Chức năng chính của mặt trời là cung cấp ánh sáng cho hệ mặt trời.",
+              "reason": "Câu này được hỗ trợ một phần bởi sự thật trên đất cho rằng mặt trời cung cấp ánh sáng và vai trò của nó, mặc dù nó tập trung rộng hơn vào năng lượng của mặt trời."
+            }
+          ],
+          "FP": [
+            {
+              "statement": "Mặt trời được cung cấp năng lượng bởi phân hạch nhân, tương tự như các lò phản ứng nhân trên Trái Đất.",
+              "reason": "Câu này không chính xác và mâu thuẫn với sự thật trên đất cho rằng mặt trời được cung cấp năng lượng bởi hợp hạch nhân."
+            }
+          ],
+          "FN": [
+            {
+              "statement": "Mặt trời được cung cấp năng lượng bởi hợp hạch nhân, trong đó các nguyên tử hydro hợp lại tạo ra héli.",
+              "reason": "Mô tả chính xác này về nguồn năng lượng của mặt trời không được bao gồm trong câu trả lời."
+            },
+            {
+              "statement": "Quá trình hợp hạch này trong lõi mặt trải giải ra một lượng năng lượng khổng lồ.",
+              "reason": "Quá trình này và tầm quan trọng của nó không được đề cập trong câu trả lời."
+            },
+            {
+              "statement": "Năng lượng từ mặt trời cung cấp nhiệt và ánh sáng, điều cần thiết cho sự sống trên Trái Đất.",
+              "reason": "Câu trả lời chỉ đề cập đến ánh sáng, bỏ qua các khía cạnh thiết yếu về nhiệt và sự cần thiết cho sự sống, mà sự thật trên đất đề cập đến."
+            },
+            {
+              "statement": "Ánh sáng mặt trời đóng vai trò quan trọng trong hệ thống khí hậu của Trái Đất.",
+              "reason": "Tác động rộng hơn của ánh sáng mặt trời đối với hệ thống khí hậu của Trái Đất không được giải quyết trong câu trả lời."
+            },
+            {
+              "statement": "Ánh nắng mặt trời giúp thúc đẩy thời tiết và dòng chảy đại dương.",
+              "reason": "Tác động của ánh nắng mặt trời đối với các mô hình thời tiết và dòng chảy đại dương bị bỏ qua trong câu trả lời."
+            }
+          ]
+        }
+      },
+      {
+        "input": {
+          "question": "Điểm sôi của nước là bao nhiêu?",
+          "answer": [
+            "Điểm sôi của nước là 100 độ Celsi ở mực nước biển"
+          ],
+          "ground_truth": [
+            "Điểm sôi của nước là 100 độ Celsi (212 độ Fahrenheit) ở mực nước biển.",
+            "Điểm sôi của nước có thể thay đổi theo độ cao."
+          ]
+        },
+        "output": {
+          "TP": [
+            {
+              "statement": "Điểm sôi của nước là 100 độ Celsi ở mực nước biển",
+              "reason": "Câu này được hỗ trợ trực tiếp bởi sự thật trên đất chỉ định điểm sôi của nước là 100 độ Celsi ở mực nước biển."
+            }
+          ],
+          "FP": [],
+          "FN": [
+            {
+              "statement": "Điểm sôi của nước có thể thay đổi theo độ cao.",
+              "reason": "Thông tin bổ sung này về cách điểm sôi của nước có thể thay đổi theo độ cao không được đề cập trong câu trả lời."
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

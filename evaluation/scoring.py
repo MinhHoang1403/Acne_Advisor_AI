@@ -177,6 +177,18 @@ def build_judge(model: str) -> tuple[Any, httpx.AsyncClient]:
 
 
 def build_metrics(judge: Any, embeddings: Any) -> dict[str, Any]:
+    """5 chỉ số RAGAS với prompt Judge đã chuyển sang tiếng Việt (``evaluation.metric_prompts``)."""
+
+    from evaluation.metric_prompts import apply_saved_prompts
+
+    metrics = build_metrics_raw(judge, embeddings)
+    apply_saved_prompts(metrics)
+    return metrics
+
+
+def build_metrics_raw(judge: Any, embeddings: Any) -> dict[str, Any]:
+    """Các chỉ số với prompt gốc tiếng Anh của RAGAS (dùng để dịch prompt hoặc kiểm thử)."""
+
     from ragas.metrics.collections import (
         AnswerCorrectness,
         AnswerRelevancy,
@@ -185,15 +197,9 @@ def build_metrics(judge: Any, embeddings: Any) -> dict[str, Any]:
         Faithfulness,
     )
 
-    relevancy = AnswerRelevancy(llm=judge, embeddings=embeddings)
-    # Câu trả lời tiếng Việt: câu hỏi sinh ngược phải cùng ngôn ngữ thì cosine mới có nghĩa.
-    rule = "Always generate the question in the same language as the given response."
-    prompt = getattr(relevancy, "prompt", None)
-    if prompt is not None and isinstance(getattr(prompt, "instruction", None), str):
-        prompt.instruction = f"{prompt.instruction.rstrip()} {rule}"
     return {
         "faithfulness": Faithfulness(llm=judge),
-        "answer_relevancy": relevancy,
+        "answer_relevancy": AnswerRelevancy(llm=judge, embeddings=embeddings),
         "context_precision": ContextPrecision(llm=judge),
         "context_recall": ContextRecall(llm=judge),
         # Trọng số mặc định của RAGAS: 75% sự kiện, 25% tương đồng ngữ nghĩa.
@@ -336,7 +342,9 @@ async def _score_metric(metric: Any, key: str, record: dict[str, Any], response:
 
 
 def score_signature(record: dict[str, Any], judge_model: str | None) -> str:
-    """Chữ ký của đúng những gì Judge nhìn thấy; đổi câu trả lời/ngữ cảnh/Judge là chấm lại."""
+    """Chữ ký của đúng những gì Judge nhìn thấy; đổi câu trả lời/ngữ cảnh/Judge/prompt là chấm lại."""
+
+    from evaluation.metric_prompts import PROMPTS_PATH
 
     payload = {
         key: record.get(key)
@@ -350,6 +358,10 @@ def score_signature(record: dict[str, Any], judge_model: str | None) -> str:
         )
     }
     payload["judge_model"] = judge_model
+    if judge_model is not None:
+        payload["judge_prompts"] = (
+            hashlib.sha256(PROMPTS_PATH.read_bytes()).hexdigest()[:16] if PROMPTS_PATH.is_file() else None
+        )
     encoded = json.dumps(payload, ensure_ascii=False, sort_keys=True).encode("utf-8")
     return hashlib.sha256(encoded).hexdigest()[:20]
 

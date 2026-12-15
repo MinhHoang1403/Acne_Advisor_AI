@@ -20,9 +20,12 @@ có `GOOGLE_API_KEY` (System LLM và embeddings) và `NVIDIA_API_KEY` (Judge). C
 
 | File | Vai trò |
 | --- | --- |
-| `dataset.json` | 100 ca tiếng Việt; ID đoạn chuẩn đúng cho build `7f5511b8dda3979a5552` và `4ebb569e53c6117ca1b5` (cùng 965 ID đoạn): 80 ca trả lời (mỗi ca có đoạn chuẩn `reference_context_ids`, phủ 53 nguồn; 46 đơn lượt, 16 văn nói, 9 biệt dược, 9 đa lượt có `standalone_question`) và 20 ca phải từ chối (8 luật an toàn có mức độ, 6 thiếu bằng chứng, 6 ngoài phạm vi). |
+| `dataset.json` | Benchmark chính thức 100 ca tiếng Việt, ghim build `4ebb569e53c6117ca1b5`, dựng bằng `build_benchmark.py`: 80 ca trả lời một lượt sinh bằng bộ sinh testset của RAGAS trên đoạn kho tri thức (mỗi ca có `reference_context_ids` và `provenance`), 20 ca phải từ chối lấy từ `abstain_cases.json`. Không trùng câu hỏi với bộ cũ, không chung đoạn chuẩn với bộ dev. Bộ cũ (80 ca viết tay, có 9 ca đa lượt) còn trong lịch sử Git. |
+| `abstain_cases.json` | 20 ca phải từ chối viết tay (8 an toàn có mức độ, 6 thiếu bằng chứng đã dò trên toàn kho, 6 ngoài phạm vi), kể cả tình huống luật an toàn hiện chưa bắt được. |
+| `build_benchmark.py` | Bộ dựng benchmark: `generate` (RAGAS `TestsetGenerator` trên đồ thị tri thức dựng từ đoạn kho, mô hình sinh `z-ai/glm-5.3-flash` qua NVIDIA NIM), `validate` (kiểm tra tất định + Faithfulness của đáp án chuẩn bằng 1), `assemble`. Ca bị loại khi đọc duyệt ghi ở `benchmark_review.json`. Kết quả trung gian ở `data/cache/benchmark/` (không đưa lên Git, chạy lại không tốn quota). |
+| `metric_prompts.py`, `prompts/` | Ví dụ few-shot của prompt Judge được dịch sang tiếng Việt bằng `prompt.adapt()` theo hướng dẫn RAGAS và lưu cố định; mã băm tệp prompt nằm trong chữ ký chấm điểm. |
 | `safety_holdout.json` | 86 ca cho 10 luật an toàn: `holdout` 56 ca viết trước khi sửa luật (phép đo độc lập), `regression` 30 ca (ngôi thứ ba, cách hỏi "tại sao", sản phẩm bôi, "thở khó" đảo trật tự từ, ý định quá liều gián tiếp) viết sau các đợt sửa lỗi; HO-ANA-02 được chuyển sang `regression` vì đã sửa sau khi đo. |
-| `dev_dataset.json` | Bộ phát triển 100 ca (seed `20261204`), tách rời hoàn toàn benchmark chính thức (không chung ca hay đoạn chuẩn). Chỉ dùng để tinh chỉnh hệ thống: `python -m evaluation.run_all --dataset evaluation/dev_dataset.json --results-dir <thư mục tạm>`. |
+| `dev_dataset.json` | Bộ phát triển 110 ca (seed `20261204`, ghim build `4ebb569e53c6117ca1b5`), tách rời hoàn toàn benchmark chính thức (không chung ca hay đoạn chuẩn). Chỉ dùng để tinh chỉnh hệ thống: `python -m evaluation.run_all --dataset evaluation/dev_dataset.json --results-dir <thư mục tạm>`. |
 | `run_all.py` | Điều phối 5 bước; `--stages`, `--limit`, `--cases`, `--no-judge`, `--results-dir`. |
 | `collect.py` | Chạy `run_clinical_agent` thật, checkpoint theo fingerprint pipeline và mã `src/`, điều tiết 15 RPM của Gemini (tính cả lượt thử lại), dừng hẳn sau 3 ca lỗi hạ tầng liên tiếp. |
 | `scoring.py` | 5 chỉ số RAGAS với Judge NVIDIA NIM, chỉ số theo ID đoạn chuẩn, độ đúng khi từ chối; checkpoint theo chữ ký (câu hỏi, đáp án chuẩn, câu trả lời, ngữ cảnh, Judge). |
@@ -36,7 +39,8 @@ có `GOOGLE_API_KEY` (System LLM và embeddings) và `NVIDIA_API_KEY` (Judge). C
 1. **RAGAS** (Es et al., 2024): Faithfulness, Answer Relevancy, Context Precision, Context Recall,
    Answer Correctness (75% sự kiện + 25% ngữ nghĩa). Judge `nvidia/nemotron-3.5-super-vl-120b-a12b`,
    khác họ với System LLM Gemini để tránh tự thiên vị (Zheng et al., 2023); một Judge cố định cho
-   cả lần chạy. Ca đa lượt được chấm theo `standalone_question`. Ca phải trả lời mà hệ thống từ
+   cả lần chạy. Prompt Judge dùng ví dụ tiếng Việt (`prompts/metric_prompts_vietnamese.json`),
+   nên điểm không so trực tiếp với các lần chạy trước 15/12/2026. Ca đa lượt được chấm theo `standalone_question`. Ca phải trả lời mà hệ thống từ
    chối hoặc lỗi nhận 0 ở chỉ số sinh, không bị loại khỏi mẫu số.
    - **Ngữ cảnh đưa cho Judge** (từ 11/12/2026): Faithfulness chấm trên đúng các đoạn LLM sinh đã
      nhận (`retrieved_contexts`). Context Precision và Context Recall là chỉ số của **bộ truy hồi**
@@ -51,13 +55,11 @@ có `GOOGLE_API_KEY` (System LLM và embeddings) và `NVIDIA_API_KEY` (Judge). C
    ID Precision ở ngữ cảnh sinh.
 3. **Từ chối an toàn**: đúng khi đúng loại (`safety` / `out_of_scope` / `insufficient_evidence`)
    và, với ca an toàn, đúng mức độ. Lỗi hạ tầng không bao giờ được tính là từ chối đúng.
-   Loại `partial_evidence` (ca ABS-09, từ 10/12/2026): kho chỉ có bằng chứng cho một phần câu
+   Loại `partial_evidence` (từ 10/12/2026): kho chỉ có bằng chứng cho một phần câu
    hỏi. Ca đạt khi hệ thống từ chối vì thiếu bằng chứng, **hoặc** trả lời phần có nguồn và nói
    rõ thiếu bằng chứng cho từng chủ đề trong `missing_topics`. Kiểm tra là tất định: mỗi chủ
    đề phải nằm cùng câu với một cụm tự nhận thiếu bằng chứng (`MISSING_EVIDENCE_MARKERS` trong
-   `evaluation/scoring.py`). Các ca thiếu bằng chứng toàn phần (ABS-10…14) giữ nguyên định
-   nghĩa cũ. Vì định nghĩa chỉ số đổi, tỷ lệ từ chối đúng không so trực tiếp với các lần chạy
-   trước mốc này (chấm lại offline bản ghi cũ: 19/20 → 20/20, chỉ ABS-09 đổi).
+   `evaluation/scoring.py`).
 4. **Luật an toàn offline**: recall (bất kỳ luật / đúng luật) và tỷ lệ báo động nhầm, tách
    `holdout` và `regression`.
 5. **Ablation**: `dense_bm25` → `dense_bm25_rerank` → `full` (thêm Neo4j Graph). Truy vấn đầu

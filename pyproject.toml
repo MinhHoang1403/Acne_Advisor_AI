@@ -45,6 +45,8 @@ dependencies = [
 # Bộ đánh giá RAGAS và notebook.
 evaluation = [
     "ragas>=0.4.4,<1.0.0",
+    # Bộ sinh testset của RAGAS cần để dựng quan hệ trùng thực thể (OverlapScoreBuilder).
+    "rapidfuzz>=3.14.0,<4.0.0",
     "openai>=3.0.0,<4.0.0",
     "instructor>=1.17.0,<2.0.0",
     "pandas>=3.0.0,<4.0.0",

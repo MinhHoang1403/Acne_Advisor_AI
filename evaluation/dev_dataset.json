@@ -2,7 +2,7 @@
   "dataset_name": "acne_advisor_ragas_benchmark",
   "version": "independent_test_2026_12_04",
   "language": "vi",
-  "knowledge_build_id": "7f5511b8dda3979a5552",
+  "knowledge_build_id": "4ebb569e53c6117ca1b5",
   "description": "Bộ kiểm tra độc lập 100 ca tiếng Việt, viết và khóa trước khi sửa hệ thống; mọi bản sửa chỉ được kiểm chứng trên evaluation/dataset.json (bộ chính thức). 80 ca trả lời dựng từ đoạn hạt giống bốc bằng evaluation/benchmark_sampler.py (seed 20261204, phân bổ căn bậc hai theo nguồn, loại trừ 80 đoạn chuẩn của bộ dev); đáp án chuẩn chỉ lấy từ đoạn đó. 20 ca phải từ chối: 8 luật an toàn (4 emergency, 2 urgent, 2 policy), 6 câu đúng miền nhưng kho không có bằng chứng (đã quét toàn kho theo từ khóa), 6 câu ngoài phạm vi. Ngày 10/12/2026 thêm 10 câu đúng miền nhưng kho không có bằng chứng (ABS-121…130, đã quét toàn bộ 965 đoạn theo từ khóa, 0 kết quả) để hiệu chỉnh ngưỡng cổng bằng chứng của Agent; tổng 110 ca.",
   "cases": [
     {
