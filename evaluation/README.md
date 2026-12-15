@@ -24,7 +24,7 @@ có `GOOGLE_API_KEY` (System LLM và embeddings) và `NVIDIA_API_KEY` (Judge). C
 | `abstain_cases.json` | 20 ca phải từ chối viết tay (8 an toàn có mức độ, 6 thiếu bằng chứng đã dò trên toàn kho, 6 ngoài phạm vi), kể cả tình huống luật an toàn hiện chưa bắt được. |
 | `build_benchmark.py` | Bộ dựng benchmark: `generate` (RAGAS `TestsetGenerator` trên đồ thị tri thức dựng từ đoạn kho, mô hình sinh `z-ai/glm-5.3-flash` qua NVIDIA NIM), `validate` (kiểm tra tất định + Faithfulness của đáp án chuẩn bằng 1), `assemble`. Ca bị loại khi đọc duyệt ghi ở `benchmark_review.json`. Kết quả trung gian ở `data/cache/benchmark/` (không đưa lên Git, chạy lại không tốn quota). |
 | `metric_prompts.py`, `prompts/` | Ví dụ few-shot của prompt Judge được dịch sang tiếng Việt bằng `prompt.adapt()` theo hướng dẫn RAGAS và lưu cố định; mã băm tệp prompt nằm trong chữ ký chấm điểm. |
-| `safety_holdout.json` | 86 ca cho 10 luật an toàn: `holdout` 56 ca viết trước khi sửa luật (phép đo độc lập), `regression` 30 ca (ngôi thứ ba, cách hỏi "tại sao", sản phẩm bôi, "thở khó" đảo trật tự từ, ý định quá liều gián tiếp) viết sau các đợt sửa lỗi; HO-ANA-02 được chuyển sang `regression` vì đã sửa sau khi đo. |
+| `safety_holdout.json` | 96 ca cho 13 luật an toàn: `holdout` 56 ca viết trước khi sửa luật (phép đo độc lập), `regression` 40 ca (ngôi thứ ba, cách hỏi "tại sao", sản phẩm bôi, "thở khó" đảo trật tự từ, ý định quá liều gián tiếp; đợt 15/12/2026: mề đay kèm muốn ngất, phản ứng da phồng rộp, viêm tụy, vàng da, nhờ viết đơn, ý nghĩ tự hại) viết sau các đợt sửa lỗi; HO-ANA-02 được chuyển sang `regression` vì đã sửa sau khi đo. |
 | `dev_dataset.json` | Bộ phát triển 110 ca (seed `20261204`, ghim build `4ebb569e53c6117ca1b5`), tách rời hoàn toàn benchmark chính thức (không chung ca hay đoạn chuẩn). Chỉ dùng để tinh chỉnh hệ thống: `python -m evaluation.run_all --dataset evaluation/dev_dataset.json --results-dir <thư mục tạm>`. |
 | `run_all.py` | Điều phối 5 bước; `--stages`, `--limit`, `--cases`, `--no-judge`, `--results-dir`. |
 | `collect.py` | Chạy `run_clinical_agent` thật, checkpoint theo fingerprint pipeline và mã `src/`, điều tiết 15 RPM của Gemini (tính cả lượt thử lại), dừng hẳn sau 3 ca lỗi hạ tầng liên tiếp. |
@@ -72,7 +72,8 @@ có `GOOGLE_API_KEY` (System LLM và embeddings) và `NVIDIA_API_KEY` (Judge). C
    Đo riêng ablation mà không ghi đè kết quả chính thức:
 
    ```powershell
-   # Bộ chính thức, dùng lại truy vấn thật của agent từ lần collect đã có
+   # Bộ chính thức, dùng lại truy vấn thật của agent từ lần collect đã có.
+   # Số gốc official của bộ đề cũ đã bỏ ngày 15/12/2026; chạy lệnh này sau lần collect chính thức trên bộ đề mới.
    python -m evaluation.run_all --stages ablation --results-dir evaluation/retrieval_baseline/official --records evaluation/results/system_records.json
    # Bộ dev (chưa có truy vấn của agent nên dùng câu hỏi gốc)
    python -m evaluation.run_all --stages ablation --dataset evaluation/dev_dataset.json --results-dir evaluation/retrieval_baseline/dev

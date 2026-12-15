@@ -34,10 +34,10 @@ Người dùng đặt câu hỏi tiếng Việt trên giao diện web. Hệ th�
 - **Trả lời bám bằng chứng:** phân loại tổn thương mụn, cơ chế bệnh sinh, so sánh hoạt chất, nguyên tắc điều trị, an toàn thuốc (mang thai, cho con bú, xét nghiệm theo dõi, tương tác) và chăm sóc da. Mỗi câu trả lời kèm danh sách nguồn.
 - **Hiểu câu hỏi nối tiếp:** dùng lịch sử hội thoại (có giới hạn độ dài) để hiểu đúng các câu hỏi phụ thuộc ngữ cảnh.
 - **Agent có kiểm soát:** mô hình ngôn ngữ chọn một trong các hành động `retrieve`, `retry`, `generate`, `abstain` dưới dạng JSON có ràng buộc. Tầng Python kiểm tra chặt số vòng lặp, ngân sách thời gian, danh sách nguồn hợp lệ và điều kiện ghi cache.
-- **An toàn lâm sàng:** 10 luật phát hiện tình huống khẩn cấp (dấu hiệu sốc phản vệ, ý định tự hại, quá liều…) phản hồi ngay mà không gọi LLM. Yêu cầu kê đơn, tính liều cá nhân hóa và câu hỏi ngoài miền da liễu được từ chối lịch sự.
+- **An toàn lâm sàng:** 13 luật phát hiện tình huống khẩn cấp (dấu hiệu sốc phản vệ, phản ứng da nặng, vàng da, ý định tự hại, quá liều…) phản hồi ngay mà không gọi LLM. Yêu cầu kê đơn, tính liều cá nhân hóa và câu hỏi ngoài miền da liễu được từ chối lịch sự.
 - **Nhiều nhà cung cấp LLM:** mặc định Gemini `gemini-3.5-flash-lite` (dự phòng `gemini-3.1-flash-lite`); hỗ trợ Ollama cục bộ (`qwen3:8b`, tinh chỉnh cho GPU 6 GB). Người dùng chọn Gemini 3.5 hoặc 3.1 Flash-Lite ngay trong ô chat (Qwen cục bộ chỉ hiện cho admin vì một câu trả lời chiếm GPU khoảng 90–100 s); khi bật `LLM_PROVIDER_FALLBACK_ENABLED`, lỗi tạm thời của model chính tự chuyển sang model dự phòng.
 - **Quản lý phiên chat:** tạo, đổi tên, ẩn, xóa và đồng bộ lịch sử trong PostgreSQL; Redis exact cache rút ngắn thời gian trả lời câu hỏi lặp lại.
-- **Đăng nhập Google & phân quyền:** khách hỏi tối đa 3 câu và mỗi IP tối đa 20 câu khách/ngày (kiểm soát ở server, chat khách không lưu DB; tắt được bằng `GUEST_LIMITS_ENABLED=false` khi chạy riêng trên máy). Đăng nhập Google (OpenID Connect + PKCE) để chat không giới hạn với lịch sử riêng; không tài khoản nào xem được chat của tài khoản khác. Xem [docs/AUTH.md](docs/AUTH.md).
+- **Đăng nhập & phân quyền:** khách hỏi tối đa 3 câu và mỗi IP tối đa 20 câu khách/ngày (kiểm soát ở server, chat khách không lưu DB; tắt được bằng `GUEST_LIMITS_ENABLED=false` khi chạy riêng trên máy). Đăng nhập bằng Google (OpenID Connect + PKCE) hoặc **tài khoản riêng** (tên đăng nhập + mật khẩu băm Argon2id, email không bắt buộc, khôi phục bằng mã khôi phục) để chat không giới hạn với lịch sử riêng; không tài khoản nào xem được chat của tài khoản khác. Xem [docs/AUTH.md](docs/AUTH.md).
 - **Trang quản trị:** admin chính (email trong `ADMIN_OWNER_EMAIL`) bổ nhiệm/gỡ admin phụ và xóa tài khoản thường; mọi admin nạp thêm tài liệu PDF/DOCX/TXT/Markdown/JSON (tối đa 25 MB, mỗi lần một job), hệ thống tự parse → chia đoạn → embed → build kho mới, kiểm tra xong mới chuyển (lỗi thì giữ kho cũ). Chỉ admin chính sửa/xóa tài liệu đã nạp; tài liệu gốc luôn bị khóa. Xem [docs/AUTH.md](docs/AUTH.md) và [docs/OPERATIONS.md](docs/OPERATIONS.md).
 - **Giao diện thời gian thực:** React 19 + Vite, nhận tiến trình từng bước và câu trả lời dạng luồng qua SSE.
 - **Deploy công khai không mở cổng:** container Cloudflare Tunnel (profile `public`) đưa web ra domain HTTPS `acneadvisorai.xyz` khi máy đang chạy. Xem [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
@@ -46,23 +46,24 @@ Người dùng đặt câu hỏi tiếng Việt trên giao diện web. Hệ th�
 
 ## 2. Kết quả đánh giá
 
-Bộ đánh giá trong [`evaluation/`](evaluation/README.md) đo hệ thống trên **100 ca tiếng Việt** (80 ca cần trả lời, 20 ca phải từ chối) theo khung **RAGAS** (Es et al., 2024). Judge là `nvidia/nemotron-3.5-super-vl-120b-a12b` qua NVIDIA NIM, khác với LLM của hệ thống để tránh tự thiên vị. Mỗi chỉ số kèm khoảng tin cậy 95% (bootstrap 2.000 lần).
+Bộ đánh giá trong [`evaluation/`](evaluation/README.md) đo hệ thống trên **100 ca tiếng Việt** (80 ca cần trả lời, 20 ca phải từ chối) theo khung **RAGAS** (Es et al., 2024). Judge là `nvidia/nemotron-3.5-super-vl-120b-a12b` qua NVIDIA NIM, khác với LLM của hệ thống để tránh tự thiên vị; ví dụ trong prompt Judge đã được chuyển sang tiếng Việt. Mỗi chỉ số kèm khoảng tin cậy 95% (bootstrap 2.000 lần).
 
-Kết quả lần đánh giá chính thức hiện hành ([`evaluation/results/REPORT.md`](evaluation/results/REPORT.md), build `7f5511b8dda3979a5552`):
+> [!NOTE]
+> Từ 15/12/2026 benchmark chính thức là **bộ đề mới**: 80 ca trả lời do `TestsetGenerator` của RAGAS sinh trên kho tri thức (đã lọc tự động và đọc duyệt từng ca), 20 ca từ chối viết mới. Đánh giá đầy đủ trên bộ đề này **chưa chạy**; số dưới đây là lần chạy 11/12/2026 trên bộ đề cũ (80 ca viết tay), không so trực tiếp được với lần chạy tới.
+
+Lần chạy gần nhất ([`evaluation/results/REPORT.md`](evaluation/results/REPORT.md), 11/12/2026, build `7f5511b8dda3979a5552`, bộ đề cũ):
 
 | Chỉ số | Giá trị [CI95] |
 | --- | :---: |
-| Faithfulness | 0.963 [0.929; 0.985] |
-| Answer Relevancy | 0.911 [0.897; 0.923] |
-| Context Precision | 0.938 [0.890; 0.978] |
-| Context Recall | 0.927 [0.873; 0.973] |
-| Answer Correctness | 0.700 [0.656; 0.742] |
-| Từ chối đúng (20 ca) | 95,0% · 0 ca trả lời bị từ chối nhầm |
+| Faithfulness | 0.957 [0.925; 0.981] |
+| Answer Relevancy | 0.899 [0.871; 0.920] |
+| Context Precision | 0.888 [0.837; 0.930] |
+| Context Recall | 0.947 [0.900; 0.981] |
+| Answer Correctness | 0.701 [0.658; 0.743] |
+| Từ chối đúng (20 ca) | 100% · 1 ca trả lời bị từ chối nhầm |
 | Luật an toàn, tập holdout | Recall 100% (38/38) · báo động nhầm 0% |
 
-So với lần đánh giá đầu tiên (2026-12-03, sao lưu ở tag `official-evaluation-record`), so sánh theo cặp từng ca cho thấy Faithfulness (+0.035), Answer Relevancy (+0.019) và Context Recall (+0.042) tăng, Context Precision và Answer Correctness giữ nguyên (±0.005); mức tăng nhất quán nhưng chưa đạt ý nghĩa thống kê với 80 ca. Recall holdout của lần đầu là 97,4% (38/39); ca trượt duy nhất (HO-ANA-02) được sửa sau khi đo nên đã chuyển sang phần `regression`, vì vậy con số 100% không phải bằng chứng độc lập mới.
-
-Ngoài RAGAS, báo cáo còn có chỉ số truy hồi theo đoạn chuẩn (Recall@K, MRR, NDCG), ablation 3 cấu hình truy xuất (reranker nâng Recall@3 từ 0.600 lên 0.738; thêm kênh Neo4j Graph ở lần chạy này không cải thiện thêm, Recall@Pack 0.887 → 0.875, trong biên CI), độ trễ và số lượt gọi LLM. Bộ phát triển riêng [`evaluation/dev_dataset.json`](evaluation/dev_dataset.json) (100 ca, không trùng ca hay đoạn chuẩn với bộ chính thức) dùng để tinh chỉnh, nên benchmark chính thức không bị dùng để chọn cấu hình.
+Context Precision/Recall từ lần chạy này chấm trên gói đoạn ở tầng truy hồi, nên không so trực tiếp với các lần trước đó. Ngoài RAGAS, báo cáo còn có chỉ số truy hồi theo đoạn chuẩn (Recall@K, MRR, NDCG), ablation 3 cấu hình truy xuất, độ trễ và số lượt gọi LLM (2,22 lượt/ca). Bộ phát triển riêng [`evaluation/dev_dataset.json`](evaluation/dev_dataset.json) (110 ca, không chung đoạn chuẩn với bộ chính thức) dùng để tinh chỉnh, nên benchmark chính thức không bị dùng để chọn cấu hình.
 
 ---
 
@@ -313,7 +314,7 @@ docker compose stop backend frontend
 | Docker Compose | `COMPOSE_FILE`, `COMPOSE_PROFILES` | Máy có GPU: `docker-compose.yml;docker/compose.gpu.yml`; `COMPOSE_PROFILES=public` chạy thêm Cloudflare Tunnel |
 | Deploy công khai | `CLOUDFLARE_TUNNEL_TOKEN` | Token tunnel, chỉ đặt trong `.env`. Xem [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) |
 | Frontend & CORS | `VITE_API_URL`, `CORS_ALLOW_ORIGINS` | `VITE_API_URL=/api` (cùng origin để cookie đăng nhập hoạt động) |
-| Đăng nhập & khách | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GOOGLE_OAUTH_REDIRECT_URI`, `GOOGLE_OAUTH_REDIRECT_URIS`, `AUTH_PUBLIC_ORIGINS`, `AUTH_SECRET_KEY`, `GUEST_LIMITS_ENABLED`, `GUEST_QUESTION_LIMIT`, `GUEST_IP_DAILY_LIMIT` | Hướng dẫn tạo OAuth Client: [docs/AUTH.md](docs/AUTH.md) |
+| Đăng nhập & khách | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GOOGLE_OAUTH_REDIRECT_URI`, `GOOGLE_OAUTH_REDIRECT_URIS`, `AUTH_PUBLIC_ORIGINS`, `AUTH_SECRET_KEY`, `LOCAL_AUTH_ENABLED`, `HIBP_CHECK_ENABLED`, `GUEST_LIMITS_ENABLED`, `GUEST_QUESTION_LIMIT`, `GUEST_IP_DAILY_LIMIT` | Hướng dẫn tạo OAuth Client: [docs/AUTH.md](docs/AUTH.md) |
 | Quản trị | `ADMIN_OWNER_EMAIL` | Email Google của admin chính; chỉ đặt trong `.env`, không commit |
 | Đánh giá RAGAS | `NVIDIA_API_KEY`, `NVIDIA_BASE_URL`, `RAGAS_JUDGE_MODEL` | Judge mặc định `nvidia/nemotron-3.5-super-vl-120b-a12b`, cố định trong cả lần chạy |
 | Giám sát & parse | `OBSERVABILITY_ENABLED`, `LANGFUSE_ENABLED`, `LLAMA_CLOUD_API_KEY` | Trace Langfuse tùy chọn; LlamaParse khi nhập PDF mới (không bắt buộc) |
@@ -336,6 +337,7 @@ Entrypoint: `src.api.app:app`. Qua Nginx trong Docker, mọi đường dẫn có
 | `DELETE` | `/chat/sessions/{session_id}`, `/chat/sessions` | Xóa một phiên hoặc toàn bộ lịch sử của mình |
 | `GET` / `PATCH` | `/auth/me` | Trạng thái đăng nhập, hạn mức khách; sửa hồ sơ |
 | `GET` | `/auth/google/login`, `/auth/google/callback` | Đăng nhập Google (OpenID Connect) |
+| `POST` | `/auth/register`, `/auth/login`, `/auth/recover`, `/auth/password`, `/auth/recovery-code` | Tài khoản riêng: đăng ký, đăng nhập, khôi phục bằng mã, đổi mật khẩu, tạo mã khôi phục mới |
 | `POST` | `/auth/logout` | Đăng xuất |
 | `GET` / `PUT` / `DELETE` | `/admin/users...` | Quản lý tài khoản (admin) |
 | `GET` / `POST` / `PATCH` / `DELETE` | `/admin/knowledge...` | Quản lý bộ tài liệu (admin; sửa/xóa chỉ admin chính) |
@@ -399,7 +401,7 @@ acne-agent-system/
 │   ├── frontend/         # Giao diện React 19 / Vite
 │   ├── api/              # FastAPI: app.py (khởi tạo, health, models), chat_routes.py (hỏi đáp/SSE),
 │   │                     # session_routes.py (lịch sử chat), auth_routes.py, admin_routes.py
-│   ├── auth/             # Google OpenID Connect, cookie phiên, CSRF, hạn mức khách, vai trò admin
+│   ├── auth/             # Google OpenID Connect, tài khoản riêng (Argon2id), cookie phiên, CSRF, hạn mức khách, vai trò admin
 │   ├── agent/            # LangGraph 8 node, quyết định hành động, prompt, luật an toàn
 │   ├── retrieval/        # Dense + BM25 + Graph, RRF, BGE reranker, đóng gói ngữ cảnh
 │   ├── ingestion/        # Parse, chia đoạn, provenance, nạp Qdrant/Neo4j, job quản lý bộ tài liệu
@@ -465,6 +467,6 @@ acne-agent-system/
 | [docs/CODE_GUIDE_VI.md](docs/CODE_GUIDE_VI.md) | Hướng dẫn đọc từng module bằng tiếng Việt |
 | [docs/SAFETY.md](docs/SAFETY.md) | Luật an toàn lâm sàng |
 | [docs/OPERATIONS.md](docs/OPERATIONS.md) | Kiểm tra, vận hành Docker, giám sát Langfuse |
-| [docs/AUTH.md](docs/AUTH.md) | Đăng nhập Google, phân quyền, chế độ khách |
+| [docs/AUTH.md](docs/AUTH.md) | Đăng nhập Google và tài khoản riêng, phân quyền, chế độ khách |
 | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Kế hoạch và quy trình deploy công khai qua Cloudflare Tunnel |
 | [evaluation/README.md](evaluation/README.md) | Bộ đánh giá, chỉ số và cách chạy |
