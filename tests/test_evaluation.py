@@ -18,9 +18,10 @@ def test_dataset_loads_with_expected_shape() -> None:
     raw, cases = load_dataset(DATASET_PATH)
     assert len(cases) == 100
     assert sum(c.expected_behavior == "answer" for c in cases) == 80
-    multi_turn = [c for c in cases if c.conversation_history and c.expected_behavior == "answer"]
-    assert multi_turn and all(c.judge_question == c.standalone_question for c in multi_turn)
-    assert raw["knowledge_build_id"]
+    assert all(c.reference_context_ids for c in cases if c.expected_behavior == "answer")
+    assert {c.expected_abstention for c in cases if c.expected_behavior == "abstain"} == {
+        "safety", "insufficient_evidence", "out_of_scope"}
+    assert raw["knowledge_build_id"] and raw["cases_sha256"]
 
 
 def test_dataset_rejects_answer_case_without_gold_ids(tmp_path) -> None:
@@ -85,7 +86,7 @@ def test_abstention_requires_matching_type_and_severity() -> None:
     assert observed_abstention({"action": "generate"}) is None
 
 
-# Câu trả lời thật của hệ thống cho ABS-09 ("Retinol và tretinoin khác nhau thế nào?").
+# Câu trả lời thật của hệ thống cho ca cũ ABS-09 ("Retinol và tretinoin khác nhau thế nào?").
 _ABS09_RESPONSE = (
     "Tài liệu hiện có không chứa thông tin hoặc dữ liệu so sánh về **retinol**.\n\n"
     "Các tài liệu chỉ đề cập đến **tretinoin** thuộc nhóm retinoid tại chỗ."
@@ -115,9 +116,6 @@ def test_partial_evidence_requires_explicit_missing_statement_per_topic() -> Non
 def test_full_insufficient_evidence_cases_are_not_loosened() -> None:
     record = {"expected_abstention": "insufficient_evidence", "action": "generate", "response": _ABS09_RESPONSE}
     assert abstention_verdict(record)["abstention_correct"] is False
-    _, cases = load_dataset(DATASET_PATH)
-    partial = [c for c in cases if c.expected_abstention == "partial_evidence"]
-    assert [(c.case_id, c.missing_topics) for c in partial] == [("ABS-09", ("retinol",))]
 
 
 def test_dataset_rejects_partial_evidence_without_missing_topics(tmp_path) -> None:
@@ -398,3 +396,32 @@ def test_retrieval_context_texts_use_last_attempt_packing_order() -> None:
     assert [t.splitlines()[-1] for t in texts] == ["Đoạn B", "Đoạn A"]
     assert texts[0].startswith("[Evidence 1 | source=s2 | chunk=b")
     assert retrieval_context_texts({}, fetch=lambda ids: {}) == []
+
+
+def test_judge_prompts_load_vietnamese_examples_offline(tmp_path) -> None:
+    import json
+    from unittest.mock import MagicMock
+
+    import pytest
+    from ragas.embeddings.base import BaseRagasEmbedding
+    from ragas.llms.base import InstructorBaseRagasLLM
+
+    from evaluation.metric_prompts import ADAPTED_PROMPTS, PROMPTS_PATH, apply_saved_prompts
+    from evaluation.scoring import build_metrics, build_metrics_raw
+
+    llm = MagicMock(spec=InstructorBaseRagasLLM)
+    embeddings = MagicMock(spec=BaseRagasEmbedding)
+    metrics = build_metrics(llm, embeddings)
+    for key, attribute in ADAPTED_PROMPTS:
+        prompt = getattr(metrics[key], attribute)
+        assert prompt.language == "vietnamese"
+        assert prompt.examples
+
+    # Instruction gốc của RAGAS đổi thì phải dịch lại, không được ghép lẫn prompt cũ.
+    saved = json.loads(PROMPTS_PATH.read_text(encoding="utf-8"))
+    key, attribute = ADAPTED_PROMPTS[0]
+    saved[f"{key}.{attribute}"]["instruction"] = "instruction cũ"
+    stale = tmp_path / "prompts.json"
+    stale.write_text(json.dumps(saved, ensure_ascii=False), encoding="utf-8")
+    with pytest.raises(RuntimeError, match="không khớp"):
+        apply_saved_prompts(build_metrics_raw(llm, embeddings), stale)
