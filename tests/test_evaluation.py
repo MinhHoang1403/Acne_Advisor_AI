@@ -16,8 +16,10 @@ from evaluation.scoring import abstention_verdict, id_scores, observed_abstentio
 
 def test_dataset_loads_with_expected_shape() -> None:
     raw, cases = load_dataset(DATASET_PATH)
-    assert len(cases) == 100
-    assert sum(c.expected_behavior == "answer" for c in cases) == 80
+    assert len(cases) == 110
+    assert sum(c.expected_behavior == "answer" for c in cases) == 90
+    multi_turn = [c for c in cases if c.dialogue_type == "multi_turn"]
+    assert len(multi_turn) == 10 and all(c.conversation_history and c.standalone_question for c in multi_turn)
     assert all(c.reference_context_ids for c in cases if c.expected_behavior == "answer")
     assert {c.expected_abstention for c in cases if c.expected_behavior == "abstain"} == {
         "safety", "insufficient_evidence", "out_of_scope"}
