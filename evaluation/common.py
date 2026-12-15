@@ -17,8 +17,11 @@ from typing import Any
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 EVALUATION_DIR = PROJECT_ROOT / "evaluation"
-DATASET_PATH = EVALUATION_DIR / "dataset.json"
-SAFETY_DATASET_PATH = EVALUATION_DIR / "safety_holdout.json"
+# Theo cách tổ chức của RAGAS: dữ liệu đề (``datasets/``) tách khỏi kết quả chạy (``results/``).
+DATASETS_DIR = EVALUATION_DIR / "datasets"
+DATASET_PATH = DATASETS_DIR / "benchmark.json"
+DEV_DATASET_PATH = DATASETS_DIR / "dev.json"
+SAFETY_DATASET_PATH = DATASETS_DIR / "safety_holdout.json"
 RESULTS_DIR = EVALUATION_DIR / "results"
 
 BOOTSTRAP_RESAMPLES = 2000

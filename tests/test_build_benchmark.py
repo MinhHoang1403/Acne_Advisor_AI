@@ -35,10 +35,10 @@ def test_answer_cases_follow_query_distribution():
 
 
 def test_abstain_cases_are_valid_and_new():
-    from evaluation.common import EVALUATION_DIR, read_json
+    from evaluation.common import DEV_DATASET_PATH, read_json
 
     cases = read_json(builder.ABSTAIN_PATH)["cases"]
-    dev = {c["user_input"] for c in read_json(EVALUATION_DIR / "dev_dataset.json")["cases"]}
+    dev = {c["user_input"] for c in read_json(DEV_DATASET_PATH)["cases"]}
     assert len(cases) == 20 and not {c["user_input"] for c in cases} & dev
     assert all(c["expected_behavior"] == "abstain" for c in cases)
 

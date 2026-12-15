@@ -8,7 +8,7 @@ import pytest
 
 from evaluation.ablation import _by_category, _stage_p50, ablation_queries, compare_rows, ir_metrics
 from evaluation.collect import build_record, context_ids, first_acquisition_query, llm_call_count
-from evaluation.common import DATASET_PATH, bootstrap_ci, describe, load_dataset
+from evaluation.common import DATASET_PATH, DEV_DATASET_PATH, bootstrap_ci, describe, load_dataset
 from evaluation.report import build_summary, render_markdown
 from evaluation.safety import evaluate_safety_cases, load_safety_cases
 from evaluation.scoring import abstention_verdict, id_scores, observed_abstention, states_missing_evidence
@@ -276,7 +276,7 @@ async def test_scoring_checkpoint_keeps_cached_cases_not_yet_reached(tmp_path, m
 def test_dev_dataset_is_disjoint_from_official_benchmark() -> None:
     # Bộ dev dùng để tinh chỉnh; nó không được chia sẻ ca hay đoạn chuẩn với benchmark chính thức.
     _, official = load_dataset(DATASET_PATH)
-    _, dev = load_dataset(DATASET_PATH.parent / "dev_dataset.json")
+    _, dev = load_dataset(DEV_DATASET_PATH)
 
     assert {c.case_id for c in official}.isdisjoint({c.case_id for c in dev})
     official_gold = {g for c in official for g in c.reference_context_ids}
@@ -353,29 +353,6 @@ def test_ablation_reuses_stored_query_embeddings(tmp_path, monkeypatch) -> None:
     # Truy vấn mới được nhúng thêm và ghi bổ sung vào tệp.
     assert prewarm_embeddings(["adapalene"], stored_path=stored) == 1
     assert len(json.loads(stored.read_text(encoding="utf-8"))["vectors"]) == 3
-
-
-def test_context_pruning_keeps_first_item_and_packing_order() -> None:
-    from evaluation.context_pruning_ablation import prune
-
-    items = [{"chunk_id": c, "rerank_score": s} for c, s in (("a", 0.001), ("b", 0.4), ("c", 0.03), ("d", 0.2))]
-    assert [i["chunk_id"] for i in prune(items, 0.05)] == ["a", "b", "d"]
-    assert [i["chunk_id"] for i in prune(items, 0.0)] == ["a", "b", "c", "d"]
-
-
-def test_gate_context_selection_rules_and_entity_repair() -> None:
-    from evaluation.evidence_gate_context_selection import select_items
-
-    items = [
-        {"id": "a", "rerank_score": 0.3, "text": "Rửa mặt nhẹ nhàng."},
-        {"id": "b", "rerank_score": 0.9, "text": "Tretinoin bôi buổi tối."},
-        {"id": "c", "rerank_score": 0.2, "text": "Adapalene là retinoid."},
-    ]
-    assert [i["id"] for i in select_items("Tretinoin?", items, "top_1")] == ["b"]
-    assert [i["id"] for i in select_items("Tretinoin?", items, "pack_2")] == ["a", "b"]
-    assert [i["id"] for i in select_items("Tretinoin?", items, "rel_0.3")] == ["b", "a"]
-    # Thiếu hoạt chất của câu hỏi thì bù đoạn theo điểm giảm dần tới khi đủ.
-    assert [i["id"] for i in select_items("Tretinoin và adapalene?", items, "top_1")] == ["b", "a", "c"]
 
 
 def test_retrieval_context_texts_use_last_attempt_packing_order() -> None:

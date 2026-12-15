@@ -176,7 +176,7 @@ def main() -> None:
     parser.add_argument("--judge-model", default=None)
     parser.add_argument(
         "--dataset", type=Path, default=DATASET_PATH,
-        help="Bộ ca (mặc định benchmark chính thức; evaluation/dev_dataset.json để tinh chỉnh).",
+        help="Bộ ca (mặc định benchmark chính thức; evaluation/datasets/dev.json để tinh chỉnh).",
     )
     parser.add_argument(
         "--ablation-configs", default=None,

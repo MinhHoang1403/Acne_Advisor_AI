@@ -51,7 +51,7 @@ Bộ đánh giá trong [`evaluation/`](evaluation/README.md) đo hệ thống tr
 > [!NOTE]
 > Từ 15/12/2026 benchmark chính thức là **bộ đề mới**: 80 ca trả lời do `TestsetGenerator` của RAGAS sinh trên kho tri thức (đã lọc tự động và đọc duyệt từng ca), 20 ca từ chối viết mới. Đánh giá đầy đủ trên bộ đề này **chưa chạy**; số dưới đây là lần chạy 11/12/2026 trên bộ đề cũ (80 ca viết tay), không so trực tiếp được với lần chạy tới.
 
-Lần chạy gần nhất ([`evaluation/results/REPORT.md`](evaluation/results/REPORT.md), 11/12/2026, build `7f5511b8dda3979a5552`, bộ đề cũ):
+Lần chạy gần nhất ([báo cáo tại commit `d5a7984`](https://github.com/MinhHoang1403/Acne_Advisor_AI/blob/d5a7984/evaluation/results/REPORT.md), 11/12/2026, build `7f5511b8dda3979a5552`, bộ đề cũ):
 
 | Chỉ số | Giá trị [CI95] |
 | --- | :---: |
@@ -63,7 +63,7 @@ Lần chạy gần nhất ([`evaluation/results/REPORT.md`](evaluation/results/R
 | Từ chối đúng (20 ca) | 100% · 1 ca trả lời bị từ chối nhầm |
 | Luật an toàn, tập holdout | Recall 100% (38/38) · báo động nhầm 0% |
 
-Context Precision/Recall từ lần chạy này chấm trên gói đoạn ở tầng truy hồi, nên không so trực tiếp với các lần trước đó. Ngoài RAGAS, báo cáo còn có chỉ số truy hồi theo đoạn chuẩn (Recall@K, MRR, NDCG), ablation 3 cấu hình truy xuất, độ trễ và số lượt gọi LLM (2,22 lượt/ca). Bộ phát triển riêng [`evaluation/dev_dataset.json`](evaluation/dev_dataset.json) (110 ca, không chung đoạn chuẩn với bộ chính thức) dùng để tinh chỉnh, nên benchmark chính thức không bị dùng để chọn cấu hình.
+Context Precision/Recall từ lần chạy này chấm trên gói đoạn ở tầng truy hồi, nên không so trực tiếp với các lần trước đó. Ngoài RAGAS, báo cáo còn có chỉ số truy hồi theo đoạn chuẩn (Recall@K, MRR, NDCG), ablation 3 cấu hình truy xuất, độ trễ và số lượt gọi LLM (2,22 lượt/ca). Bộ phát triển riêng [`evaluation/datasets/dev.json`](evaluation/datasets/dev.json) (110 ca, không chung đoạn chuẩn với bộ chính thức) dùng để tinh chỉnh, nên benchmark chính thức không bị dùng để chọn cấu hình.
 
 ---
 
@@ -386,10 +386,9 @@ Chạy nhanh khi phát triển: `pytest -q` (bỏ test nặng đánh dấu `slow
 
 ```powershell
 .\.venv\Scripts\python.exe -m evaluation.run_all
-.\.venv\Scripts\python.exe -m evaluation.execute_notebook
 ```
 
-Lệnh đầu chạy toàn bộ: thu thập câu trả lời, chấm RAGAS, đo luật an toàn, ablation truy xuất và viết báo cáo. Lệnh sau chạy lại notebook báo cáo kèm biểu đồ. Tinh chỉnh trên bộ phát triển bằng `--dataset evaluation/dev_dataset.json`. Chi tiết: [evaluation/README.md](evaluation/README.md).
+Lệnh này chạy toàn bộ: thu thập câu trả lời, chấm RAGAS, đo luật an toàn, ablation truy xuất và viết báo cáo kèm biểu đồ vào `evaluation/results/`. Tinh chỉnh trên bộ phát triển bằng `--dataset evaluation/datasets/dev.json`. Chi tiết: [evaluation/README.md](evaluation/README.md).
 
 ---
 
@@ -412,7 +411,7 @@ acne-agent-system/
 │   ├── quality/          # Kiểm tra cấu trúc câu trả lời và nguồn trích dẫn
 │   ├── resilience/       # DeadlineBudget, timeout, retry có kiểm soát
 │   └── observability/    # Trace, fingerprint pipeline, Langfuse tùy chọn
-├── evaluation/           # Bộ đánh giá: dữ liệu, chấm điểm, an toàn, ablation, kết quả chính thức
+├── evaluation/           # Bộ đánh giá: datasets/ (bộ đề), mã chấm điểm, results/ (kết quả)
 ├── scripts/              # CLI build tri thức, khởi tạo DB, kiểm tra môi trường, launcher dev
 ├── tests/                # Pytest theo phân hệ
 ├── data/                 # Manifest nguồn, taxonomy, build manifest, nguồn phương pháp
