@@ -21,7 +21,8 @@ kết quả chạy; bộ đề được quản lý phiên bản bằng Git và g
 ```
 evaluation/
 ├── datasets/           # dữ liệu đề (đầu vào), đưa lên Git
-│   ├── benchmark.json        # bộ đề chính thức 100 ca
+│   ├── benchmark.json        # bộ đề chính thức 110 ca
+│   ├── multi_turn_cases.json # 10 ca hội thoại nhiều lượt viết tay (nguồn của benchmark.json)
 │   ├── abstain_cases.json    # 20 ca phải từ chối viết tay (nguồn của benchmark.json)
 │   ├── benchmark_review.json # ca RAGAS sinh bị loại khi đọc duyệt, kèm lý do
 │   ├── dev.json              # bộ phát triển 110 ca, tách rời bộ chính thức
@@ -34,7 +35,7 @@ evaluation/
 
 | File | Vai trò |
 | --- | --- |
-| `build_benchmark.py` | Dựng `benchmark.json`. Các bước: `generate` (RAGAS `TestsetGenerator` trên đồ thị tri thức dựng từ đoạn kho, mô hình sinh `z-ai/glm-5.3-flash` qua NVIDIA NIM), `validate` (kiểm tra tất định, và Faithfulness của đáp án chuẩn phải bằng 1), `assemble`. Kết quả trung gian ở `data/cache/benchmark/` (không đưa lên Git; chạy lại không tốn quota). |
+| `build_benchmark.py` | Dựng `benchmark.json`. Các bước: `generate` (RAGAS `TestsetGenerator` trên đồ thị tri thức dựng từ đoạn kho, mô hình sinh `z-ai/glm-5.3-flash` qua NVIDIA NIM), `validate` (kiểm tra tất định, và Faithfulness của đáp án chuẩn phải bằng 1), `validate-multi-turn` (cùng các kiểm tra cho ca nhiều lượt viết tay, chấm trên `standalone_question`), `assemble`. Kết quả trung gian ở `data/cache/benchmark/` (không đưa lên Git; chạy lại không tốn quota). |
 | `metric_prompts.py` | Dịch ví dụ few-shot của prompt Judge sang tiếng Việt bằng `prompt.adapt()` theo hướng dẫn RAGAS và lưu cố định. Mã băm tệp prompt nằm trong chữ ký chấm điểm. |
 | `run_all.py` | Điều phối 5 bước `safety, collect, score, ablation, report`. Tùy chọn: `--stages`, `--dataset`, `--limit`, `--cases`, `--no-judge`, `--results-dir`. |
 | `collect.py` | Chạy `run_clinical_agent` thật. Checkpoint theo fingerprint pipeline và mã `src/`; điều tiết 15 RPM của Gemini (tính cả lượt thử lại); dừng hẳn sau 3 ca lỗi hạ tầng liên tiếp. Chỉ nhận câu trả lời của model chính `GOOGLE_MODEL`: ca rơi sang model dự phòng (Gemini 3.1, Ollama) được thử lại và không lưu checkpoint, nên kết quả không trộn model; `summary.json` ghi `system_models`. |
@@ -47,8 +48,12 @@ evaluation/
 
 ### Bộ đề
 
-- **`benchmark.json`**: 100 ca tiếng Việt, ghim build `4ebb569e53c6117ca1b5`.
+- **`benchmark.json`**: 110 ca tiếng Việt, ghim build `4ebb569e53c6117ca1b5`.
   - 80 ca trả lời một lượt do RAGAS sinh; mỗi ca có `reference_context_ids` và `provenance`.
+  - 10 ca hội thoại nhiều lượt viết tay lấy từ `multi_turn_cases.json` (RAGAS `TestsetGenerator` chỉ sinh câu một lượt).
+    - Mỗi ca có một lượt hỏi đáp trước (`conversation_history`) và câu hỏi nối tiếp dùng đại từ hoặc tỉnh lược.
+    - Hệ thống nhận cả lịch sử; Judge chấm theo `standalone_question`.
+    - Đáp án chuẩn đạt Faithfulness 1 trên đoạn nguồn; đoạn nguồn không trùng đoạn chuẩn của bộ dev.
   - 20 ca phải từ chối lấy từ `abstain_cases.json`: 8 ca an toàn có mức độ, 6 ca thiếu bằng chứng (đã dò trên toàn kho), 6 ca ngoài phạm vi.
   - Không trùng câu hỏi với bộ cũ, không chung đoạn chuẩn với bộ dev. Bộ cũ (80 ca viết tay) còn trong lịch sử Git.
 - **`dev.json`**: 110 ca (seed `20261204`), chỉ dùng để tinh chỉnh và hiệu chỉnh, không dùng để báo cáo.

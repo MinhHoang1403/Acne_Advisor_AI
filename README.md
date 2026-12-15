@@ -46,10 +46,10 @@ Người dùng đặt câu hỏi tiếng Việt trên giao diện web. Hệ th�
 
 ## 2. Kết quả đánh giá
 
-Bộ đánh giá trong [`evaluation/`](evaluation/README.md) đo hệ thống trên **100 ca tiếng Việt** (80 ca cần trả lời, 20 ca phải từ chối) theo khung **RAGAS** (Es et al., 2024). Judge là `nvidia/nemotron-3.5-super-vl-120b-a12b` qua NVIDIA NIM, khác với LLM của hệ thống để tránh tự thiên vị; ví dụ trong prompt Judge đã được chuyển sang tiếng Việt. Mỗi chỉ số kèm khoảng tin cậy 95% (bootstrap 2.000 lần).
+Bộ đánh giá trong [`evaluation/`](evaluation/README.md) đo hệ thống trên **110 ca tiếng Việt** (80 ca trả lời một lượt, 10 ca hội thoại nhiều lượt, 20 ca phải từ chối) theo khung **RAGAS** (Es et al., 2024). Judge là `nvidia/nemotron-3.5-super-vl-120b-a12b` qua NVIDIA NIM, khác với LLM của hệ thống để tránh tự thiên vị; ví dụ trong prompt Judge đã được chuyển sang tiếng Việt. Mỗi chỉ số kèm khoảng tin cậy 95% (bootstrap 2.000 lần).
 
 > [!NOTE]
-> Từ 15/12/2026 benchmark chính thức là **bộ đề mới**: 80 ca trả lời do `TestsetGenerator` của RAGAS sinh trên kho tri thức (đã lọc tự động và đọc duyệt từng ca), 20 ca từ chối viết mới. Đánh giá đầy đủ trên bộ đề này **chưa chạy**; số dưới đây là lần chạy 11/12/2026 trên bộ đề cũ (80 ca viết tay), không so trực tiếp được với lần chạy tới.
+> Từ 15/12/2026 benchmark chính thức là **bộ đề mới**: 80 ca trả lời do `TestsetGenerator` của RAGAS sinh trên kho tri thức (đã lọc tự động và đọc duyệt từng ca), 10 ca hội thoại nhiều lượt và 20 ca từ chối viết tay. Đánh giá đầy đủ trên bộ đề này **chưa chạy**; số dưới đây là lần chạy 11/12/2026 trên bộ đề cũ (80 ca viết tay), không so trực tiếp được với lần chạy tới.
 
 Lần chạy gần nhất ([báo cáo tại commit `d5a7984`](https://github.com/MinhHoang1403/Acne_Advisor_AI/blob/d5a7984/evaluation/results/REPORT.md), 11/12/2026, build `7f5511b8dda3979a5552`, bộ đề cũ):
 

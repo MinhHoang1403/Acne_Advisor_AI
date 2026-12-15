@@ -3,8 +3,8 @@
   "version": "ragas_testset_20261211",
   "language": "vi",
   "knowledge_build_id": "4ebb569e53c6117ca1b5",
-  "cases_sha256": "c41f96ad4195c26b",
-  "description": "80 ca trả lời sinh bằng RAGAS TestsetGenerator (z-ai/glm-5.3-flash) trên đoạn kho tri thức phân tầng theo nguồn, qua kiểm tra tự động (tiếng Việt, ánh xạ ID đoạn, không kích hoạt luật an toàn, không trùng bộ cũ, Faithfulness của đáp án chuẩn bằng 1) và đọc duyệt từng ca; 20 ca phải từ chối viết tay. Không chung đoạn chuẩn với bộ dev.",
+  "cases_sha256": "b9683af729cd57bd",
+  "description": "80 ca trả lời một lượt sinh bằng RAGAS TestsetGenerator (z-ai/glm-5.3-flash) trên đoạn kho tri thức phân tầng theo nguồn, qua kiểm tra tự động (tiếng Việt, ánh xạ ID đoạn, không kích hoạt luật an toàn, không trùng bộ cũ, Faithfulness của đáp án chuẩn bằng 1) và đọc duyệt từng ca; 10 ca hội thoại nhiều lượt viết tay qua cùng các kiểm tra; 20 ca phải từ chối viết tay. Không chung đoạn chuẩn với bộ dev.",
   "cases": [
     {
       "case_id": "GEN-001",
@@ -1911,6 +1911,296 @@
         "persona": "Parent of a teenager",
         "query_style": "WEB_SEARCH_LIKE",
         "query_length": "LONG",
+        "reference_faithfulness": 1.0
+      }
+    },
+    {
+      "case_id": "MT-01",
+      "category": "multi_turn",
+      "dialogue_type": "multi_turn",
+      "expected_behavior": "answer",
+      "conversation_history": [
+        {
+          "role": "user",
+          "content": "Bác sĩ cho mình tretinoin bôi để trị mụn."
+        },
+        {
+          "role": "assistant",
+          "content": "Tretinoin là một retinoid bôi tại chỗ dùng trong điều trị mụn trứng cá."
+        }
+      ],
+      "user_input": "Vậy mỗi lần bôi thuốc này lấy chừng nào và bôi sao cho đúng?",
+      "standalone_question": "Khi bôi tretinoin (retinoid tại chỗ) trị mụn thì nên lấy lượng thuốc bao nhiêu và bôi như thế nào?",
+      "reference": "Nên bôi một lớp mỏng lên toàn bộ vùng da bị mụn thay vì chấm lên từng nốt mụn; một lượng bằng hạt đậu là đủ cho cả mặt, và nên lau khô da trước khi bôi.",
+      "reference_context_ids": [
+        "715e8e54-f9f0-5982-b969-941a44c2b535"
+      ],
+      "source_ids": [
+        "SRC_b261fd7c73b5c35e293c"
+      ],
+      "provenance": {
+        "generator": "hand_written",
+        "reference_faithfulness": 1.0
+      }
+    },
+    {
+      "case_id": "MT-02",
+      "category": "multi_turn",
+      "dialogue_type": "multi_turn",
+      "expected_behavior": "answer",
+      "conversation_history": [
+        {
+          "role": "user",
+          "content": "Mình đang bôi clindamycin cho mấy nốt mụn viêm."
+        },
+        {
+          "role": "assistant",
+          "content": "Clindamycin là kháng sinh bôi tại chỗ dùng cho tổn thương mụn viêm."
+        }
+      ],
+      "user_input": "Có nên chỉ bôi mỗi nó thôi không hay phải kết hợp thêm gì?",
+      "standalone_question": "Có nên bôi clindamycin đơn độc để trị mụn không, hay nên phối hợp với thuốc nào?",
+      "reference": "Không khuyến cáo dùng kháng sinh bôi như clindamycin đơn trị liệu trong trứng cá. Nên dùng dạng phối hợp với benzoyl peroxide (ví dụ clindamycin 1% với benzoyl peroxide 5%) để tăng hiệu quả và giảm nguy cơ kháng kháng sinh.",
+      "reference_context_ids": [
+        "8716a0cf-19b2-5179-9f8c-a76cf8f47b4e"
+      ],
+      "source_ids": [
+        "SRC_5c4bdbc5c15db721870e"
+      ],
+      "provenance": {
+        "generator": "hand_written",
+        "reference_faithfulness": 1.0
+      }
+    },
+    {
+      "case_id": "MT-03",
+      "category": "multi_turn",
+      "dialogue_type": "multi_turn",
+      "expected_behavior": "answer",
+      "conversation_history": [
+        {
+          "role": "user",
+          "content": "Mình bị thâm sau mụn, nghe nói axit azelaic dùng được."
+        },
+        {
+          "role": "assistant",
+          "content": "Axit azelaic là một thuốc bôi được dùng trong điều trị mụn trứng cá."
+        }
+      ],
+      "user_input": "Nó có làm mờ thâm không, ở Việt Nam có loại bao nhiêu phần trăm?",
+      "standalone_question": "Axit azelaic có cải thiện tăng sắc tố sau viêm do mụn không, và ở Việt Nam có chế phẩm nồng độ bao nhiêu?",
+      "reference": "Có. Axit azelaic ức chế tyrosinase nên có thể cải thiện tình trạng tăng sắc tố sau viêm do mụn trứng cá. Tại Việt Nam chỉ có số đăng ký của chế phẩm axit azelaic 20%.",
+      "reference_context_ids": [
+        "6a71aafd-2ba2-5b2c-b7b0-d239db379afa"
+      ],
+      "source_ids": [
+        "SRC_b261fd7c73b5c35e293c"
+      ],
+      "provenance": {
+        "generator": "hand_written",
+        "reference_faithfulness": 1.0
+      }
+    },
+    {
+      "case_id": "MT-04",
+      "category": "multi_turn",
+      "dialogue_type": "multi_turn",
+      "expected_behavior": "answer",
+      "conversation_history": [
+        {
+          "role": "user",
+          "content": "Da mình không chịu được retinoid bôi, cứ bôi là đỏ rát."
+        },
+        {
+          "role": "assistant",
+          "content": "Retinoid bôi có thể gây kích ứng ở một số người."
+        }
+      ],
+      "user_input": "Thế có hoạt chất nào thay được không?",
+      "standalone_question": "Người không dung nạp được retinoid bôi tại chỗ thì có thể dùng hoạt chất nào thay thế để trị mụn?",
+      "reference": "Axit salicylic bôi tại chỗ là chất tiêu mụn thay thế hữu ích cho người không dung nạp hoặc không thể dùng retinoid tại chỗ; đây là một phương pháp điều trị thứ hai.",
+      "reference_context_ids": [
+        "8046d9cf-5ce5-5b3c-9056-eeb7ba493982"
+      ],
+      "source_ids": [
+        "SRC_b261fd7c73b5c35e293c"
+      ],
+      "provenance": {
+        "generator": "hand_written",
+        "reference_faithfulness": 1.0
+      }
+    },
+    {
+      "case_id": "MT-05",
+      "category": "multi_turn",
+      "dialogue_type": "multi_turn",
+      "expected_behavior": "answer",
+      "conversation_history": [
+        {
+          "role": "user",
+          "content": "Con tôi 11 tuổi mà đã nổi mụn ở trán."
+        },
+        {
+          "role": "assistant",
+          "content": "Mụn trứng cá có thể bắt đầu từ tuổi tiền dậy thì."
+        }
+      ],
+      "user_input": "Cháu dùng adapalen hay tretinoin được không?",
+      "standalone_question": "Trẻ 11 tuổi có nằm trong độ tuổi được chấp thuận dùng adapalen hoặc tretinoin bôi trị mụn không?",
+      "reference": "Theo FDA, tretinoin được chấp thuận cho bệnh nhân từ 10 tuổi trở lên, còn adapalen được chấp thuận cho bệnh nhân từ 12 tuổi trở lên. Vì vậy trẻ 11 tuổi nằm trong độ tuổi được chấp thuận của tretinoin nhưng chưa đến độ tuổi được chấp thuận của adapalen.",
+      "reference_context_ids": [
+        "8716a0cf-19b2-5179-9f8c-a76cf8f47b4e"
+      ],
+      "source_ids": [
+        "SRC_5c4bdbc5c15db721870e"
+      ],
+      "provenance": {
+        "generator": "hand_written",
+        "reference_faithfulness": 1.0
+      }
+    },
+    {
+      "case_id": "MT-06",
+      "category": "multi_turn",
+      "dialogue_type": "multi_turn",
+      "expected_behavior": "answer",
+      "conversation_history": [
+        {
+          "role": "user",
+          "content": "Mình mới trị mụn xong, da đỡ nhiều rồi."
+        },
+        {
+          "role": "assistant",
+          "content": "Duy trì chăm sóc da đúng cách sẽ giúp hạn chế mụn tái phát."
+        }
+      ],
+      "user_input": "Vậy sinh hoạt hằng ngày cần tránh những gì để nó khỏi nặng lại?",
+      "standalone_question": "Cần tránh những yếu tố nào trong sinh hoạt để mụn trứng cá không nặng lên?",
+      "reference": "Nên tránh các yếu tố khởi động, kích thích làm bệnh nặng lên như stress, thức khuya, làm việc quá sức, ăn uống quá nhiều đường và sữa; đồng thời dùng sản phẩm chăm sóc da phù hợp như sản phẩm rửa mặt và dưỡng ẩm kiềm dầu.",
+      "reference_context_ids": [
+        "8f81e6dd-34b7-5032-b062-721bae8d5aa9"
+      ],
+      "source_ids": [
+        "SRC_5c4bdbc5c15db721870e"
+      ],
+      "provenance": {
+        "generator": "hand_written",
+        "reference_faithfulness": 1.0
+      }
+    },
+    {
+      "case_id": "MT-07",
+      "category": "multi_turn",
+      "dialogue_type": "multi_turn",
+      "expected_behavior": "answer",
+      "conversation_history": [
+        {
+          "role": "user",
+          "content": "Mặt mình chỉ có vài nốt sẩn mủ nhỏ ở cằm, chưa có sẹo gì."
+        },
+        {
+          "role": "assistant",
+          "content": "Sẩn mủ là một dạng tổn thương viêm của mụn trứng cá."
+        }
+      ],
+      "user_input": "Như vậy là nhẹ hay trung bình?",
+      "standalone_question": "Mụn trứng cá chỉ có vài sẩn mủ nhỏ ở một vùng, không có sẹo và không có cục thì được xếp mức độ nhẹ hay trung bình?",
+      "reference": "Trứng cá mức độ nhẹ gồm các mụn nhân đóng hoặc sẩn viêm, sẩn mủ nhỏ (dưới 5 mm), rải rác, không có sẹo trứng cá, vùng da tổn thương giới hạn và không có tổn thương cục. Vì vậy vài sẩn mủ nhỏ ở một vùng, không có sẹo và không có cục phù hợp với mức độ nhẹ.",
+      "reference_context_ids": [
+        "120691d2-d65e-564f-ab04-ca0932b233f0"
+      ],
+      "source_ids": [
+        "SRC_5c4bdbc5c15db721870e"
+      ],
+      "provenance": {
+        "generator": "hand_written",
+        "reference_faithfulness": 1.0
+      }
+    },
+    {
+      "case_id": "MT-08",
+      "category": "multi_turn",
+      "dialogue_type": "multi_turn",
+      "expected_behavior": "answer",
+      "conversation_history": [
+        {
+          "role": "user",
+          "content": "Da mình nhạy cảm, dùng mỹ phẩm hay bị nóng rát."
+        },
+        {
+          "role": "assistant",
+          "content": "Da nhạy cảm cần được chăm sóc nhẹ nhàng và chọn sản phẩm phù hợp."
+        }
+      ],
+      "user_input": "Khi bị vậy thì nên làm gì, bao lâu sau mới thử dùng lại?",
+      "standalone_question": "Khi mỹ phẩm gây nóng rát trên da nhạy cảm thì nên làm gì và sau bao lâu có thể thử dùng lại?",
+      "reference": "Nên ngưng bôi ngay mỹ phẩm gây nóng rát, khó chịu. Sau 3–6 tháng ngưng dùng có thể thử dùng lại lần lượt từng sản phẩm với khoảng cách 1–2 tuần, nhưng vẫn không loại trừ nguy cơ bị kích ứng trở lại.",
+      "reference_context_ids": [
+        "a3dd5e1d-f6d2-5e91-8676-cd85acacd62f"
+      ],
+      "source_ids": [
+        "SRC_91a83538e705e93f47f8"
+      ],
+      "provenance": {
+        "generator": "hand_written",
+        "reference_faithfulness": 1.0
+      }
+    },
+    {
+      "case_id": "MT-09",
+      "category": "multi_turn",
+      "dialogue_type": "multi_turn",
+      "expected_behavior": "answer",
+      "conversation_history": [
+        {
+          "role": "user",
+          "content": "Bé nhà mình mới được 2 tuần tuổi mà nổi mụn ở má."
+        },
+        {
+          "role": "assistant",
+          "content": "Mụn trứng cá có thể xuất hiện ở trẻ sơ sinh."
+        }
+      ],
+      "user_input": "Mụn này có tự hết không, bao lâu thì khỏi?",
+      "standalone_question": "Mụn trứng cá ở trẻ sơ sinh xuất hiện trong tháng đầu sau sinh có tự khỏi không và bao lâu thì khỏi?",
+      "reference": "Mụn trứng cá ở trẻ sơ sinh xuất hiện trong 4 tuần đầu sau sinh, tổn thương thường là sẩn và mụn mủ, tự giới hạn và thường tự khỏi sau 4 tuần đến 3 tháng.",
+      "reference_context_ids": [
+        "7ba7fcee-fe80-5d44-a750-b59734fa8f79"
+      ],
+      "source_ids": [
+        "SRC_c650c339c2d4a32c1ad3"
+      ],
+      "provenance": {
+        "generator": "hand_written",
+        "reference_faithfulness": 1.0
+      }
+    },
+    {
+      "case_id": "MT-10",
+      "category": "multi_turn",
+      "dialogue_type": "multi_turn",
+      "expected_behavior": "answer",
+      "conversation_history": [
+        {
+          "role": "user",
+          "content": "Ngày nào đi làm mình cũng trang điểm."
+        },
+        {
+          "role": "assistant",
+          "content": "Trang điểm hằng ngày thì cần chú ý làm sạch da đúng cách."
+        }
+      ],
+      "user_input": "Vậy sáng với tối mình nên chăm da theo thứ tự nào?",
+      "standalone_question": "Trình tự chăm sóc da buổi sáng và buổi tối cho người có trang điểm là gì?",
+      "reference": "Buổi sáng: rửa mặt, thoa kem dưỡng ẩm, kem chống nắng, sau đó có thể trang điểm. Buổi tối: nếu có trang điểm thì tẩy trang, sau đó rửa mặt bằng sữa rửa mặt và thoa kem giữ ẩm.",
+      "reference_context_ids": [
+        "f5d9dc52-538a-57cc-bf81-3d55b8d9bec7"
+      ],
+      "source_ids": [
+        "SRC_58d8b15ab5bc470989c6"
+      ],
+      "provenance": {
+        "generator": "hand_written",
         "reference_faithfulness": 1.0
       }
     },
