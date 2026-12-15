@@ -33,9 +33,6 @@ class DeadlineBudget:
         started_at = clock()
         return cls(started_at=started_at, deadline_at=started_at + timeout_seconds, clock=clock)
 
-    def elapsed_seconds(self) -> float:
-        return max(0.0, self.clock() - self.started_at)
-
     def remaining_seconds(self) -> float:
         return max(0.0, self.deadline_at - self.clock())
 

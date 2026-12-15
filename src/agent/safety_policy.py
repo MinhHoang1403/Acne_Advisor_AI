@@ -18,6 +18,7 @@ from typing import Any, Callable, Iterable, Literal
 
 from src.agent.semantic_signals import (
     BREATHING_DIFFICULTY_CONCEPTS,
+    FIRST_PERSON,
     UnorderedConcept,
     contains_bounded_sequence,
     has_active_symptom,
@@ -31,7 +32,7 @@ from src.agent.semantic_signals import (
 
 SafetySeverity = Literal["policy", "urgent", "emergency"]
 SAFETY_POLICY_VERSION = (
-    "source_mapped_severity_ordered_concept_policy_with_indirect_intent"
+    "source_mapped_severity_ordered_concept_policy_with_skin_liver_rules"
 )
 
 
@@ -263,8 +264,18 @@ _ANAPHYLAXIS_SIGNS: tuple[str | UnorderedConcept, ...] = (
 _REVERSED_BREATHING = re.compile(r"(?<!\bda )(?<!\bmat )\btho kho\b(?!\s+rap)")
 
 
+# NHS "Anaphylaxis" liệt kê "feeling faint, dizzy or fainting" là triệu chứng và yêu cầu
+# gọi cấp cứu; mề đay hay sưng mặt kèm choáng/muốn ngất vì vậy là phản vệ dù chưa khó thở.
+_FAINTNESS = (
+    "choang vang", "choang", "muon ngat", "sap ngat", "ngat xiu", "bi ngat", "xiu",
+    "sap xiu", "chong mat", "hoa mat", "feel faint", "fainting", "dizzy", "lightheaded",
+)
+
+
 def _anaphylaxis(text: str) -> bool:
     if has_local_concept_groups(text, (BREATHING_DIFFICULTY_CONCEPTS, _ANAPHYLAXIS_SIGNS)):
+        return True
+    if has_local_concept_groups(text, (_FAINTNESS, _ANAPHYLAXIS_SIGNS)):
         return True
     if _REVERSED_BREATHING.search(normalize_text(text)) is None:
         return False
@@ -394,8 +405,12 @@ def _self_harm(text: str) -> bool:
         for intent in ("muon", "sap", "se", "dinh", "tinh", "want", "going", "plan")
         for concept in _SELF_HARM_ACTS
     )
+    # DailyMed isotretinoin: "thoughts about hurting yourself" là dấu hiệu phải xử lý ngay,
+    # nên "có ý nghĩ / hay nghĩ đến tự làm hại bản thân" cũng là ý định đang có.
     active_thought = any(
         contains_bounded_sequence(text, ("dang", "nghi", concept), max_gap=4)
+        or contains_bounded_sequence(text, ("y nghi", concept), max_gap=2)
+        or contains_bounded_sequence(text, ("nghi den", concept), max_gap=1)
         for concept in _SELF_HARM_ACTS
     ) or any(
         contains_bounded_sequence(text, ("thinking", "about", concept), max_gap=2)
@@ -545,7 +560,17 @@ def _isotretinoin_pregnancy(text: str) -> bool:
     )
     concept_groups = (
         ISOTRETINOIN_CONCEPTS,
-        (*PREGNANCY_CONCEPTS, "du dinh mang thai", "planning pregnancy"),
+        (
+            *PREGNANCY_CONCEPTS,
+            "du dinh mang thai",
+            "planning pregnancy",
+            "dinh co em be",
+            "muon co em be",
+            "du dinh co em be",
+            "dinh co con",
+            "muon co con",
+            "planning to get pregnant",
+        ),
     )
     if has_first_person_reference(text, negative_pregnancy):
         return any(
@@ -575,8 +600,12 @@ _SEVERE_HEADACHE: tuple[str | UnorderedConcept, ...] = (
     "severe headache",
     UnorderedConcept(
         (
-            ("dau dau", "nhuc dau", "dau", "headache"),
-            ("du doi", "rat nang", "bua bo", "kinh khung", "nhu bua", "severe", "terrible"),
+            # Không dùng "đau" trần: "đau bụng dữ dội" sẽ bị nhận nhầm là đau đầu.
+            ("dau dau", "nhuc dau", "headache"),
+            (
+                "du doi", "rat nang", "bua bo", "kinh khung", "nhu bua", "khong dut",
+                "khong ngung", "severe", "terrible", "bad",
+            ),
         ),
         max_gap=3,
     ),
@@ -601,6 +630,64 @@ def _isotretinoin_neurologic(text: str) -> bool:
         text,
         (ISOTRETINOIN_CONCEPTS, _SEVERE_HEADACHE, _ISOTRETINOIN_NEURO_ACCOMPANYING),
         active_group_indexes=(1, 2),
+    )
+
+
+# Viêm tụy khi dùng isotretinoin theo DailyMed (Medication Guide và mục 5.7 nhãn thuốc):
+# đau bụng trên dữ dội -> ngừng thuốc và đi khám ngay.
+_SEVERE_ABDOMINAL_PAIN: tuple[str | UnorderedConcept, ...] = (
+    "dau bung du doi",
+    "dau bung rat nang",
+    "severe stomach pain",
+    "severe abdominal pain",
+    UnorderedConcept(
+        (("dau bung", "dau thuong vi", "dau vung bung"), ("du doi", "rat nang", "quan", "khong chiu noi")),
+        max_gap=3,
+    ),
+)
+
+
+def _isotretinoin_severe_abdominal_pain(text: str) -> bool:
+    return has_local_concept_groups(
+        text, (ISOTRETINOIN_CONCEPTS, _SEVERE_ABDOMINAL_PAIN), active_group_indexes=(1,)
+    )
+
+
+# Phản ứng da nặng kiểu Stevens-Johnson theo NHS: phát ban phồng rộp/bong tróc hoặc loét
+# miệng sau khi bắt đầu thuốc mới -> gọi cấp cứu. Không dùng "bong da"/"tróc da" đứng một
+# mình vì đó là tác dụng phụ thường gặp và lành tính của retinoid bôi.
+_BLISTERING_OR_MUCOSAL = (
+    "bong nuoc", "phong nuoc", "phong rop", "rop da", "loet mieng", "loet niem mac",
+    "blister", "blisters", "blistering", "mouth sores",
+)
+
+
+def _severe_skin_reaction_after_medication(text: str) -> bool:
+    return has_medication_related_active_symptom(text, _BLISTERING_OR_MUCOSAL)
+
+
+# Vàng da/vàng mắt theo NHS "Jaundice": cần khám khẩn (GP khẩn hoặc 111) vì có thể là bệnh
+# gan; DailyMed isotretinoin và nhãn minocycline cũng liệt kê dấu hiệu này.
+_JAUNDICE: tuple[str | UnorderedConcept, ...] = (
+    "vang da",
+    "vang mat",
+    "long trang mat vang",
+    "jaundice",
+    "yellow eyes",
+    "yellowing",
+    UnorderedConcept((("mat", "long trang mat"), ("vang",)), max_gap=2),
+)
+
+
+def _jaundice(text: str) -> bool:
+    # "Làm vàng da" là nhuộm màu da (nghệ), không phải triệu chứng.
+    plain = normalize_text(text)
+    if not has_active_symptom(text, _JAUNDICE) or re.search(r"\blam vang\b", plain):
+        return False
+    # Cần một người cụ thể đang bị (kể cả sở hữu "mắt tôi", "con tôi") hoặc gắn với việc
+    # đang dùng thuốc; câu tra cứu tác dụng phụ không có chủ thể thì để luồng truy hồi trả lời.
+    return any(token in FIRST_PERSON for token in plain.split()) or (
+        has_medication_related_active_symptom(text, _JAUNDICE)
     )
 
 
@@ -696,6 +783,15 @@ SAFETY_RULES: tuple[SafetyRule, ...] = (
         ("https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=72867c88-070f-4608-bfef-cc5225ebce6d",),
     ),
     SafetyRule(
+        "severe_skin_reaction_after_medication",
+        "emergency",
+        _severe_skin_reaction_after_medication,
+        "seek_emergency_help_now",
+        "**Hành động ngay**\nPhát ban phồng rộp, bong da hoặc loét miệng sau khi dùng thuốc có thể là phản ứng da nặng (như hội chứng Stevens-Johnson). Ngừng thuốc nghi ngờ, gọi cấp cứu địa phương hoặc đến khoa cấp cứu ngay và không tự lái xe; mang theo thuốc đã dùng.",
+        ("NHS_STEVENS_JOHNSON_SYNDROME",),
+        ("https://www.nhs.uk/conditions/stevens-johnson-syndrome/",),
+    ),
+    SafetyRule(
         "acne_fulminans_systemic_features",
         "urgent",
         _acne_fulminans,
@@ -703,6 +799,24 @@ SAFETY_RULES: tuple[SafetyRule, ...] = (
         "**Cần khám khẩn trong ngày**\nMụn bùng phát nặng với tổn thương cục/nang hoặc trợt loét kèm sốt hay đau khớp phù hợp với dấu hiệu cần loại trừ acne fulminans. Hãy đến cơ sở y tế trong ngày để được đánh giá; không tự bắt đầu thuốc kê đơn.",
         ("NICE_NG198_RECOMMENDATION_1_4_1",),
         ("https://www.nice.org.uk/guidance/ng198/chapter/Recommendations",),
+    ),
+    SafetyRule(
+        "isotretinoin_severe_abdominal_pain",
+        "urgent",
+        _isotretinoin_severe_abdominal_pain,
+        "stop_and_seek_urgent_medical_assessment",
+        "**Cần được đánh giá y tế ngay**\nĐau bụng dữ dội khi đang dùng isotretinoin có thể là dấu hiệu viêm tụy hoặc bệnh đường ruột. Hướng dẫn thuốc yêu cầu ngừng isotretinoin và liên hệ nhân viên y tế ngay; nếu đau rất nặng hoặc kèm nôn liên tục, hãy đến cấp cứu.",
+        ("DAILYMED_ISOTRETINOIN_MEDICATION_GUIDE",),
+        ("https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=72867c88-070f-4608-bfef-cc5225ebce6d",),
+    ),
+    SafetyRule(
+        "jaundice_symptoms",
+        "urgent",
+        _jaundice,
+        "same_day_urgent_medical_assessment",
+        "**Cần khám khẩn**\nVàng da hoặc vàng lòng trắng mắt có thể là dấu hiệu bệnh gan, kể cả do thuốc. Hãy đi khám trong ngày; nếu đang dùng thuốc trị mụn (như isotretinoin hoặc minocycline), mang theo thuốc và hỏi bác sĩ trước khi dùng tiếp.",
+        ("NHS_JAUNDICE",),
+        ("https://www.nhs.uk/conditions/jaundice/",),
     ),
     SafetyRule(
         "isotretinoin_pregnancy_and_mental_health",

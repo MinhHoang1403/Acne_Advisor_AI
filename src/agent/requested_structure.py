@@ -18,16 +18,6 @@ class RequestedStructure:
     exact_item_count: int | None = None
     style_constraints: tuple[str, ...] = ()
 
-    @property
-    def has_constraints(self) -> bool:
-        return bool(
-            self.wants_table
-            or self.required_columns
-            or self.exact_column_count
-            or self.exact_item_count
-            or self.style_constraints
-        )
-
 
 BaseResponseProfile = Literal["routine", "comparison"]
 

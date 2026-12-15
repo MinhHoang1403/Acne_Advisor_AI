@@ -75,13 +75,6 @@ body {
   color: #1f2937;
 }
 
-.sidebar-subtitle {
-  font-size: 11px;
-  color: #6b7280;
-  margin-top: 5px;
-  line-height: 1.35;
-}
-
 .sidebar-new-chat {
   padding: 10px 12px 8px;
   width: 280px;
@@ -391,43 +384,6 @@ body {
   border-bottom: 1px solid #f3f4f6;
 }
 
-.sidebar-toggle-btn {
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  margin-left: -6px;
-  margin-right: 12px;
-  border-radius: 6px;
-  border: none;
-  background: none;
-  color: #6b7280;
-  cursor: pointer;
-  transition: background-color 0.15s;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.sidebar-toggle-btn:hover {
-  background-color: #f3f4f6;
-}
-
-.chat-header-title {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-width: 0;
-}
-
-.chat-header-title h1 {
-  font-size: 15px;
-  font-weight: 600;
-  color: #1f2937;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 /* Scrollable message area */
 .chat-scroll-area {
   flex: 1;
@@ -452,11 +408,6 @@ body {
   gap: 12px;
 }
 
-.chat-avatar-wrapper {
-  flex-shrink: 0;
-  margin-top: 2px;
-}
-
 .chat-avatar {
   width: 32px;
   height: 32px;
@@ -466,12 +417,6 @@ body {
   justify-content: center;
   font-weight: 600;
   font-size: 14px;
-}
-
-.chat-avatar-user {
-  background-color: #f3f4f6;
-  border: 1px solid #e5e7eb;
-  color: #4b5563;
 }
 
 .chat-message-content {
@@ -592,15 +537,6 @@ body {
 }
 
 /* Metadata row */
-.chat-meta-row {
-  margin-top: 2px;
-  font-size: 11px;
-  color: #9ca3af;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 12px;
-  line-height: 1.45;
-}
 
 .chat-meta-label {
   font-weight: 500;
@@ -710,13 +646,6 @@ body {
   background-color: #374151;
 }
 
-.chat-input-disclaimer {
-  text-align: center;
-  margin-top: 8px;
-  font-size: 11px;
-  color: #9ca3af;
-}
-
 /* ── Empty State ────────────────────────────────────────── */
 .empty-state {
   height: 100%;
@@ -798,9 +727,6 @@ body {
 }
 
 /* ── Loading ────────────────────────────────────────────── */
-.loading-pulse {
-  animation: pulse 1.5s ease-in-out infinite;
-}
 
 .loading-dots-wrapper {
   display: flex;
@@ -1021,31 +947,10 @@ summary:focus-visible {
   gap: 12px;
 }
 
-.sidebar-brand-mark {
-  width: 34px;
-  height: 34px;
-  border-radius: 11px;
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  color: #ffffff;
-  background: linear-gradient(135deg, var(--accent), #2f855a);
-  font-size: 15px;
-  font-weight: 600;
-  box-shadow: var(--shadow-tiny);
-}
-
 .sidebar-title {
   font-size: 16px;
   letter-spacing: 0;
   color: #18212b;
-}
-
-.sidebar-subtitle {
-  max-width: 210px;
-  color: #717d8a;
-  font-size: 11px;
-  line-height: 1.45;
 }
 
 .sidebar-new-chat {
@@ -1090,8 +995,7 @@ summary:focus-visible {
 }
 
 .sidebar-history-menu-btn,
-.session-menu-btn,
-.sidebar-toggle-btn {
+.session-menu-btn {
   border-radius: 10px;
 }
 
@@ -1160,52 +1064,6 @@ summary:focus-visible {
   border-bottom: 1px solid rgba(227, 231, 228, 0.82);
 }
 
-.sidebar-toggle-btn {
-  color: #536171;
-}
-
-.sidebar-toggle-btn:hover {
-  color: var(--accent-strong);
-  background: rgba(15, 118, 110, 0.08);
-}
-
-.chat-header-title h1 {
-  color: #1d2939;
-  font-size: 14px;
-  font-weight: 650;
-}
-
-.chat-status-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 30px;
-  padding: 0 11px;
-  border: 1px solid var(--border-subtle);
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.74);
-  color: #5f6c7b;
-  font-size: 12px;
-  white-space: nowrap;
-}
-
-.chat-status-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 999px;
-  background: #12b76a;
-}
-
-.chat-status-pill-degraded .chat-status-dot,
-.chat-status-pill-checking .chat-status-dot,
-.chat-status-pill-recovering .chat-status-dot {
-  background: #f79009;
-}
-
-.chat-status-pill-disconnected .chat-status-dot {
-  background: #f04438;
-}
-
 .chat-scroll-area {
   padding: 0 18px;
 }
@@ -1234,10 +1092,6 @@ summary:focus-visible {
 .chat-message-user .chat-message-content {
   display: flex;
   justify-content: flex-end;
-}
-
-.chat-message-user .chat-avatar-wrapper {
-  display: none;
 }
 
 .chat-avatar {
@@ -1317,12 +1171,6 @@ summary:focus-visible {
 .chat-message-extras {
   max-width: 760px;
   gap: 7px;
-}
-
-.chat-meta-row {
-  margin-top: 4px;
-  color: #7b8794;
-  gap: 7px 12px;
 }
 
 .chat-meta-sources {
@@ -1419,10 +1267,6 @@ summary:focus-visible {
   background: var(--accent-strong);
 }
 
-.chat-input-disclaimer {
-  color: #8a94a3;
-}
-
 .empty-state {
   max-width: 760px;
   padding: 42px 24px 166px;
@@ -1513,25 +1357,12 @@ summary:focus-visible {
     padding: 0 14px;
   }
 
-  .chat-status-pill span:last-child {
-    display: none;
-  }
-
-  .chat-status-pill {
-    min-width: 30px;
-    padding: 0 10px;
-  }
-
   .chat-scroll-area {
     padding: 0 12px;
   }
 
   .chat-message-inner {
     gap: 10px;
-  }
-
-  .chat-avatar-wrapper {
-    display: none;
   }
 
   .chat-user-text {
@@ -1612,23 +1443,14 @@ summary:focus-visible {
   border-right-color: var(--border-subtle);
 }
 
-.sidebar-brand-mark {
-  background: #111827;
-  box-shadow: none;
-}
-
 .sidebar-title,
-.chat-header-title h1,
 .empty-state-title,
 .chat-heading,
 .suggestion-btn-title {
   color: #111827;
 }
 
-.sidebar-subtitle,
 .sidebar-history-label,
-.chat-meta-row,
-.chat-input-disclaimer,
 .empty-state-description,
 .suggestion-btn-text {
   color: var(--text-muted);
@@ -1646,8 +1468,7 @@ summary:focus-visible {
   color: #111827;
 }
 
-.new-chat-btn svg,
-.sidebar-toggle-btn:hover {
+.new-chat-btn svg {
   color: #111827;
 }
 
@@ -1670,16 +1491,10 @@ summary:focus-visible {
   border-bottom-color: var(--border-subtle);
 }
 
-.chat-status-pill,
 .chat-meta-info > span {
   background: #ffffff;
   border-color: var(--border-subtle);
   color: var(--text-muted);
-}
-
-.chat-avatar-wrapper,
-.chat-message-assistant .chat-avatar-wrapper {
-  display: none;
 }
 
 .chat-message-inner {
@@ -1951,11 +1766,6 @@ summary:focus-visible {
 .sidebar-brand-row {
   min-height: 36px;
   gap: 10px;
-}
-
-.sidebar-brand-mark,
-.sidebar-subtitle {
-  display: none;
 }
 
 .sidebar-title {

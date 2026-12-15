@@ -218,7 +218,7 @@ test('main top header is removed and stable status lives in the top-right badge'
   assert.match(layoutStyles, /\.sidebar-inline-toggle-btn/);
   assert.match(layoutStyles, /\.sidebar-title\s*{[^}]*font-size: 20px;[^}]*font-weight: 650;/s);
   assert.match(styles, /\.sidebar-reopen-btn/);
-  assert.match(styles, /\.sidebar-brand-mark,[\s\S]*?display: none;/);
+  assert.doesNotMatch(styles, /sidebar-brand-mark/);
   // Ô báo trong sidebar chỉ dành cho lúc mất kết nối; "kết nối hạn chế" chỉ hiện ở nút trạng thái.
   assert.match(sidebar, /showConnectionBanner = connectionState === 'disconnected'/);
   assert.doesNotMatch(styles, /sidebar-offline-banner-(checking|recovering|degraded)/);

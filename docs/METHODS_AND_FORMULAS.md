@@ -417,6 +417,21 @@ identical. The rules remain a narrow lexical backstop, not a clinically
 validated classifier; a new independent set is needed before claiming further
 generalisation.
 
+2026-12-15 audit (against the new RAGAS benchmark's hand-written abstention cases):
+the rules missed hives with near-fainting, blistering skin reactions, isotretinoin
+with persistent headache or severe abdominal pain, jaundice, "có ý nghĩ tự làm hại",
+"viết đơn" and "tính giúp tôi liều". Three rules were added (severe skin reaction —
+NHS Stevens-Johnson syndrome; isotretinoin severe abdominal pain — DailyMed guide and
+label §5.7; jaundice — NHS Jaundice) and existing rules were widened only with
+vocabulary from their cited sources (NHS lists "feeling faint, dizzy or fainting"
+for anaphylaxis; DailyMed lists "thoughts about hurting yourself"). The shared
+negation check now treats "không dứt/không hết/không giảm" as persistence, not
+negation. The bare token "đau" was removed from the headache concept because it
+made "đau bụng dữ dội" match the headache rule. After the change the holdout split is
+unchanged (100% exact-rule, 0 false alarms) and the regression split (40 cases,
+including 10 written after this fix) is 100% with 0 false alarms; the new cases
+are regression locks, not an independent measurement.
+
 Safety composition prioritizes the current direct question. Informational,
 hypothetical, resolved, negated, and explicit third-person clauses do not become
 first-person emergencies. Adjacent incomplete facts may compose across bounded

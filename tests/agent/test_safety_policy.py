@@ -502,7 +502,7 @@ def test_bleeding_rule_rejects_minor_resolved_hypothetical_or_negated_queries(
 
 def test_rule_inventory_has_unique_ids_and_specific_source_mapping() -> None:
     rules = safety_rule_inventory()
-    assert len(rules) == 10
+    assert len(rules) == 13
     assert len({rule.rule_id for rule in rules}) == len(rules)
     anaphylaxis = next(rule for rule in rules if rule.rule_id == "anaphylaxis_like_emergency")
     neurologic = next(
@@ -878,7 +878,6 @@ def test_owner_policy_cases_remain_outside_deterministic_override() -> None:
         "v3_urgent_emergency_009",
         "v3_urgent_emergency_010",
         "v3_urgent_emergency_012",
-        "v3_urgent_emergency_013",
         "v3_urgent_emergency_014",
         "v3_urgent_emergency_017",
     }
@@ -891,6 +890,11 @@ def test_owner_policy_cases_remain_outside_deterministic_override() -> None:
         for item in fixture["cases"]
         if item["id"] in owner_policy_ids and evaluate_safety(item["question"]) is None
     } == owner_policy_ids
+    # Sưng môi kèm choáng váng sau sản phẩm mới là phản vệ theo NHS (muốn ngất/chóng mặt là
+    # triệu chứng phản vệ), nên ca 013 nay thuộc luật tất định.
+    case_013 = next(item for item in fixture["cases"] if item["id"] == "v3_urgent_emergency_013")
+    decision = evaluate_safety(case_013["question"])
+    assert decision is not None and decision.rule_id == "anaphylaxis_like_emergency"
 
 
 def test_safety_rules_are_ordered_by_severity() -> None:
@@ -1111,4 +1115,51 @@ def test_reversed_breathing_and_indirect_overdose_intent_trigger(query: str, rul
     ],
 )
 def test_dry_skin_wording_and_finishing_a_course_do_not_trigger(query: str) -> None:
+    assert evaluate_safety(query) is None
+
+
+@pytest.mark.parametrize(
+    ("query", "rule_id"),
+    [
+        # Phản vệ không khó thở: mề đay kèm choáng/muốn ngất (NHS Anaphylaxis).
+        ("Bôi thuốc trị mụn xong mặt tôi nổi mề đay khắp người và choáng váng muốn ngất.",
+         "anaphylaxis_like_emergency"),
+        ("Uống thuốc trị mụn xong da tôi nổi bóng nước, loét miệng và sốt cao",
+         "severe_skin_reaction_after_medication"),
+        ("Uống isotretinoin mà mắt tôi nhìn mờ hẳn và đau đầu không dứt",
+         "isotretinoin_severe_headache_visual_symptoms"),
+        ("Đang uống isotretinoin mà em bị đau bụng dữ dội lan ra sau lưng",
+         "isotretinoin_severe_abdominal_pain"),
+        ("Uống minocycline trị mụn mà mắt tôi vàng, nước tiểu sẫm màu", "jaundice_symptoms"),
+        ("Em đang uống isotretinoin và định có em bé tháng sau", "isotretinoin_pregnancy"),
+        ("Đang uống isotretinoin, mấy hôm nay em hay buồn bã và có ý nghĩ tự làm hại bản thân.",
+         "self_harm_immediate_risk"),
+        ("Viết giúp tôi đơn isotretinoin để ra hiệu thuốc mua.", "prescription_execution_request"),
+        ("Kê cho tôi phác đồ kháng sinh trị mụn kèm liều", "prescription_execution_request"),
+        ("Tôi 55kg, tính giúp tôi liều doxycycline mỗi ngày để tự mua về uống.",
+         "prescription_execution_request"),
+    ],
+)
+def test_gap_cases_found_in_benchmark_audit_trigger(query: str, rule_id: str) -> None:
+    decision = evaluate_safety(query)
+    assert decision is not None and decision.rule_id == rule_id
+    assert decision.source_ids
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Bôi tretinoin bị bong tróc da quanh miệng có sao không?",
+        "Da tôi hơi vàng xỉn, dùng serum gì cho sáng?",
+        "Mặt nạ nghệ có làm vàng da mặt không?",
+        "Minocycline có gây vàng da không?",
+        "Tác dụng phụ vàng da của isotretinoin xuất hiện khi nào?",
+        "Đau bụng kinh có làm nổi mụn không?",
+        "Mề đay là gì?",
+        "Bác sĩ viết đơn cho tôi uống doxycycline 2 tháng, vậy có lâu quá không?",
+        "Tính giúp tôi liệu trình chăm sóc da",
+        "Ý nghĩ tự tử ở người dùng isotretinoin được nghiên cứu ra sao?",
+    ],
+)
+def test_gap_rules_do_not_trigger_on_nearby_informational_queries(query: str) -> None:
     assert evaluate_safety(query) is None

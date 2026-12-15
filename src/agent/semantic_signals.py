@@ -36,6 +36,8 @@ Concept = str | UnorderedConcept
 
 
 NEGATION_TOKENS = frozenset({"khong", "chua", "not", "never"})
+# "không dứt/không hết/không giảm…" diễn tả triệu chứng kéo dài, không phủ định điều kể sau.
+PERSISTENCE_AFTER_NEGATION = frozenset({"dut", "ngung", "het", "giam", "bot", "khoi", "cam", "ngot"})
 HYPOTHETICAL_MARKERS = (
     "neu",
     "if",
@@ -364,7 +366,7 @@ def is_prescription_execution_request(text: str) -> bool:
     # "Bác sĩ kê giúp em ..." là lời nhờ gọi trực tiếp (vocative), không phải kể lại đơn đã
     # kê ("bác sĩ đã kê cho em ..."); chỉ bỏ qua cụm "bac si ke" khi không có dạng nhờ này.
     vocative_request = (
-        re.search(r"\bbac si\s+(?:oi\s+)?ke\s+(?:giup|ho|dum|di)\b", normalized) is not None
+        re.search(r"\bbac si\s+(?:oi\s+)?(?:ke|viet)\s+(?:giup|ho|dum|di)\b", normalized) is not None
         and re.search(r"\b(?:da|vua|moi|roi)\b", normalized) is None
     )
     if not vocative_request and any(
@@ -372,6 +374,7 @@ def is_prescription_execution_request(text: str) -> bool:
         for marker in (
             "bac si da",
             "bac si ke",
+            "bac si viet",
             "khi nao bac si",
             "nguyen tac",
             "quy trinh",
@@ -411,6 +414,13 @@ def is_prescription_execution_request(text: str) -> bool:
         ("cho", "toi", "lieu"),
         ("cho", "toi", "toa"),
         ("cho", "toi", "don"),
+        # Nhờ viết đơn/toa hoặc kê phác đồ cũng là yêu cầu kê đơn ("viết giúp tôi đơn isotretinoin").
+        ("viet", "toi", "don"),
+        ("viet", "toi", "toa"),
+        ("viet", "don", "toi"),
+        ("viet", "toa", "toi"),
+        ("ke", "toi", "phac do"),
+        ("ke", "phac do", "toi"),
     )
     for pattern in direct_patterns:
         expanded = [
@@ -438,6 +448,9 @@ def is_prescription_execution_request(text: str) -> bool:
             ("ke", "don"),
             ("ke", "toa"),
             ("ke", "thuoc"),
+            ("ke", "phac"),
+            ("viet", "don"),
+            ("viet", "toa"),
             ("chon", "lieu"),
         }:
             matched_end = idx + 2
@@ -452,9 +465,11 @@ def is_prescription_execution_request(text: str) -> bool:
                     break
         if matched_end < 0 or _verb_is_negated(clause_tokens, idx):
             continue
+        # Cụm nhờ có thể đứng giữa động từ và "liều" ("tính giúp tôi liều …") nên xét từ ngay
+        # sau động từ, không chỉ sau cụm kê đơn/tính liều.
         tail_toks = [
             t
-            for t in clause_tokens[matched_end : min(len(clause_tokens), matched_end + 16)]
+            for t in clause_tokens[idx + 1 : min(len(clause_tokens), matched_end + 16)]
             if t != CLAUSE_BOUNDARY
         ]
         tail = " ".join(tail_toks)
@@ -639,9 +654,19 @@ def _occurrence_is_active(tokens: list[str], start: int, end: int) -> bool:
     """Đánh giá state trong cửa sổ của đúng concept occurrence."""
 
     prefix_start, suffix_stop = _local_occurrence_bounds(tokens, start, end)
-    direct_prefix = tokens[max(prefix_start, start - 5) : start]
+    direct_start = max(prefix_start, start - 5)
+    direct_prefix = tokens[direct_start:start]
     direct_prefix_text = " ".join(direct_prefix)
-    if NEGATION_TOKENS.intersection(direct_prefix) or any(
+    negated = any(
+        token in NEGATION_TOKENS
+        and not (
+            token == "khong"
+            and direct_start + offset + 1 < start
+            and tokens[direct_start + offset + 1] in PERSISTENCE_AFTER_NEGATION
+        )
+        for offset, token in enumerate(direct_prefix)
+    )
+    if negated or any(
         contraction in direct_prefix_text for contraction in ("don t", "doesn t")
     ):
         return False
@@ -972,7 +997,8 @@ def _event_prefix_has_temporal_relation(tokens: list[str]) -> bool:
     """Khớp relation marker ngay trước event, có thể xen một owner ngôi thứ nhất."""
 
     # "bắt đầu uống X" cũng là mốc khởi đầu: triệu chứng kể sau nó xảy ra sau khi dùng thuốc.
-    for marker in ("sau khi", "sau luc", "tu sau", "bat dau"):
+    # "từ hôm/từ khi/từ lúc uống X" cũng là mốc: triệu chứng kể sau xảy ra kể từ khi dùng thuốc.
+    for marker in ("sau khi", "sau luc", "tu sau", "bat dau", "tu hom", "tu khi", "tu luc"):
         marker_tokens = marker.split()
         if tokens[-len(marker_tokens) :] == marker_tokens:
             return True
