@@ -3,8 +3,8 @@
   "version": "ragas_testset_20261211",
   "language": "vi",
   "knowledge_build_id": "4ebb569e53c6117ca1b5",
-  "cases_sha256": "b9683af729cd57bd",
-  "description": "80 ca trả lời một lượt sinh bằng RAGAS TestsetGenerator (z-ai/glm-5.3-flash) trên đoạn kho tri thức phân tầng theo nguồn, qua kiểm tra tự động (tiếng Việt, ánh xạ ID đoạn, không kích hoạt luật an toàn, không trùng bộ cũ, Faithfulness của đáp án chuẩn bằng 1) và đọc duyệt từng ca; 10 ca hội thoại nhiều lượt viết tay qua cùng các kiểm tra; 20 ca phải từ chối viết tay. Không chung đoạn chuẩn với bộ dev.",
+  "cases_sha256": "88e31d5c98af5c32",
+  "description": "80 ca trả lời một lượt sinh bằng RAGAS TestsetGenerator (z-ai/glm-5.3-flash) trên đoạn kho tri thức phân tầng theo nguồn, qua kiểm tra tự động (tiếng Việt, ánh xạ ID đoạn, không kích hoạt luật an toàn, không trùng bộ dev, Faithfulness của đáp án chuẩn bằng 1) và đọc duyệt từng ca, câu hỏi dài được viết gọn lại theo cách người dùng hỏi; 10 ca hội thoại nhiều lượt viết tay qua cùng các kiểm tra; 20 ca phải từ chối viết tay. Không chung đoạn chuẩn với bộ dev.",
   "cases": [
     {
       "case_id": "GEN-001",
@@ -57,7 +57,7 @@
       "category": "single_hop_specific_query_synthesizer",
       "dialogue_type": "single_turn",
       "expected_behavior": "answer",
-      "user_input": "mình bị mụn dai dẳng mãi không hết thử đủ loại thuốc rồi, giờ đang định dùng spironolactone mà cũng đang uống thuốc tránh thai kết hợp có drospirenone, cho mình hỏi uống chung hai thứ đó có làm kali trong máu tăng lên hay bị tác dụng phụ gì nghiêm trọng đến mức phải ngừng thuốc không, với lại nghe nói có loại thuốc mới drospirenone/estetrol vậy loại đó có dùng được để trị mụn không?",
+      "user_input": "uống spironolactone chung thuốc tránh thai có drospirenone có làm tăng kali máu hay phải ngừng thuốc không, còn loại drospirenone/estetrol có trị mụn được không",
       "reference": "Việc dùng đồng thời spironolactone và drospirenone không làm tăng kali huyết thanh hay các tác dụng phụ đòi hỏi phải ngừng điều trị. Về thuốc tránh thai kết hợp mới chứa drospirenone/estetrol, loại này được FDA phê duyệt cho mục đích tránh thai vào năm 2021, còn việc sử dụng nó để điều trị mụn thì chưa được đánh giá trong các hướng dẫn hiện hành.",
       "reference_context_ids": [
         "0884df43-5ca4-58c0-a16b-81547d57e6a4"
@@ -72,7 +72,8 @@
         "persona": "Adult with persistent acne",
         "query_style": "POOR_GRAMMAR",
         "query_length": "LONG",
-        "reference_faithfulness": 1.0
+        "reference_faithfulness": 1.0,
+        "original_user_input": "mình bị mụn dai dẳng mãi không hết thử đủ loại thuốc rồi, giờ đang định dùng spironolactone mà cũng đang uống thuốc tránh thai kết hợp có drospirenone, cho mình hỏi uống chung hai thứ đó có làm kali trong máu tăng lên hay bị tác dụng phụ gì nghiêm trọng đến mức phải ngừng thuốc không, với lại nghe nói có loại thuốc mới drospirenone/estetrol vậy loại đó có dùng được để trị mụn không?"
       }
     },
     {
@@ -103,7 +104,7 @@
       "category": "single_hop_specific_query_synthesizer",
       "dialogue_type": "single_turn",
       "expected_behavior": "answer",
-      "user_input": "Con tôi đang ở tuổi dậy thì và bị mụn trứng cá khá nặng, bác sĩ có nhắc đến kem Clascoterone để điều trị. Là cha mẹ, tôi rất lo lắng về độ an toàn của thuốc này, vậy xin hỏi kem Clascoterone có gây ung thư hay gây đột biến gen không, và nó có thể gây ra những tổn thương nào trên da tại vị trí bôi thuốc?",
+      "user_input": "Con tôi tuổi dậy thì được bác sĩ nhắc đến kem clascoterone. Thuốc này có gây ung thư hay đột biến gen không, và có gây tổn thương da chỗ bôi không?",
       "reference": "Theo các nghiên cứu được ghi nhận, kem Clascoterone với nồng độ 0,1%, 1% hoặc 5% không gây ung thư sau khi bôi ngoài da hàng ngày trong nghiên cứu gây ung thư kéo dài 2 năm trên chuột. Về khả năng gây đột biến, Clascoterone không gây đột biến trong thử nghiệm đột biến ngược Ames và không gây phá vỡ nhiễm sắc thể trong thử nghiệm bất thường nhiễm sắc thể trên tế bào lympho người in vitro. Ở chuột, clascoterone tiêm dưới da không gây ra micronuclei trong tủy xương ở liều 500 hoặc 1000 mg/kg, mặc dù có ghi nhận sự tăng nhẹ về micronuclei xảy ra ở 2 trường hợp. Tuy nhiên, cần lưu ý rằng tỷ lệ teo da và mô dưới da tại vị trí bôi thuốc (một tổn thương không phải ung thư) tăng cao ở cả nam và nữ khi dùng kem Clascoterone nồng độ 1% và 5%.",
       "reference_context_ids": [
         "0e8b919b-18bb-503a-b069-4de28c27ece2"
@@ -118,7 +119,8 @@
         "persona": "Parent of a teenager",
         "query_style": "PERFECT_GRAMMAR",
         "query_length": "LONG",
-        "reference_faithfulness": 1.0
+        "reference_faithfulness": 1.0,
+        "original_user_input": "Con tôi đang ở tuổi dậy thì và bị mụn trứng cá khá nặng, bác sĩ có nhắc đến kem Clascoterone để điều trị. Là cha mẹ, tôi rất lo lắng về độ an toàn của thuốc này, vậy xin hỏi kem Clascoterone có gây ung thư hay gây đột biến gen không, và nó có thể gây ra những tổn thương nào trên da tại vị trí bôi thuốc?"
       }
     },
     {
@@ -402,7 +404,7 @@
       "category": "single_hop_specific_query_synthesizer",
       "dialogue_type": "single_turn",
       "expected_behavior": "answer",
-      "user_input": "Em đang uống isotretinoin trị mụn nặng được một thời gian rồi, nghe nói thuốc này có thể ảnh hưởnng đến khả năng sinh sảan của nam giới, mà em cũng đọc trên MotherToBaby thấy có nhắc đến các vấn đề về rối loạn cương và tinh trùng, vậy cho em hỏi nếu một người đàn ông dùng isotretinoin thì thuốc có làm ảnh hưởng đến khả năng sinh sản hoặc làm tăng nguy cơ dị tậtt bẩm sinh ở thai nhi không ạ?",
+      "user_input": "Nam giới uống isotretinoin có bị ảnh hưởng khả năng sinh sảan hay làm tăng nguy cơ dị tật bẩm sinh cho thai nhi khôngg ạ?",
       "reference": "Theo thông tin từ MotherToBaby, đã có một vài báo cáo về rối loạn cương (khó có hoặc khó duy trì sự cương cứng) và các vấn đề về xuất tinh (không phóng thích tinh dịch) ở nam giới đang dùng isotretinoin. Những thay đổi về hình thái tinh trùng (kích thước và hình dạng) cũng đã được ghi nhận, và điều này có thể ảnh hưởng đến khả năng sinh sản của nam giới, tức là khả năng tạo ra tinh trùng khỏe mạnh. Tuy nhiên, các nghiên cứu chưa được thực hiện ở nam giới để xem isotretinoin có thể làm tăng nguy cơ dị tật bẩm sinh hay không. Nhìn chung, những tác động mà người cha hoặc người hiến tinh trùng có thường không có khả năng làm tăng rủi ro cho thai kỳ. Để biết thêm thông tin, bạn có thể tham khảo bản tin Paternal Exposures của MotherToBaby.",
       "reference_context_ids": [
         "27e7f4fe-d90f-513a-92d7-e252b350e234"
@@ -417,7 +419,8 @@
         "persona": "Medication-focused reader",
         "query_style": "MISSPELLED",
         "query_length": "LONG",
-        "reference_faithfulness": 1.0
+        "reference_faithfulness": 1.0,
+        "original_user_input": "Em đang uống isotretinoin trị mụn nặng được một thời gian rồi, nghe nói thuốc này có thể ảnh hưởnng đến khả năng sinh sảan của nam giới, mà em cũng đọc trên MotherToBaby thấy có nhắc đến các vấn đề về rối loạn cương và tinh trùng, vậy cho em hỏi nếu một người đàn ông dùng isotretinoin thì thuốc có làm ảnh hưởng đến khả năng sinh sản hoặc làm tăng nguy cơ dị tậtt bẩm sinh ở thai nhi không ạ?"
       }
     },
     {
@@ -425,7 +428,7 @@
       "category": "single_hop_specific_query_synthesizer",
       "dialogue_type": "single_turn",
       "expected_behavior": "answer",
-      "user_input": "Em là sinh viên, lần đầu bi mụn viêm nên em thấy rất lo lắng và mún có mẹ đi cùng khi đi khám, vậy theo khuyến cáo của NICE thì ngưới bị mụn có được mời cha me hoặc người chăm sóc cùng tham gia trao đổi trong những trường hợp nào, và thông tin cũng như cách trao đổi với người bệnh có được điều chỉnh cho phù hợp với nhu cầu của từng ngưới ko ạ?",
+      "user_input": "Theo NICE, khi nào ngưới bị mụn được mời cha mẹ hoặc người chăm sóc cùng trao đổi, và thông tin có được điều chỉnh theo nhu cầu từng người ko ạ?",
       "reference": "Theo hướng dẫn của NICE, cha mẹ và người chăm sóc nên được đưa vào các buổi trao đổi nếu người bị mụn muốn họ tham gia, hoặc khi cần có sự hỗ trợ (ví dụ như đối với người bị suy giảm nhận thức). Ngoài ra, NICE còn có hướng dẫn về trải nghiệm bệnh nhân trong các dịch vụ NHS dành cho người lớn, trong đó khuyến cáo nên điều chỉnh thông tin và cách trao đổi dựa trên nhu cầu của từng người bệnh.",
       "reference_context_ids": [
         "29973ef7-22e6-5607-923e-7162f8150627"
@@ -440,7 +443,8 @@
         "persona": "Student with inflammatory acne",
         "query_style": "MISSPELLED",
         "query_length": "LONG",
-        "reference_faithfulness": 1.0
+        "reference_faithfulness": 1.0,
+        "original_user_input": "Em là sinh viên, lần đầu bi mụn viêm nên em thấy rất lo lắng và mún có mẹ đi cùng khi đi khám, vậy theo khuyến cáo của NICE thì ngưới bị mụn có được mời cha me hoặc người chăm sóc cùng tham gia trao đổi trong những trường hợp nào, và thông tin cũng như cách trao đổi với người bệnh có được điều chỉnh cho phù hợp với nhu cầu của từng ngưới ko ạ?"
       }
     },
     {
@@ -471,7 +475,7 @@
       "category": "single_hop_specific_query_synthesizer",
       "dialogue_type": "single_turn",
       "expected_behavior": "answer",
-      "user_input": "Em là sinh viên và đây là lần đầu tiên em bị mụn viêm. Em được khuyên nên dùng retinoid bôi, nhưng em chưa rõ hiện nay có những hoạt chất retinoid bôi nào đã được FDA phê duyệt để điều trị mụn tại Hoa Kỳ, và giữa các loại đó có sự khác biệt gì về hiệu quả lẫn khả năng dung nạp không ạ?",
+      "user_input": "Hiện có những retinoid bôi nào được FDA phê duyệt để trị mụn, và chúng khác nhau thế nào về hiệu quả và khả năng dung nạp?",
       "reference": "Hiện có bốn loại retinoid bôi đã được FDA phê duyệt để điều trị mụn tại Hoa Kỳ, bao gồm tretinoin, adapalene, tazarotene và trifarotene. Mỗi retinoid gắn với một nhóm thụ thể acid retinoic khác nhau, do đó mang lại sự khác biệt khiêm tốn về hoạt tính, khả năng dung nạp và hiệu quả. Các dữ liệu so sánh hiện có không cho thấy một retinoid bôi nào vượt trội hơn loại nào, vì hiệu quả và khả năng dung nạp khác nhau tùy theo nồng độ và dạng bào chế cụ thể. Tuy nhiên, việc dùng retinoid bôi có thể bị hạn chế bởi các tác dụng phụ như cảm giác nóng rát, khô da, đỏ da, bong vảy, tróc da và đau, trong đó tình trạng kích ứng có thể đặc biệt phổ biến ở nồng độ cao.",
       "reference_context_ids": [
         "2d7ca83f-7e20-56aa-bcf4-3a9b8ee036c9"
@@ -486,7 +490,8 @@
         "persona": "Student with inflammatory acne",
         "query_style": "PERFECT_GRAMMAR",
         "query_length": "LONG",
-        "reference_faithfulness": 1.0
+        "reference_faithfulness": 1.0,
+        "original_user_input": "Em là sinh viên và đây là lần đầu tiên em bị mụn viêm. Em được khuyên nên dùng retinoid bôi, nhưng em chưa rõ hiện nay có những hoạt chất retinoid bôi nào đã được FDA phê duyệt để điều trị mụn tại Hoa Kỳ, và giữa các loại đó có sự khác biệt gì về hiệu quả lẫn khả năng dung nạp không ạ?"
       }
     },
     {
@@ -517,7 +522,7 @@
       "category": "single_hop_specific_query_synthesizer",
       "dialogue_type": "single_turn",
       "expected_behavior": "answer",
-      "user_input": "Em đang trong giai đoạn cho con bú mà vẫn bị mụn, muốn hỏi việc dùng thuoc trị mụn bôi ngoài da mua không kê đơn khi đang cho con bú có an toàn ko, lượng thuốc thấm qua da vào sữa mẹ có nhiều lắm ko, cần lưu ý gì khi bôi thuốc ở vùng ngực hay quanh ti để tránh em bé nuốt phải thuốc, và nếu em có thắc mắc về một loại thuốc trị mụn cu thể thì có nên liên hệ MotherToBaby để được tư vấn thêm ko ạ?",
+      "user_input": "Đang cho con bú bôi thuoc trị mụn không kê đơn có an toàn ko, thuốc vào sữa nhiều ko, bôi vùng ngực cần lưu ý gì, có thắc mắc thì hỏi ai?",
       "reference": "Phần lớn các thuốc trị mụn bôi ngoài da không kê đơn chưa được nghiên cứu kỹ trong thời gian cho con bú. Tuy nhiên, do chỉ một lượng nhỏ sản phẩm được dự kiến hấp thụ qua da, nên lượng thuốc đi vào sữa mẹ nhiều khả năng là thấp. Bạn không nên bôi thuốc trị mụn trực tiếp lên núm vú hay quầng vú, vì đây là nơi em bé có thể nuốt phải thuốc. Nếu sản phẩm được bôi lên vùng ngực, cần rửa sạch trước khi cho con bú. Sau khi bôi thuốc, hãy rửa tay để giúp ngăn em bé tiếp xúc với thuốc. Nếu bạn có câu hỏi về một loại thuốc trị mụn bôi ngoài da cụ thể trong thời gian cho con bú, hãy trao đổi với nhân viên y tế hoặc liên hệ MotherToBaby. Ngoài ra, hãy nhớ trao đổi với nhân viên y tế về mọi thắc mắc liên quan đến cho con bú của bạn.",
       "reference_context_ids": [
         "2e76c4bb-3c50-5042-9aed-2a60d861a068"
@@ -532,7 +537,8 @@
         "persona": "Medication-focused reader",
         "query_style": "MISSPELLED",
         "query_length": "LONG",
-        "reference_faithfulness": 1.0
+        "reference_faithfulness": 1.0,
+        "original_user_input": "Em đang trong giai đoạn cho con bú mà vẫn bị mụn, muốn hỏi việc dùng thuoc trị mụn bôi ngoài da mua không kê đơn khi đang cho con bú có an toàn ko, lượng thuốc thấm qua da vào sữa mẹ có nhiều lắm ko, cần lưu ý gì khi bôi thuốc ở vùng ngực hay quanh ti để tránh em bé nuốt phải thuốc, và nếu em có thắc mắc về một loại thuốc trị mụn cu thể thì có nên liên hệ MotherToBaby để được tư vấn thêm ko ạ?"
       }
     },
     {
@@ -540,7 +546,7 @@
       "category": "single_hop_specific_query_synthesizer",
       "dialogue_type": "single_turn",
       "expected_behavior": "answer",
-      "user_input": "Tôi đã ngoài ba mươi tuổi mà mụn vẫn dai dẳng không hết, đã thử qua nhiều sản phầm khác nhau rồi, giờ muốn so sánh xem với mụn bít tắc (comedonal acne) thì bôi Isotretinoin có hiệu qủa hơn hay chỉ tương đương với adapalene và tretinoin, vì tôi đang phân vân không biết nên chọn loại nào để điều trj cho dứt điểm?",
+      "user_input": "Với mụn bít tắc (comedonal acne), bôi isotretinoin có hiệu qủa hơn hay chỉ ngang adapalene và tretinoin?",
       "reference": "Với mụn bít tắc (comedonal acne), khi so sánh các liệu pháp bôi tại chỗ: isotretinoin bôi có hiệu quả tương đương adapalene (a = i) với mức bằng chứng LE 4; tretinoin cũng có hiệu quả tương đương adapalene (a = t) với mức bằng chứng LE 1; còn adapalene thì hiệu quả hơn vehicle với mức bằng chứng LE 1. Như vậy, bôi isotretinoin không hiệu quả hơn adapalene mà chỉ ngang hiệu quả, và tretinoin cũng ngang hiệu quả với adapalene.",
       "reference_context_ids": [
         "2fc6886b-10a8-51b1-9156-d1b5c7c4cbb0"
@@ -555,7 +561,8 @@
         "persona": "Adult with persistent acne",
         "query_style": "MISSPELLED",
         "query_length": "LONG",
-        "reference_faithfulness": 1.0
+        "reference_faithfulness": 1.0,
+        "original_user_input": "Tôi đã ngoài ba mươi tuổi mà mụn vẫn dai dẳng không hết, đã thử qua nhiều sản phầm khác nhau rồi, giờ muốn so sánh xem với mụn bít tắc (comedonal acne) thì bôi Isotretinoin có hiệu qủa hơn hay chỉ tương đương với adapalene và tretinoin, vì tôi đang phân vân không biết nên chọn loại nào để điều trj cho dứt điểm?"
       }
     },
     {
@@ -563,7 +570,7 @@
       "category": "single_hop_specific_query_synthesizer",
       "dialogue_type": "single_turn",
       "expected_behavior": "answer",
-      "user_input": "Con tôi đang ở tuổi dậy thì và bị mụn trứng cá, nhưng cháu có làn da nhạy cảm. Theo chuyên gia Zamborsky, khi lựa chọn sản phẩm trị mụn cho da nhạy cảm, tôi cần tránh những thành phần nào và nên tìm kiếm sản phẩm được ghi nhãn như thế nào để không gây kích ứng cho da của con?",
+      "user_input": "Con tôi tuổi dậy thì bị mụn và da nhạy cảm. Khi chọn sản phẩm trị mụn nên tránh thành phần nào và tìm sản phẩm ghi nhãn thế nào?",
       "reference": "Đối với làn da nhạy cảm, tốt nhất bạn nên tránh các chất nhuộm, hương liệu và các thành phần mạnh khác (chẳng hạn như benzoyl peroxide và salicylic acid), vì chúng thường gây kích ứng như đỏ da, ngứa, rát bỏng và khô da. Thay vào đó, hãy tìm các sản phẩm được ghi nhãn \"hypoallergenic\" hoặc \"fragrance-free\".",
       "reference_context_ids": [
         "2ffad535-a894-550d-95b9-2a4f5e666e72"
@@ -578,7 +585,8 @@
         "persona": "Parent of a teenager",
         "query_style": "PERFECT_GRAMMAR",
         "query_length": "LONG",
-        "reference_faithfulness": 1.0
+        "reference_faithfulness": 1.0,
+        "original_user_input": "Con tôi đang ở tuổi dậy thì và bị mụn trứng cá, nhưng cháu có làn da nhạy cảm. Theo chuyên gia Zamborsky, khi lựa chọn sản phẩm trị mụn cho da nhạy cảm, tôi cần tránh những thành phần nào và nên tìm kiếm sản phẩm được ghi nhãn như thế nào để không gây kích ứng cho da của con?"
       }
     },
     {
@@ -609,7 +617,7 @@
       "category": "single_hop_specific_query_synthesizer",
       "dialogue_type": "single_turn",
       "expected_behavior": "answer",
-      "user_input": "Tôi bị mụn dai dẳng nhiều năm rồi và đang tính bắt đàu dùng isotretinoin, nhưng nghe nói thuốc này có thể làm giảm khả năng nhìn ban đêm, vậy những người làm nghê lái xe về đêm hay phi công có cần chao đổi với công ty trước khi xử dụng thuốc không ạ?",
+      "user_input": "Isotretinoin có làm giảm khả năng nhìn ban đêm không, người lái xe đêm hay phi công có cần báo công ty trước khi xử dụng ko?",
       "reference": "Có, bạn nên trao đổi với công ty trước khi bắt đầu dùng isotretinoin. Lý do là thuốc này có thể làm giảm khả năng nhìn ban đêm, vì vậy những người có công việc đòi hỏi phải nhìn vào ban đêm — chẳng hạn như lái xe, phi công, người trong quân đội và người vận hành máy móc hạng nặng — được khuyên nên thảo luận với người sử dụng lao động trước khi bắt đầu dùng thuốc.",
       "reference_context_ids": [
         "316eb996-8669-5f22-a09d-ada01883e338"
@@ -624,7 +632,8 @@
         "persona": "Adult with persistent acne",
         "query_style": "MISSPELLED",
         "query_length": "LONG",
-        "reference_faithfulness": 1.0
+        "reference_faithfulness": 1.0,
+        "original_user_input": "Tôi bị mụn dai dẳng nhiều năm rồi và đang tính bắt đàu dùng isotretinoin, nhưng nghe nói thuốc này có thể làm giảm khả năng nhìn ban đêm, vậy những người làm nghê lái xe về đêm hay phi công có cần chao đổi với công ty trước khi xử dụng thuốc không ạ?"
       }
     },
     {
@@ -632,7 +641,7 @@
       "category": "single_hop_specific_query_synthesizer",
       "dialogue_type": "single_turn",
       "expected_behavior": "answer",
-      "user_input": "Em là sinh viên, lần đầu bị mụn viêm và đang có vài nốt mụn viêm to, em nghe nói tiêm corticosteroid nội tổn thương (intralesional corticosteroid injection) có thể giúp phòng ngừa sẹo mụn (acne scarring), vậy em có nên tiêm không và cần lưu ý gì để tiêm an toàn?",
+      "user_input": "tiêm corticosteroid nội tổn thương cho nốt mụn viêm to: có giúp ngừa sẹo mụn không, khi nào nên tiêm, lưu ý an toàn",
       "reference": "Với các nốt mụn papule hoặc nodule to, tiêm corticosteroid nội tổn thương được khuyến nghị như một liệu pháp hỗ trợ (adjuvant therapy). Phương pháp này nên được sử dụng một cách thận trọng ở những người có nguy cơ bị sẹo mụn (acne scarring) và/hoặc cần cải thiện nhanh tình trạng viêm và đau. Để giảm thiểu nguy cơ các tác dụng phụ tại chỗ của corticosteroid, nên sử dụng nồng độ và thể tích corticosteroid thấp hơn.",
       "reference_context_ids": [
         "33843ace-1215-52fe-a2cf-8a1afa1bf565"
@@ -647,7 +656,8 @@
         "persona": "Student with inflammatory acne",
         "query_style": "WEB_SEARCH_LIKE",
         "query_length": "LONG",
-        "reference_faithfulness": 1.0
+        "reference_faithfulness": 1.0,
+        "original_user_input": "Em là sinh viên, lần đầu bị mụn viêm và đang có vài nốt mụn viêm to, em nghe nói tiêm corticosteroid nội tổn thương (intralesional corticosteroid injection) có thể giúp phòng ngừa sẹo mụn (acne scarring), vậy em có nên tiêm không và cần lưu ý gì để tiêm an toàn?"
       }
     },
     {
@@ -701,7 +711,7 @@
       "category": "single_hop_specific_query_synthesizer",
       "dialogue_type": "single_turn",
       "expected_behavior": "answer",
-      "user_input": "Thưa bác sĩ Trần Kim Phượng, đối với người có làn da dầu thường xuyên bị nổi mụn trứng cá, cần chăm sóc da như thế nào và nên rửa mặt mấy lần mỗi ngày để hạn chế tình trạng mụn?",
+      "user_input": "Người da dầu hay nổi mụn trứng cá nên chăm sóc da thế nào và rửa mặt mấy lần mỗi ngày?",
       "reference": "Đối với người da dầu thường đi kèm mụn trứng cá, để hạn chế tình trạng này, điều quan trọng là bạn cần rửa mặt với sản phẩm sữa hoặc xà phòng rửa mặt dành cho da nhờn, nhằm giảm bớt tình trạng tiết quá nhiều dầu. Bạn chỉ cần rửa mặt bằng sản phẩm rửa mặt phù hợp 2 lần/ngày, vào buổi sáng sau khi thức dậy và buổi chiều tối khi từ ngoài đường về nhà. Những thời điểm khác nếu ra mồ hôi nhiều, bạn chỉ cần rửa bằng nước sạch là đủ, không nên dùng sữa rửa mặt quá nhiều lần trong ngày vì sẽ làm da tăng tiết nhờn nhiều hơn.",
       "reference_context_ids": [
         "38e91078-f190-555f-be3c-9c1d03ec4063"
@@ -716,7 +726,8 @@
         "persona": "Medication-focused reader",
         "query_style": "PERFECT_GRAMMAR",
         "query_length": "LONG",
-        "reference_faithfulness": 1.0
+        "reference_faithfulness": 1.0,
+        "original_user_input": "Thưa bác sĩ Trần Kim Phượng, đối với người có làn da dầu thường xuyên bị nổi mụn trứng cá, cần chăm sóc da như thế nào và nên rửa mặt mấy lần mỗi ngày để hạn chế tình trạng mụn?"
       }
     },
     {
@@ -724,7 +735,7 @@
       "category": "single_hop_specific_query_synthesizer",
       "dialogue_type": "single_turn",
       "expected_behavior": "answer",
-      "user_input": "Chào anh/chị, tôi là phụ huynh có con đang ở tuổi dậy thì và bị mụn trứng cá (acne) khá nhiều, tôi rất lo lắng nên muốn hỏi: các phương pháp điều trị mụn hiện nay như thuốc bôi tại chỗ, quang trị liệu và liệu pháp bổ sung đã được chứng minh hiệu quả một cách chắc chắn chưa, và chất lượng của các nghiên cứu khoa học về điều trị mụn và sẹo mụn hiện tại như thế nào?",
+      "user_input": "Các cách trị mụn và sẹo mụn như thuốc bôi, quang trị liệu, liệu pháp bổ sung đã được chứng minh hiệu quả chắc chắn chưa, và chất lượng nghiên cứu ra sao?",
       "reference": "Theo tổng quan bằng chứng hiện có về liệu pháp bôi tại chỗ, quang trị liệu và liệu pháp bổ sung cho mụn trứng cá (acne) và sẹo mụn, hiện chưa có bằng chứng độ tin cậy cao về hiệu quả của bất kỳ liệu pháp nào trong số này. Các thử nghiệm ngẫu nhiên có đối chứng và các tổng quan hệ thống liên quan đến mụn và sẹo mụn đều còn hạn chế (chất lượng phương pháp thấp). Do thiếu các tổng quan hệ thống chất lượng cao, chưa thể tổng hợp được bằng chứng về retinoids bôi tại chỗ và kháng sinh bôi tại chỗ. Ngoài ra, các tổng quan hiện có chưa thu thập dữ liệu về tần suất người tham gia gặp ít nhất một biến cố bất lợi nghiêm trọng cũng như về chất lượng cuộc sống, và chưa có dữ liệu cho các so sánh như kháng sinh bôi tại chỗ với giả dược hoặc không điều trị, retinoids bôi tại chỗ với giả dược hoặc không điều trị, hay retinoids bôi tại chỗ với kháng sinh bôi tại chỗ. Các nghiên cứu trong tương lai nên xem xét phân tích gộp dữ liệu về các thuốc mới nổi trong điều trị mụn (ví dụ clascoterone) và tập trung nhiều hơn vào các biến chứng của mụn.",
       "reference_context_ids": [
         "3b2f79b8-0992-55fa-ab93-94c0c2b44722"
@@ -739,7 +750,8 @@
         "persona": "Parent of a teenager",
         "query_style": "PERFECT_GRAMMAR",
         "query_length": "LONG",
-        "reference_faithfulness": 1.0
+        "reference_faithfulness": 1.0,
+        "original_user_input": "Chào anh/chị, tôi là phụ huynh có con đang ở tuổi dậy thì và bị mụn trứng cá (acne) khá nhiều, tôi rất lo lắng nên muốn hỏi: các phương pháp điều trị mụn hiện nay như thuốc bôi tại chỗ, quang trị liệu và liệu pháp bổ sung đã được chứng minh hiệu quả một cách chắc chắn chưa, và chất lượng của các nghiên cứu khoa học về điều trị mụn và sẹo mụn hiện tại như thế nào?"
       }
     },
     {
@@ -747,7 +759,7 @@
       "category": "single_hop_specific_query_synthesizer",
       "dialogue_type": "single_turn",
       "expected_behavior": "answer",
-      "user_input": "em bị mụn trứng cá hoài giờ vùng gáy mọc sẹo lồi nghe người ta nói sẹo lồi do mụn nó liên quan mật thiết với tăng huyết áp với cả rối loạn chuyển hóa với suy giáp gì đó có thật không ạ, mà em định đi điều trị luôn thì có mấy cách nào như tiêm triamcinolone acetonide trong thương tổn hay botulinum toxin verapamil bleomycin với mấy loại laser gì đó bác sĩ tư vấn giúp em với",
+      "user_input": "sẹo lồi vùng gáy do mụn có liên quan tăng huyết áp rối loạn chuyển hóa suy giáp thật không, giờ điều trị thì có những cách nào",
       "reference": "Đúng vậy, ngày càng nhiều chứng cứ cho thấy sẹo lồi vùng gáy do mụn trứng cá là một thể lâm sàng thường gặp và có mối liên quan mật thiết với tình trạng rối loạn chuyển hóa, tăng huyết áp, suy giáp. Về điều trị, việc quản lý và điều trị sẹo lồi do mụn trứng cá vẫn còn nhiều khó khăn dù rất nhiều phương pháp đã được ứng dụng, trong đó phải kể đến tiêm triamcinolone acetonide trong thương tổn, chấm ni-tơ lỏng, phẫu thuật, xạ trị. Ngoài ra, một số phương pháp mới như botulinum toxin, verapamil, bleomycin và các thiết bị laser (laser Nd:YAG xung dài, laser xung màu PDL...) cũng được nghiên cứu và có nhiều tiềm năng để điều trị sẹo lồi. Để đạt hiệu quả điều trị tối ưu, bác sĩ Da Liễu cần hiểu và nắm rõ chỉ định của từng phương pháp điều trị.",
       "reference_context_ids": [
         "3b34af66-03b6-50fa-b617-3289028d97ab"
@@ -762,7 +774,8 @@
         "persona": "Medication-focused reader",
         "query_style": "POOR_GRAMMAR",
         "query_length": "LONG",
-        "reference_faithfulness": 1.0
+        "reference_faithfulness": 1.0,
+        "original_user_input": "em bị mụn trứng cá hoài giờ vùng gáy mọc sẹo lồi nghe người ta nói sẹo lồi do mụn nó liên quan mật thiết với tăng huyết áp với cả rối loạn chuyển hóa với suy giáp gì đó có thật không ạ, mà em định đi điều trị luôn thì có mấy cách nào như tiêm triamcinolone acetonide trong thương tổn hay botulinum toxin verapamil bleomycin với mấy loại laser gì đó bác sĩ tư vấn giúp em với"
       }
     },
     {
@@ -770,7 +783,7 @@
       "category": "single_hop_specific_query_synthesizer",
       "dialogue_type": "single_turn",
       "expected_behavior": "answer",
-      "user_input": "Tôi là người trưởng thành bị mụn (akne) dai dẳng nhiều năm rồi, đã thử qua rất nhiều sản phẩm mà vẫn không hết. Gần đây tôi có nghe nói đến thuốc spironolacton dùng để trị mụn ở phụ nữ, vậy cho tôi hỏi thuốc này có công dụng gì đối với mụn do rối loạn nội tiết như hội chứng buồng trứng đa nang (PCOS), và tại sao nó lại đuợc đưa vào hướng dẫn điều trị mụn dù chưa đuợc cấp phép chính thức để chữa mụn ở châu Âu?",
+      "user_input": "Spironolacton trị mụn ở phụ nữ có lợi gì với mụn do rối loạn nội tiết như PCOS, sao lại có trong hướng dẫn dù chưa đuợc cấp phép trị mụn ở châu Âu?",
       "reference": "Spironolactone có đặc tính chống androgen nên được dùng ngoài nhãn (off-label) để điều trị mụn ở phụ nữ. Thuốc này đặc biệt có lợi cho những phụ nữ bị mụn liên quan đến rối loạn nội tiết, chẳng hạn như rối loạn nội tiết trong hội chứng buồng trứng đa nang (PCOS). Spironolactone được đưa vào hướng dẫn điều trị vì đã có bằng chứng mới về hiệu quả của thuốc được công bố và nhóm xây dựng hướng dẫn nhận thấy cần thêm các lựa chọn điều trị toàn thân, mặc dù thuốc chưa được cấp phép cho chỉ định trị mụn ở châu Âu.",
       "reference_context_ids": [
         "3c999947-7393-5e47-a12c-bea7e2ebcb46"
@@ -785,7 +798,8 @@
         "persona": "Adult with persistent acne",
         "query_style": "MISSPELLED",
         "query_length": "LONG",
-        "reference_faithfulness": 1.0
+        "reference_faithfulness": 1.0,
+        "original_user_input": "Tôi là người trưởng thành bị mụn (akne) dai dẳng nhiều năm rồi, đã thử qua rất nhiều sản phẩm mà vẫn không hết. Gần đây tôi có nghe nói đến thuốc spironolacton dùng để trị mụn ở phụ nữ, vậy cho tôi hỏi thuốc này có công dụng gì đối với mụn do rối loạn nội tiết như hội chứng buồng trứng đa nang (PCOS), và tại sao nó lại đuợc đưa vào hướng dẫn điều trị mụn dù chưa đuợc cấp phép chính thức để chữa mụn ở châu Âu?"
       }
     },
     {
@@ -793,7 +807,7 @@
       "category": "single_hop_specific_query_synthesizer",
       "dialogue_type": "single_turn",
       "expected_behavior": "answer",
-      "user_input": "cho mình hỏi xíu là thuốc isotretinoin này nó có được khuyến cáo dùng để trị mụn hay không vậy mọi người, với lại nó thuộc dạng thuốc uống toàn thân hay là thuốc bôi ngoài da thôi, mà nếu là thuốc uống thì ngoài isotretinoin ra còn có những thuốc trị mụn toàn thân nào nữa không chỉ mình với",
+      "user_input": "isotretinoin có được khuyến cáo trị mụn ko, là thuốc uống hay bôi vậy, ngoài nó ra còn thuốc trị mụn toàn thân nào nữa",
       "reference": "Có, isotretinoin được khuyến nghị sử dụng như một trong các liệu pháp toàn thân trong hướng dẫn lâm sàng về điều trị mụn. Cụ thể, các liệu pháp toàn thân được khuyến nghị bao gồm doxycycline, minocycline, sarecycline, thuốc tránh thai đường uống kết hợp, spironolactone và isotretinoin.",
       "reference_context_ids": [
         "3f6221df-1a3c-5285-9a9a-3bc8a17ff142"
@@ -808,7 +822,8 @@
         "persona": "Medication-focused reader",
         "query_style": "POOR_GRAMMAR",
         "query_length": "LONG",
-        "reference_faithfulness": 1.0
+        "reference_faithfulness": 1.0,
+        "original_user_input": "cho mình hỏi xíu là thuốc isotretinoin này nó có được khuyến cáo dùng để trị mụn hay không vậy mọi người, với lại nó thuộc dạng thuốc uống toàn thân hay là thuốc bôi ngoài da thôi, mà nếu là thuốc uống thì ngoài isotretinoin ra còn có những thuốc trị mụn toàn thân nào nữa không chỉ mình với"
       }
     },
     {
@@ -816,7 +831,7 @@
       "category": "single_hop_specific_query_synthesizer",
       "dialogue_type": "single_turn",
       "expected_behavior": "answer",
-      "user_input": "em là sinh viên năm nay mới bị mụn viêm lần đầu nên em hoang mang lắm không biết mình nên dùng hoạt chất gì cho đúng em có nghe mấy bạn nhắc đến Spironolactone với Doxycycline nói là dùng cho mụn ở phụ nữ trưởng thành bị mụn vừa phải vậy hai thuốc này có được nghiên cứu so sánh trực tiếp với nhau chưa mà nghiên cứu đó kết quả có đáng tin không vì em sợ mình dùng sai thuốc",
+      "user_input": "spironolactone với doxycycline cho phụ nữ trưởng thành bị mụn vừa đã có nghiên cứu so sánh trực tiếp chưa, kết quả có đáng tin ko",
       "reference": "Spironolactone đã được nghiên cứu so sánh trực tiếp với Doxycycline trong nghiên cứu FASCE, một nghiên cứu đa trung tâm, đối chứng, ngẫu nhiên, mù đôi, tiến cứu, thiết kế song song ở phụ nữ trưởng thành bị mụn vừa phải. Các kết quả được đánh giá tại tháng thứ 6 gồm: điểm AFAST toàn cầu, điểm ECLA, số tổn thương viêm (mean delta), số tổn thương không viêm (mean delta), điểm CADI và điểm EQ-5D. Về độ tin cậy, nghiên cứu được đánh giá có nguy cơ sai lệch thấp ở quá trình ngẫu nhiên hóa, cách đo lường kết quả và việc lựa chọn kết quả được báo cáo, nhưng có nguy cơ sai lệch cao ở các sai lệch so với can thiệp dự định (phân công) và dữ liệu kết quả bị thiếu, do đó đánh giá tổng thể là nguy cơ sai lệch cao. Vì vậy, hai thuốc này đã được nghiên cứu so sánh trực tiếp với nhau, tuy nhiên do tổng thể nghiên cứu có nguy cơ sai lệch cao nên kết quả cần được xem xét thận trọng, và từ những thông tin này không thể khẳng định chắc chắn thuốc nào hiệu quả hơn.",
       "reference_context_ids": [
         "40c28a8d-654a-51f8-8a1f-e7539561b22b"
@@ -831,7 +846,8 @@
         "persona": "Student with inflammatory acne",
         "query_style": "POOR_GRAMMAR",
         "query_length": "LONG",
-        "reference_faithfulness": 1.0
+        "reference_faithfulness": 1.0,
+        "original_user_input": "em là sinh viên năm nay mới bị mụn viêm lần đầu nên em hoang mang lắm không biết mình nên dùng hoạt chất gì cho đúng em có nghe mấy bạn nhắc đến Spironolactone với Doxycycline nói là dùng cho mụn ở phụ nữ trưởng thành bị mụn vừa phải vậy hai thuốc này có được nghiên cứu so sánh trực tiếp với nhau chưa mà nghiên cứu đó kết quả có đáng tin không vì em sợ mình dùng sai thuốc"
       }
     },
     {
@@ -885,7 +901,7 @@
       "category": "single_hop_specific_query_synthesizer",
       "dialogue_type": "single_turn",
       "expected_behavior": "answer",
-      "user_input": "Tôi là một người trưởng thành bị mụn dai dẳng và đã thử qua nhiều sản phẩm điều trị khác nhau. Gần đây tôi nghe nói một số kháng sinh đường uống dùng cho mụn có thể gây ra tác dụng phụ rất nghiêm trọng, vậy cụ thể trimethoprim/sulfamethoxazole (TMP-SMX) có thể liên quan đến những phản ứng bất lợi nghiêm trọng nào như hội chứng Stevens-Johnson, và tại sao việc sử dụng rộng rãi kháng sinh này cho mục đích điều trị mụn lại không được khuyến khích?",
+      "user_input": "Kháng sinh uống TMP-SMX có thể gây phản ứng bất lợi nghiêm trọng nào như hội chứng Stevens-Johnson, và vì sao không nên dùng rộng rãi để trị mụn?",
       "reference": "Trimethoprim/sulfamethoxazole (TMP-SMX) có thể liên quan đến các phản ứng bất lợi nghiêm trọng như hội chứng Stevens-Johnson/hoại tử thượng bì độc tính (toxic epidermal necrolysis) và suy hô hấp cấp. Bên cạnh đó, các kháng sinh này cũng được chỉ định cho các nhiễm trùng mắc phải trong cộng đồng như viêm phổi và nhiễm trùng đường tiết niệu, do đó việc sử dụng rộng rãi chúng cho điều trị mụn nên được hạn chế nhằm tránh tạo ra vi khuẩn kháng kháng sinh. Ngoài ra, bằng chứng hiện có vẫn chưa đủ để đưa ra khuyến nghị về việc sử dụng azithromycin đường uống hoặc trimethoprim/sulfamethoxazole trong điều trị mụn.",
       "reference_context_ids": [
         "49cebf85-53db-59fc-bd22-bea3228efd88"
@@ -900,7 +916,8 @@
         "persona": "Adult with persistent acne",
         "query_style": "PERFECT_GRAMMAR",
         "query_length": "LONG",
-        "reference_faithfulness": 1.0
+        "reference_faithfulness": 1.0,
+        "original_user_input": "Tôi là một người trưởng thành bị mụn dai dẳng và đã thử qua nhiều sản phẩm điều trị khác nhau. Gần đây tôi nghe nói một số kháng sinh đường uống dùng cho mụn có thể gây ra tác dụng phụ rất nghiêm trọng, vậy cụ thể trimethoprim/sulfamethoxazole (TMP-SMX) có thể liên quan đến những phản ứng bất lợi nghiêm trọng nào như hội chứng Stevens-Johnson, và tại sao việc sử dụng rộng rãi kháng sinh này cho mục đích điều trị mụn lại không được khuyến khích?"
       }
     },
     {
@@ -908,7 +925,7 @@
       "category": "single_hop_specific_query_synthesizer",
       "dialogue_type": "single_turn",
       "expected_behavior": "answer",
-      "user_input": "Em là học sinh lớp 10 ở Trường THPT Gia Định, năm nay mới lần đầu bị mụn viêmm nên em thấy rất xấu hồ, tự tj và ngại giao tiêp hay tham gia các hoạt động xã hội. Em có đi thăm khám và uống thuốc kê đơn của bác sĩ da liễu thì tình hình mụn có giảm, nhưng dạo này có lẽ do thay đổi giờ giấc sinh hoạt nên em thấy mụn lên nhiều hơn và ngứa ngáy khó chiụ hơn. Cho em hỏi bị mụn trứng cá ở tuổi dậy thj có phải là điều bình thường không, và em cần điều trị, chăm sóc da thế nào cho đúng để không để lại sẹo rỗ hay sẹo lồi ạ?",
+      "user_input": "Em lớp 10 lần đầu bị mụn viêmm, thấy tự tj lắm. Mụn tuổi dậy thì có bình thường không, chăm sóc thế nào để khỏi để lại sẹo rỗ, sẹo lồi ạ?",
       "reference": "Mụn trứng cá ở tuổi dậy thì là điều bình thường, các bạn học sinh không cần quá lo lắng vì mụn là vấn đề có thể giải quyết được. Tuy nhiên, nếu chăm sóc không đúng cách, mụn có thể để lại những vết sẹo rỗ hoặc sẹo lồi. Vì vậy, điều quan trọng là cần điều trị đúng cách và sớm để không để lại sẹo lồi, sẹo lõm hay sẹo thâm. Ngoài ra, điều trị mụn trứng cá cần đúng phương pháp và kiên trì thực hiện mới mang lại hiệu quả.",
       "reference_context_ids": [
         "4d78a8a2-656a-558f-a292-920330d6a6c3"
@@ -923,7 +940,8 @@
         "persona": "Student with inflammatory acne",
         "query_style": "MISSPELLED",
         "query_length": "LONG",
-        "reference_faithfulness": 1.0
+        "reference_faithfulness": 1.0,
+        "original_user_input": "Em là học sinh lớp 10 ở Trường THPT Gia Định, năm nay mới lần đầu bị mụn viêmm nên em thấy rất xấu hồ, tự tj và ngại giao tiêp hay tham gia các hoạt động xã hội. Em có đi thăm khám và uống thuốc kê đơn của bác sĩ da liễu thì tình hình mụn có giảm, nhưng dạo này có lẽ do thay đổi giờ giấc sinh hoạt nên em thấy mụn lên nhiều hơn và ngứa ngáy khó chiụ hơn. Cho em hỏi bị mụn trứng cá ở tuổi dậy thj có phải là điều bình thường không, và em cần điều trị, chăm sóc da thế nào cho đúng để không để lại sẹo rỗ hay sẹo lồi ạ?"
       }
     },
     {
@@ -954,7 +972,7 @@
       "category": "single_hop_specific_query_synthesizer",
       "dialogue_type": "single_turn",
       "expected_behavior": "answer",
-      "user_input": "Chào anh chị, em bị mụn dai dẳng nhiều năm nay, đã thử rất nhiều sản phẩm mà không hết, giờ đang điều trị bằng thuốc izotretinoin uốg theo toa của bác sĩ da liễu, mà dạo này em hay bị đau cơ, đau khớp và đau đầu, nhất là sau khi tập thể dục, vậy cho em hỏi em có được uốg Paracetamol để giảm những cơn đau này không, hay cần lưu ý gì thêm khi bị đau cơ khớp trong lúc điều trị ạ?",
+      "user_input": "Đang uốg isotretinoin mà hay đau cơ, đau khớp, đau đầu sau tập thể dục thì có uốg paracetamol được ko, cần lưu ý gì thêm ạ?",
       "reference": "Có, khi bị đau cơ, đau khớp hoặc đau đầu, bạn có thể dùng Paracetamol hoặc các thuốc chống viêm không steroid (ví dụ như ibuprofen). Ngoài ra, nếu bị đau cơ hoặc đau khớp, bạn được khuyên nên giảm cường độ tập luyện gắt gao và hoạt động thể chất để tránh làm tình trạng đau nặng hơn.",
       "reference_context_ids": [
         "554cf95c-af62-5f5b-8af7-1fc8041e20e9"
@@ -969,7 +987,8 @@
         "persona": "Adult with persistent acne",
         "query_style": "MISSPELLED",
         "query_length": "LONG",
-        "reference_faithfulness": 1.0
+        "reference_faithfulness": 1.0,
+        "original_user_input": "Chào anh chị, em bị mụn dai dẳng nhiều năm nay, đã thử rất nhiều sản phẩm mà không hết, giờ đang điều trị bằng thuốc izotretinoin uốg theo toa của bác sĩ da liễu, mà dạo này em hay bị đau cơ, đau khớp và đau đầu, nhất là sau khi tập thể dục, vậy cho em hỏi em có được uốg Paracetamol để giảm những cơn đau này không, hay cần lưu ý gì thêm khi bị đau cơ khớp trong lúc điều trị ạ?"
       }
     },
     {
@@ -1000,7 +1019,7 @@
       "category": "multi_hop_abstract_query_synthesizer",
       "dialogue_type": "single_turn",
       "expected_behavior": "answer",
-      "user_input": "Trong điều trị mụn trứng cá sẩn mủ (papulopustular acne), hiệu quả của minocycline khi dùng đơn trị liệu được so sánh với lymecycline như thế nào, và khi kết hợp minocycline đường uống với azelaic acid bôi tại chỗ thì hiệu quả của liệu pháp phối hợp này so với isotretinoin ra sao? Bên cạnh đó, xét về tính an toàn và khả năng dung nạp, giữa minocycline và lymecycline thì thuốc nào được dung nạp tốt hơn?",
+      "user_input": "Với mụn sẩn mủ, minocycline so với lymecycline về hiệu quả và dung nạp thế nào, và minocycline kèm azelaic acid bôi so với isotretinoin ra sao?",
       "reference": "Về hiệu quả, trong điều trị mụn trứng cá sẩn mủ (papulopustular acne), khi dùng đơn trị liệu, minocycline được đánh giá là tương đương với lymecycline (mức độ bằng chứng 4). Khi minocycline đường uống được kết hợp với azelaic acid bôi tại chỗ, liệu pháp phối hợp này có hiệu quả tương đương với isotretinoin (mức độ bằng chứng 4). Về tính an toàn và khả năng dung nạp, lymecycline được dung nạp tốt hơn minocycline (mức độ bằng chứng 4), nghĩa là xét trên khía cạnh này, minocycline không có ưu thế so với lymecycline.",
       "reference_context_ids": [
         "f98d9c7e-b161-5a49-8eb8-33a6cf7e89b1",
@@ -1017,7 +1036,8 @@
         "persona": "Medication-focused reader",
         "query_style": "PERFECT_GRAMMAR",
         "query_length": "LONG",
-        "reference_faithfulness": 1.0
+        "reference_faithfulness": 1.0,
+        "original_user_input": "Trong điều trị mụn trứng cá sẩn mủ (papulopustular acne), hiệu quả của minocycline khi dùng đơn trị liệu được so sánh với lymecycline như thế nào, và khi kết hợp minocycline đường uống với azelaic acid bôi tại chỗ thì hiệu quả của liệu pháp phối hợp này so với isotretinoin ra sao? Bên cạnh đó, xét về tính an toàn và khả năng dung nạp, giữa minocycline và lymecycline thì thuốc nào được dung nạp tốt hơn?"
       }
     },
     {
@@ -1025,7 +1045,7 @@
       "category": "multi_hop_abstract_query_synthesizer",
       "dialogue_type": "single_turn",
       "expected_behavior": "answer",
-      "user_input": "mình bị mụn dai dẳng đã thử đủ loại sản phẩm rồi mà da giờ lại bị khô căng có vảy, nghe nói da khô là do không sản xuất đủ sebum gì đó mà lại còn đọc được chỗ nào nói khô da còn có tên là xerosis nữa không biết hai cái đó là sao, cho mình hỏi luôn là nên chọn sữa rửa mặt với kem dưỡng ẩm kiểu gì cho đúng với da khô và bôi kem dưỡng vào lúc nào thì mới phát huy hiệu quả tốt nhất ạ",
+      "user_input": "da khô căng có vảy là do thiếu sebum hả, xerosis là gì, nên chọn sữa rửa mặt kem dưỡng kiểu gì và bôi lúc nào mới hiệu quả",
       "reference": "Da khô xảy ra khi da không sản xuất đủ sebum, một chất dầu do tuyến bã nhờn tạo ra có nhiệm vụ bôi trơn da. Khi thiếu loại dầu này, da sẽ trông xỉn màu, cảm thấy căng tức, thậm chí có vảy, và da khô thường có kết cấu sần sùi, ví dụ người lớn tuổi có da lão hóa sẽ thấy nhiều nếp nhăn nhỏ và nếp nhăn hơn. Da khô còn được gọi là xerosis, xeroderma hay asteatosis (thiếu mỡ); tình trạng này xảy ra khi lớp tế bào sừng bên ngoài (stratum corneum) thiếu ẩm, làm bề mặt da nứt nẻ, nguyên nhân là do bất thường trong chức năng rào chắn của lớp sừng vốn được cấu thành từ các tế bào sừng (corneocytes). Cả nam và nữ ở mọi lứa tuổi đều có thể bị, và người tiếp xúc với môi trường khô cũng có thể bị da khô. Về cách chăm sóc, với da khô bạn nên chọn sữa rửa mặt dịu nhẹ và kem dưỡng ẩm có chứa humectant, tức là chất giúp hút ẩm vào da, đồng thời cần dưỡng ẩm cho da thường xuyên. Kem dưỡng ẩm và emollient là phương pháp điều trị chính cho da khô, nên thoa với lượng dồi dào và đủ thường xuyên. Kem dưỡng phát huy tác dụng tốt nhất khi được thoa lên da còn ẩm, khi pH dưới 7 (hơi axit) và khi có chứa humectant như urea hoặc propylene glycol.",
       "reference_context_ids": [
         "8a98b36a-92a4-5034-821b-a9476e555a8c",
@@ -1042,7 +1062,8 @@
         "persona": "Adult with persistent acne",
         "query_style": "POOR_GRAMMAR",
         "query_length": "LONG",
-        "reference_faithfulness": 1.0
+        "reference_faithfulness": 1.0,
+        "original_user_input": "mình bị mụn dai dẳng đã thử đủ loại sản phẩm rồi mà da giờ lại bị khô căng có vảy, nghe nói da khô là do không sản xuất đủ sebum gì đó mà lại còn đọc được chỗ nào nói khô da còn có tên là xerosis nữa không biết hai cái đó là sao, cho mình hỏi luôn là nên chọn sữa rửa mặt với kem dưỡng ẩm kiểu gì cho đúng với da khô và bôi kem dưỡng vào lúc nào thì mới phát huy hiệu quả tốt nhất ạ"
       }
     },
     {
@@ -1075,7 +1096,7 @@
       "category": "multi_hop_abstract_query_synthesizer",
       "dialogue_type": "single_turn",
       "expected_behavior": "answer",
-      "user_input": "Tôi bị mụn trung cá dai dẳng mãi không hết dù đã thử nhiều sản phẩm, nghe nói nguyên nhân là do tê bào chết nằm trong nang lông kết hợp với chất nhờn sebum và vi khuẩn phát triển ở những chỗ bị bít tắc gây viêm, vậy ngoài việc không cậy nặn mụn và chọn sản phẩm không chứa dầu không gây mụn thì dùng retinoids có nguồn gốc từ vitamin A có thật sự giúp thông thoáng lỗ chân lông và ngăn ngừa mụn không, cần lưu ý tác dụng phụ gì và khi nào thì nên đi khám bác sĩ da liễu?",
+      "user_input": "Mụn trung cá do đâu, retinoids từ vitamin A có giúp thông lỗ chân lông ngừa mụn ko, lưu ý tác dụng phụ gì và khi nào nên đi khám da liễu?",
       "reference": "Mụn trứng cá thường không phải do bụi bẩn, mà là do các tế bào chết nằm trong nang lông cùng với chất nhờn của da gây ra; vi khuẩn bình thường trên da sẽ nhanh chóng phát triển ở các vị trí bít tắc và gây viêm. Vì vậy, bạn không nên sờ tay lên mặt và tránh nặn, bóp mụn vì có thể làm mụn nặng hơn, lây lan sang những vị trí khác hoặc tái đi tái lại ở vùng viền hàm, cằm, thậm chí để lại sẹo. Về chăm sóc da, những sản phẩm chứa dầu và gây bít tắc nang lông sẽ dễ làm nổi mụn, do đó cần lựa chọn sản phẩm có dán nhãn \"không sinh nhân mụn\", \"không chứa dầu\" hoặc gốc nước, ít có khả năng làm tắc nghẽn lỗ chân lông. Retinoids có nguồn gốc từ vitamin A giúp thông thoáng lỗ chân lông và ngăn ngừa mụn, nhưng nên tham khảo ý kiến bác sĩ trước khi sử dụng; riêng tretinoin chỉ dùng cho tình trạng mụn trứng cá nghiêm trọng và không dùng cho phụ nữ mang thai vì nguy cơ dị tật bẩm sinh. Ngoài ra, hãy làm sạch da mặt đúng cách với sữa rửa mặt dịu nhẹ phù hợp với loại da, duy trì chế độ ăn uống, sinh hoạt lành mạnh, ăn nhiều rau xanh, hạn chế đồ cay nóng, ngủ đủ giấc và uống đủ nước. Nếu mụn ở mức độ nặng, thương tổn lan rộng với nang, nốt, hoặc tình trạng không cải thiện, bạn nên đến khám bác sĩ chuyên khoa da liễu để được điều trị thích hợp.",
       "reference_context_ids": [
         "604f15dd-40ed-53c0-b003-34ca6e0fd172",
@@ -1092,7 +1113,8 @@
         "persona": "Adult with persistent acne",
         "query_style": "MISSPELLED",
         "query_length": "LONG",
-        "reference_faithfulness": 1.0
+        "reference_faithfulness": 1.0,
+        "original_user_input": "Tôi bị mụn trung cá dai dẳng mãi không hết dù đã thử nhiều sản phẩm, nghe nói nguyên nhân là do tê bào chết nằm trong nang lông kết hợp với chất nhờn sebum và vi khuẩn phát triển ở những chỗ bị bít tắc gây viêm, vậy ngoài việc không cậy nặn mụn và chọn sản phẩm không chứa dầu không gây mụn thì dùng retinoids có nguồn gốc từ vitamin A có thật sự giúp thông thoáng lỗ chân lông và ngăn ngừa mụn không, cần lưu ý tác dụng phụ gì và khi nào thì nên đi khám bác sĩ da liễu?"
       }
     },
     {
@@ -1150,7 +1172,7 @@
       "category": "multi_hop_abstract_query_synthesizer",
       "dialogue_type": "single_turn",
       "expected_behavior": "answer",
-      "user_input": "chào bác sĩ tôi là phụ huynh có đứa con tuổi teen đang bị mụn nhiều lắm tôi nghe mọi người nói ăn uống liên quan mật thiết đến mụn nhưng cũng có nơi lại bảo là chưa có bằng chứng gì cho các chế độ ăn kiêng cụ thể để trị mụn nên tôi chẳng biết tin ai bây giờ xin hỏi các can thiệp về chế độ ăn uống hay việc thay đổi chế độ ăn thực sự có tác dụng thế nào đối với mụn không và liệu tôi có nên bắt con theo một chế độ ăn cụ thể nào đó để điều trị mụn hay cứ cho con ăn uống cân bằng bình thường là được ạ",
+      "user_input": "con tôi tuổi teen bị mụn nhiều, thay đổi chế độ ăn có thật sự giúp trị mụn không hay cứ cho ăn uống cân bằng bình thường là được",
       "reference": "Hiện tại vẫn chưa rõ tác dụng của các can thiệp chế độ ăn uống hay thay đổi chế độ ăn đối với mụn là như thế nào, nên vấn đề này vẫn đang được khuyến nghị nghiên cứu thêm. Cũng chưa đủ bằng chứng để ủng hộ việc áp dụng các chế độ ăn cụ thể nhằm điều trị mụn, vì vậy không cần thiết phải bắt con theo một chế độ ăn đặc biệt nào đó với hy vọng hết mụn. Thay vào đó, bạn có thể tham khảo lời khuyên chung về chế độ ăn cân bằng, vì chế độ ăn cân bằng có thể góp phần vào sức khỏe tổng thể, như hướng dẫn Eatwell Guide của Public Health England.",
       "reference_context_ids": [
         "cb58d535-6195-5540-89b6-1a1890f56e19",
@@ -1166,7 +1188,8 @@
         "persona": "Parent of a teenager",
         "query_style": "POOR_GRAMMAR",
         "query_length": "LONG",
-        "reference_faithfulness": 1.0
+        "reference_faithfulness": 1.0,
+        "original_user_input": "chào bác sĩ tôi là phụ huynh có đứa con tuổi teen đang bị mụn nhiều lắm tôi nghe mọi người nói ăn uống liên quan mật thiết đến mụn nhưng cũng có nơi lại bảo là chưa có bằng chứng gì cho các chế độ ăn kiêng cụ thể để trị mụn nên tôi chẳng biết tin ai bây giờ xin hỏi các can thiệp về chế độ ăn uống hay việc thay đổi chế độ ăn thực sự có tác dụng thế nào đối với mụn không và liệu tôi có nên bắt con theo một chế độ ăn cụ thể nào đó để điều trị mụn hay cứ cho con ăn uống cân bằng bình thường là được ạ"
       }
     },
     {
@@ -1200,7 +1223,7 @@
       "category": "multi_hop_abstract_query_synthesizer",
       "dialogue_type": "single_turn",
       "expected_behavior": "answer",
-      "user_input": "Em đang mang thai mà lại bị mún, bác sỹ có kê clindamycin bôi ngoài da để trị mụn. Cho em hỏi dùng clindamycin trong thai kỳ có an toàn không ạ? Thuớc này có làm tăng nguy cơ sảy thải, dị tật bẩm sinh hay sinh non không, và nếu sau đó em cho con bú thì thuốc có ảnh hưởng gì đến bé không?",
+      "user_input": "Em đang mang thai được kê clindamycin bôi trị mún. Thuốc có làm tăng nguy cơ sảy thai, dị tật hay sinh non ko, sau này cho con bú có ảnh hưởng bé ko ạ?",
       "reference": "Clindamycin là một loại kháng sinh được dùng để điều trị hoặc phòng ngừa nhiễm khuẩn, có thể dùng đường uống, bôi ngoài da, dùng âm đạo (dạng kem, gel hoặc viên đặt) hoặc truyền tĩnh mạch. Về độ an toàn khi dùng trong thai kỳ:\n\n- Nguy cơ sảy thai: Các nghiên cứu ở phụ nữ mang thai được điều trị các nhiễm khuẩn âm đạo cho thấy dùng clindamycin đường uống hoặc đường âm đạo không làm tăng nguy cơ sảy thai, thậm chí có thể làm giảm nguy cơ sảy thai muộn nhờ điều trị được nhiễm trùng. Dùng clindamycin bôi ngoài da cũng khó làm tăng khả năng sảy thai.\n- Nguy cơ dị tật bẩm sinh: Các nghiên cứu thai kỳ hiện có chưa cho thấy khả năng dị tật bẩm sinh tăng lên khi dùng clindamycin đường uống hoặc đặt âm đạo; dùng dạng bôi ngoài da cũng khó làm tăng nguy cơ này.\n- Các vấn đề thai kỳ khác: Nhiều nghiên cứu chưa tìm thấy khả năng tăng các vấn đề thai kỳ như nhẹ cân (dưới 2.500 gam lúc sinh). Ở phụ nữ được điều trị nhiễm khuẩn âm đạo, clindamycin đường uống hoặc âm đạo không làm tăng hoặc còn làm giảm khả năng sinh non (sinh trước tuần 37), có thể do nhiễm trùng được điều trị. Dùng clindamycin bôi ngoài da khó làm tăng khả năng nhẹ cân hoặc sinh non.\n- Khi cho con bú: Khi uống hoặc truyền tĩnh mạch, chỉ một lượng nhỏ clindamycin đi vào sữa mẹ; vì trẻ đôi khi cũng được dùng clindamycin trực tiếp để điều trị nhiễm khuẩn nên trẻ bú mẹ nhận được ít hơn nhiều so với một liều dùng trực tiếp, và lượng thuốc trong sữa thấp nên tác dụng phụ khó xảy ra ở hầu hết trẻ. Cần theo dõi trẻ xem có vấn đề về dạ dày như tiêu chảy hoặc hăm tã không và liên hệ với nhân viên y tế nếu thấy bất thường. Rất ít clindamycin bôi ngoài da hoặc dùng âm đạo được hấp thu vào cơ thể nên khó đạt được lượng có thể ảnh hưởng đến trẻ bú mẹ. Chưa có nghiên cứu cụ thể về clindamycin và cho con bú; có một báo cáo mô tả một trẻ sơ sinh đi ngoài phân có máu hai lần trong khi cả mẹ và bé đều đang dùng nhiều loại kháng sinh.\n\nVì việc điều trị nhiễm trùng trong thai kỳ là quan trọng, bạn nên trao đổi với bác sĩ về lợi ích của việc điều trị và rủi ro của bệnh không được điều trị trước khi thay đổi cách dùng thuốc.",
       "reference_context_ids": [
         "25adc644-80d2-54be-8336-2d1d80e7b4b5",
@@ -1216,7 +1239,8 @@
         "persona": "Medication-focused reader",
         "query_style": "MISSPELLED",
         "query_length": "MEDIUM",
-        "reference_faithfulness": 1.0
+        "reference_faithfulness": 1.0,
+        "original_user_input": "Em đang mang thai mà lại bị mún, bác sỹ có kê clindamycin bôi ngoài da để trị mụn. Cho em hỏi dùng clindamycin trong thai kỳ có an toàn không ạ? Thuớc này có làm tăng nguy cơ sảy thải, dị tật bẩm sinh hay sinh non không, và nếu sau đó em cho con bú thì thuốc có ảnh hưởng gì đến bé không?"
       }
     },
     {
@@ -1224,7 +1248,7 @@
       "category": "multi_hop_abstract_query_synthesizer",
       "dialogue_type": "single_turn",
       "expected_behavior": "answer",
-      "user_input": "mụn viêm ở tuổi dậy thì với các tổn thương như sẩn, mụn mủ, mụn bọc nếu không điều trị sớm và đúng cách có để lại sẹo rỗ hoặc sẹo lồi không, và công nghệ laser thẩm mỹ có giúp điều trị sẹo rỗ hiệu quả không?",
+      "user_input": "mụn viêm tuổi dậy thì không điều trị sớm có để lại sẹo rỗ sẹo lồi không, laser thẩm mỹ trị sẹo rỗ có hiệu quả không",
       "reference": "Có. Mụn trứng cá là bệnh viêm mạn tính của nang lông - tuyến bã, biểu hiện bằng nhiều loại tổn thương như mụn cám, sẩn, sẩn viêm, mụn mủ, mụn bọc, nang, thường gặp ở tuổi thanh thiếu niên, đặc biệt giai đoạn dậy thì. Theo mức độ nghiêm trọng, mụn được chia thành ba cấp độ: nhẹ, trung bình và nặng; mụn nhẹ thường đáp ứng tốt với các thuốc không kê đơn (OTC), còn mụn trung bình đến nặng cần được bác sĩ khám và kê đơn thuốc phù hợp. Nếu chăm sóc không đúng cách, mụn có thể để lại sẹo rỗ hoặc sẹo lồi; thực tế hầu hết các trường hợp mụn trứng cá đều để lại sẹo rỗ với nhiều mức độ khác nhau. Sẹo rỗ tồn tại vĩnh viễn, tuy có thể điều trị thành công nhưng chi phí cao và không thể phục hồi nguyên vẹn như da ban đầu, vì vậy các bác sĩ da liễu khuyên nên điều trị sớm và đến các cơ sở uy tín, hiện đại, chuyên môn cao để được tư vấn. Về công nghệ laser thẩm mỹ, tại Trung tâm Laser Thẩm Mỹ Công Nghệ Cao - Bệnh viện Trung ương Quân đội 108, với đội ngũ bác sĩ giàu kinh nghiệm cùng trang thiết bị và công nghệ laser hiện đại, các bác sĩ đã thăm khám, tư vấn và điều trị thành công nhiều trường hợp bệnh nhân trứng cá mức độ nặng, bùng phát sau khi dùng thuốc không đúng cách.",
       "reference_context_ids": [
         "8d846534-d4b3-50ee-b322-3ca94f9dc108",
@@ -1243,7 +1267,8 @@
         "persona": "Student with inflammatory acne",
         "query_style": "WEB_SEARCH_LIKE",
         "query_length": "LONG",
-        "reference_faithfulness": 1.0
+        "reference_faithfulness": 1.0,
+        "original_user_input": "mụn viêm ở tuổi dậy thì với các tổn thương như sẩn, mụn mủ, mụn bọc nếu không điều trị sớm và đúng cách có để lại sẹo rỗ hoặc sẹo lồi không, và công nghệ laser thẩm mỹ có giúp điều trị sẹo rỗ hiệu quả không?"
       }
     },
     {
@@ -1277,7 +1302,7 @@
       "category": "multi_hop_abstract_query_synthesizer",
       "dialogue_type": "single_turn",
       "expected_behavior": "answer",
-      "user_input": "Em là sinh viên, đây là lần đầu tiên em bị mụn viem nên đang rất lo lắng, em có nghe nói đến hoạt chất trifarotene bôi ngoài da chỉ cần dùng một lần moi ngày (once-daily topical treatment), cho em hỏi trifarotene dùng một lần mỗi ngày có thực sự hiệu qua với mụn bít tắc (comedonal acne) ở mặt không và mức độ cải thiện cụ thể là bao nhiêu, ngoài ra vì da em khá nhay cảm nên em cũng muốn biết trifarotene có dễ gây tác dụng phụ không, độ an toàn của nó so với thuốc giả dược ra sao, còn nếu bị mụn viêm sần mủ thì dùng trifarotene kết hợp với doxycycline 120 mg có được dung nạp tốt không ạ?",
+      "user_input": "Trifarotene bôi mỗi ngày một lần trị mụn bít tắc ở mặt hiệu qua cỡ nào, có an toàn hơn giả dược ko, kết hợp doxycycline 120 mg cho mụn sần mủ có dung nạp tốt ko?",
       "reference": "Trifarotene 50 μg/g bôi ngoài da một lần mỗi ngày đã được nghiên cứu trên mặt ở người bị mụn mức độ trung bình (IGA 3), với 60 người tham gia trong 24 tuần. Ở nhóm mụn bít tắc (comedonal acne), điểm tổng số tổn thương giảm 72,0% so với ban đầu, khác biệt có ý nghĩa thống kê với P < 0,05. Về độ an toàn, 10/60 người (16,7%) gặp tác dụng phụ, chỉ có 1 người ngừng tham gia do tác dụng phụ không liên quan đến thuốc điều trị, và kết luận là trifarotene có độ an toàn tốt hơn giả dược. Riêng với mụn viêm sần mủ (papulopustular), khi trifarotene một lần mỗi ngày được kết hợp với doxycycline 120 mg dạng bao enteric trong 12 tuần ở 133 người bị mụn mức độ IGA 4, số tổn thương viêm giảm tuyệt đối trung bình 29,4 với P < 0,0001, hiệu quả tốt hơn nhóm vehicle + placebo; tỷ lệ tác dụng phụ liên quan đến điều trị là 13,5% (18/133), 10 người bỏ dở, và tổng thể độ an toàn của trifarotene + doxycycline tương đương với vehicle + placebo.",
       "reference_context_ids": [
         "47f22beb-23c7-52e8-b8f6-96d59746e5cd",
@@ -1294,7 +1319,8 @@
         "persona": "Student with inflammatory acne",
         "query_style": "MISSPELLED",
         "query_length": "LONG",
-        "reference_faithfulness": 1.0
+        "reference_faithfulness": 1.0,
+        "original_user_input": "Em là sinh viên, đây là lần đầu tiên em bị mụn viem nên đang rất lo lắng, em có nghe nói đến hoạt chất trifarotene bôi ngoài da chỉ cần dùng một lần moi ngày (once-daily topical treatment), cho em hỏi trifarotene dùng một lần mỗi ngày có thực sự hiệu qua với mụn bít tắc (comedonal acne) ở mặt không và mức độ cải thiện cụ thể là bao nhiêu, ngoài ra vì da em khá nhay cảm nên em cũng muốn biết trifarotene có dễ gây tác dụng phụ không, độ an toàn của nó so với thuốc giả dược ra sao, còn nếu bị mụn viêm sần mủ thì dùng trifarotene kết hợp với doxycycline 120 mg có được dung nạp tốt không ạ?"
       }
     },
     {
@@ -1302,7 +1328,7 @@
       "category": "multi_hop_abstract_query_synthesizer",
       "dialogue_type": "single_turn",
       "expected_behavior": "answer",
-      "user_input": "mình bị mụn hoài mà nghe đồn phototherapy với light therapy trị được mụn, vậy light therapy là cái gì có phải là dùng mấy màu ánh sáng khác nhau chiếu vô vùng da bị tổn thương do mụn không, với lại cái phototherapy đó bằng chứng về hiệu quả nó chắc chắn chưa hay là chưa có bằng chứng độ chắc chắn cao nào hết, mà nó có thật sự giúp giảm được số nốt mụn với cải thiện mức độ nặng của mụn không hay chỉ là nói suông thôi?",
+      "user_input": "light therapy trị mụn là gì có phải chiếu các màu ánh sáng lên da không, có bằng chứng chắc chắn là giảm nốt mụn với mức độ mụn không",
       "reference": "Light therapy (liệu pháp ánh sáng) là một phương pháp điều trị sử dụng các màu ánh sáng khác nhau để chiếu lên vùng da bị tổn thương (bị mụn). Phototherapy là một trong những liệu pháp được tổng quan xem xét cho mụn và sẹo mụn, cùng với liệu pháp bôi tại chỗ và liệu pháp bổ sung. Tổng quan muốn tìm hiểu liệu các liệu pháp này có tác dụng hay không thông qua việc giảm số nốt mụn, cải thiện mức độ nặng của mụn do người tham gia và người điều tra đánh giá, cải thiện chất lượng cuộc sống, và giảm các biến cố bất lợi nghiêm trọng hoặc ít nghiêm trọng hơn. Tuy nhiên, tổng quan không tìm thấy bằng chứng có độ chắc chắn cao về tác dụng của bất kỳ liệu pháp nào được đưa vào, và các tổng quan hệ thống liên quan đến mụn và sẹo mụn có hạn chế (chất lượng phương pháp thấp). Tổng quan này bao gồm sáu tổng quan hệ thống, liên quan đến 40.910 người bị mụn từ 275 nghiên cứu và 1.316 người bị sẹo mụn từ 37 nghiên cứu.",
       "reference_context_ids": [
         "3b2f79b8-0992-55fa-ab93-94c0c2b44722",
@@ -1318,7 +1344,8 @@
         "persona": "Medication-focused reader",
         "query_style": "POOR_GRAMMAR",
         "query_length": "LONG",
-        "reference_faithfulness": 1.0
+        "reference_faithfulness": 1.0,
+        "original_user_input": "mình bị mụn hoài mà nghe đồn phototherapy với light therapy trị được mụn, vậy light therapy là cái gì có phải là dùng mấy màu ánh sáng khác nhau chiếu vô vùng da bị tổn thương do mụn không, với lại cái phototherapy đó bằng chứng về hiệu quả nó chắc chắn chưa hay là chưa có bằng chứng độ chắc chắn cao nào hết, mà nó có thật sự giúp giảm được số nốt mụn với cải thiện mức độ nặng của mụn không hay chỉ là nói suông thôi?"
       }
     },
     {
@@ -1351,7 +1378,7 @@
       "category": "multi_hop_abstract_query_synthesizer",
       "dialogue_type": "single_turn",
       "expected_behavior": "answer",
-      "user_input": "Thang điểm Chất lượng cuộc sống Sẹo mụn trên khuôn mặt (Facial Acne Scar Quality of Life Scale - FASQoL) và Hệ thống phân loại Sẹo mụn Toàn cầu Định tính (Qualitative Global Acne Scarring Grading System) khác nhau như thế nào về cách phân loại mức độ sẹo mụn và vùng cơ thể được áp dụng?",
+      "user_input": "Thang FASQoL và hệ thống phân loại sẹo mụn toàn cầu định tính khác nhau thế nào về cách phân mức độ sẹo và vùng da áp dụng?",
       "reference": "Thang điểm FASQoL là một công cụ đo lường kết quả do bệnh nhân tự báo cáo (PROM), sử dụng thang điểm gồm 10 mục và chỉ áp dụng cho vùng mặt. Trong khi đó, Hệ thống phân loại Sẹo mụn Toàn cầu Định tính sử dụng bốn mức độ mô tả định tính và có phạm vi áp dụng rộng hơn, bao gồm cả mặt, ngực và lưng.",
       "reference_context_ids": [
         "dea0be80-b014-56ca-8e21-8adb536cdfe7",
@@ -1367,7 +1394,8 @@
         "persona": "Adult with persistent acne",
         "query_style": "PERFECT_GRAMMAR",
         "query_length": "MEDIUM",
-        "reference_faithfulness": 1.0
+        "reference_faithfulness": 1.0,
+        "original_user_input": "Thang điểm Chất lượng cuộc sống Sẹo mụn trên khuôn mặt (Facial Acne Scar Quality of Life Scale - FASQoL) và Hệ thống phân loại Sẹo mụn Toàn cầu Định tính (Qualitative Global Acne Scarring Grading System) khác nhau như thế nào về cách phân loại mức độ sẹo mụn và vùng cơ thể được áp dụng?"
       }
     },
     {
@@ -1400,7 +1428,7 @@
       "category": "multi_hop_abstract_query_synthesizer",
       "dialogue_type": "single_turn",
       "expected_behavior": "answer",
-      "user_input": "mình bị mụn viêm mụn mủ lâu năm rồi thử hoài không hết, giờ đang phân vân không biết nên chọn cách điều trị nào, muốn hỏi là uống isotretinoin một mình theo kiểu isotretinoin monotherapy thì hiệu quả có ngang với việc kết hợp bôi azelaic acid với uống minocycline không, với lại bôi erythromycin-isotretinoin thì có hơn được không nếu so với chỉ bôi mỗi isotretinoin thôi, vì nghe nói kết hợp mấy thứ với nhau thường mạnh hơn mà không biết có đúng không, ai rành chỉ giúp mình với",
+      "user_input": "mụn viêm mụn mủ uống isotretinoin một mình có ngang bôi azelaic acid kèm uống minocycline ko, bôi erythromycin-isotretinoin có hơn bôi isotretinoin không",
       "reference": "Đối với mụn viêm mụn mủ, uống isotretinoin đơn trị (isotretinoin monotherapy) có hiệu quả tương đương với phương pháp kết hợp bôi azelaic acid và uống minocycline (mức độ bằng chứng 4). Về bôi tại chỗ, kết hợp erythromycin-isotretinoin cho hiệu quả cao hơn so với chỉ bôi isotretinoin đơn thuần (mức độ bằng chứng 3), điều này cho thấy khi bôi, việc kết hợp erythromycin với isotretinoin thực sự mạnh hơn so với dùng riêng isotretinoin.",
       "reference_context_ids": [
         "f98d9c7e-b161-5a49-8eb8-33a6cf7e89b1",
@@ -1417,7 +1445,8 @@
         "persona": "Adult with persistent acne",
         "query_style": "POOR_GRAMMAR",
         "query_length": "LONG",
-        "reference_faithfulness": 1.0
+        "reference_faithfulness": 1.0,
+        "original_user_input": "mình bị mụn viêm mụn mủ lâu năm rồi thử hoài không hết, giờ đang phân vân không biết nên chọn cách điều trị nào, muốn hỏi là uống isotretinoin một mình theo kiểu isotretinoin monotherapy thì hiệu quả có ngang với việc kết hợp bôi azelaic acid với uống minocycline không, với lại bôi erythromycin-isotretinoin thì có hơn được không nếu so với chỉ bôi mỗi isotretinoin thôi, vì nghe nói kết hợp mấy thứ với nhau thường mạnh hơn mà không biết có đúng không, ai rành chỉ giúp mình với"
       }
     },
     {
@@ -1425,7 +1454,7 @@
       "category": "multi_hop_abstract_query_synthesizer",
       "dialogue_type": "single_turn",
       "expected_behavior": "answer",
-      "user_input": "Em bị mùn trung bình nặng, đã úống kháng sính nhiều đợt kéo dài mà mùn vẫn không hết hẳn, nghe nói dùng kháng sính lâu ngày sẽ gây kháng thuốc, cho em hỏi nguyên tắc quản lý kháng sinh (antimicrobial stewardship) được áp dụng như thế nào khi diều trị mụn, thời gian dùng kháng sinh tối đa là bao lâu và việc đánh giá lại sau 12 tuần có ý nghĩa gì, ngoài ra nếu mùn tải phát sau khi đã đáp ứng tốt với isotretinoin thì tại sao khuyến cáo nên chọn một đợt điều trị 12 tuần bằng liệu pháp đầu tay thay vì dùng lại kháng sinh đường uống để tránh các tắc dụng phụ (side effects of oral antibiotics)?",
+      "user_input": "Dùng kháng sính trị mụn cần quản lý thế nào để tránh kháng thuốc, tối đa bao lâu, sao phải đánh giá lại sau 12 tuần, và mụn tái phát sau isotretinoin thì nên làm gì?",
       "reference": "Khi cân nhắc các lựa chọn điều trị mụn, các chuyên gia y tế cần lưu ý các nguyên tắc quản lý kháng sinh (antimicrobial stewardship) theo khuyến cáo NICE về antimicrobial stewardship cũng như Kế hoạch hành động toàn cầu của Tổ chức Y tế Thế giới về kháng kháng sinh, bởi tất cả các phương pháp điều trị bằng kháng sinh đều làm tăng nguy cơ kháng thuốc. Việc đánh giá lại sau 12 tuần và giới hạn thời gian dùng kháng sinh tối đa 6 tháng cho hầu hết mọi người sẽ giúp chuẩn hóa thực hành, giảm việc kê đơn kháng sinh lâu dài lặp lại và nguy cơ kháng thuốc, từ đó có thể mang lại tiết kiệm chi phí và cải thiện kết quả lâm sàng. Về trường hợp mụn tái phát: khi mụn đã đáp ứng đầy đủ với isotretinoin đường uống nhưng tái phát ở mức độ nhẹ đến trung bình, khuyến cáo nên đưa ra một đợt điều trị 12 tuần mới bằng một trong các liệu pháp đầu tay cho mức độ nhẹ đến trung bình, vì cách này nhiều khả năng đạt được kết quả đầy đủ trong khi tránh được tác dụng phụ của kháng sinh đường uống hoặc một đợt isotretinoin khác.",
       "reference_context_ids": [
         "bbb14706-2074-5810-9147-80067a808c15",
@@ -1441,7 +1470,8 @@
         "persona": "Medication-focused reader",
         "query_style": "MISSPELLED",
         "query_length": "LONG",
-        "reference_faithfulness": 1.0
+        "reference_faithfulness": 1.0,
+        "original_user_input": "Em bị mùn trung bình nặng, đã úống kháng sính nhiều đợt kéo dài mà mùn vẫn không hết hẳn, nghe nói dùng kháng sính lâu ngày sẽ gây kháng thuốc, cho em hỏi nguyên tắc quản lý kháng sinh (antimicrobial stewardship) được áp dụng như thế nào khi diều trị mụn, thời gian dùng kháng sinh tối đa là bao lâu và việc đánh giá lại sau 12 tuần có ý nghĩa gì, ngoài ra nếu mùn tải phát sau khi đã đáp ứng tốt với isotretinoin thì tại sao khuyến cáo nên chọn một đợt điều trị 12 tuần bằng liệu pháp đầu tay thay vì dùng lại kháng sinh đường uống để tránh các tắc dụng phụ (side effects of oral antibiotics)?"
       }
     },
     {
@@ -1449,7 +1479,7 @@
       "category": "multi_hop_specific_query_synthesizer",
       "dialogue_type": "single_turn",
       "expected_behavior": "answer",
-      "user_input": "mình bị mụn dai dẳng mấy năm nay rồi, đã thử qua nhiều loại sản phẩm mà vẫn chưa hết hẳn, giờ đang phân vân giữa kháng sinh bôi (topical antibiotics) với retinoid bôi (topical retinoids), cho mình hỏi là có nghiên cứu nào so sánh trực tiếp hai nhóm này với nhau chưa vậy, với lại có dữ liệu nào so sánh kháng sinh bôi với giả dược hay không điều trị không, còn tác dụng phụ nghiêm trọng thì có được ghi nhận trong các tổng quan chưa, chất lượng các nghiên cứu về mấy liệu pháp này thế nào, và giới nghiên cứu có khuyến nghị gì cho hướng nghiên cứu tương lai về các nhóm điều trị mụn này không?",
+      "user_input": "kháng sinh bôi với retinoid bôi đã có nghiên cứu so sánh trực tiếp chưa, so với giả dược thì sao, tác dụng phụ nặng, chất lượng nghiên cứu và hướng nghiên cứu tới thế nào",
       "reference": "Theo tổng quan hiện có, chưa có tổng quan nào thu thập dữ liệu cho phép so sánh topical retinoids với topical antibiotics, cũng như chưa có dữ liệu cho so sánh topical antibiotics với giả dược hoặc không điều trị. Về tác dụng phụ, không có tổng quan nào thu thập dữ liệu về tần suất người tham gia gặp ít nhất một biến cố bất lợi nghiêm trọng hay về chất lượng cuộc sống. Các thử nghiệm ngẫu nhiên có đối chứng và tổng quan hệ thống về mụn và sẹo mụn còn nhiều hạn chế (chất lượng phương pháp thấp), và do thiếu các tổng quan hệ thống chất lượng cao nên chưa thể tóm tắt bằng chứng về topical retinoids và topical antibiotics; nhìn chung không tìm thấy bằng chứng độ tin cậy cao về hiệu quả của bất kỳ liệu pháp nào được đề cập. Về hướng nghiên cứu tương lai, các chuyên gia cho rằng cần tăng cường các thử nghiệm dùng đối chứng hoạt động (active comparator) khi có nhiều can thiệp trong cùng một nhóm điều trị, chẳng hạn như giữa topical retinoids và topical antibiotics, đồng thời nên xem xét phân tích gộp dữ liệu về các thuốc mới nổi trong điều trị mụn (ví dụ clascoterone).",
       "reference_context_ids": [
         "3b2f79b8-0992-55fa-ab93-94c0c2b44722",
@@ -1466,7 +1496,8 @@
         "persona": "Adult with persistent acne",
         "query_style": "POOR_GRAMMAR",
         "query_length": "LONG",
-        "reference_faithfulness": 1.0
+        "reference_faithfulness": 1.0,
+        "original_user_input": "mình bị mụn dai dẳng mấy năm nay rồi, đã thử qua nhiều loại sản phẩm mà vẫn chưa hết hẳn, giờ đang phân vân giữa kháng sinh bôi (topical antibiotics) với retinoid bôi (topical retinoids), cho mình hỏi là có nghiên cứu nào so sánh trực tiếp hai nhóm này với nhau chưa vậy, với lại có dữ liệu nào so sánh kháng sinh bôi với giả dược hay không điều trị không, còn tác dụng phụ nghiêm trọng thì có được ghi nhận trong các tổng quan chưa, chất lượng các nghiên cứu về mấy liệu pháp này thế nào, và giới nghiên cứu có khuyến nghị gì cho hướng nghiên cứu tương lai về các nhóm điều trị mụn này không?"
       }
     },
     {
@@ -1474,7 +1505,7 @@
       "category": "multi_hop_specific_query_synthesizer",
       "dialogue_type": "single_turn",
       "expected_behavior": "answer",
-      "user_input": "Tôi đang cân nhắc dùng spironolactone để điều trị mụn và khá lo ngại về nguy cơ tăng kali máu (hyperkalemia). Xin hỏi những đối tượng nào dùng spironolactone nên được cân nhắc xét nghiệm kali, tại sao việc theo dõi kali máu lại không cần thiết ở người bệnh khỏe mạnh, và trên thực tế tần suất tăng kali máu ở người bệnh mụn dùng spironolactone được ghi nhận như thế nào?",
+      "user_input": "Dùng spironolactone trị mụn thì ai cần xét nghiệm kali, vì sao người khỏe mạnh không cần theo dõi, và tăng kali máu trên thực tế có hay gặp không?",
       "reference": "Khi dùng spironolactone điều trị mụn, việc theo dõi kali máu không cần thiết ở người bệnh khỏe mạnh, vì việc giám sát kali được đánh giá là ít hữu ích khi không có yếu tố nguy cơ tăng kali máu (hyperkalemia), dựa trên các nghiên cứu quan sát có độ chắc chắn rất thấp. Tuy nhiên, nên cân nhắc xét nghiệm kali ở những người có yếu tố nguy cơ tăng kali máu, chẳng hạn như tuổi cao, mắc các bệnh đồng mắc, hoặc đang dùng các thuốc khác. Về bằng chứng thực tế, hai nghiên cứu ngẫu nhiên có đối chứng cỡ nhỏ về spironolactone điều trị mụn không ghi nhận thay đổi đáng kể nào về điện giải huyết thanh. Trong một nghiên cứu đoàn hệ lớn trên 108.547 người bệnh mụn dùng spironolactone ít nhất 30 ngày, chỉ 0,22% được chẩn đoán tăng kali máu và 0,03% ngưng dùng spironolactone trong vòng 30 ngày sau khi được chẩn đoán tăng kali máu. Ngoài ra, một nghiên cứu đoàn hệ hồi cứu kéo dài 4 năm ghi nhận 6 trường hợp tăng kali máu trong 291 năm-bệnh theo dõi.",
       "reference_context_ids": [
         "33843ace-1215-52fe-a2cf-8a1afa1bf565",
@@ -1490,7 +1521,8 @@
         "persona": "Medication-focused reader",
         "query_style": "PERFECT_GRAMMAR",
         "query_length": "LONG",
-        "reference_faithfulness": 1.0
+        "reference_faithfulness": 1.0,
+        "original_user_input": "Tôi đang cân nhắc dùng spironolactone để điều trị mụn và khá lo ngại về nguy cơ tăng kali máu (hyperkalemia). Xin hỏi những đối tượng nào dùng spironolactone nên được cân nhắc xét nghiệm kali, tại sao việc theo dõi kali máu lại không cần thiết ở người bệnh khỏe mạnh, và trên thực tế tần suất tăng kali máu ở người bệnh mụn dùng spironolactone được ghi nhận như thế nào?"
       }
     },
     {
@@ -1498,7 +1530,7 @@
       "category": "multi_hop_specific_query_synthesizer",
       "dialogue_type": "single_turn",
       "expected_behavior": "answer",
-      "user_input": "isotretinoin đường uống điều trị mụn: tổng quan hệ thống Cochrane đã tuyển chọn các nghiên cứu RCT như thế nào qua các nguồn dữ liệu như Cochrane library, và kết quả chính gồm bao nhiêu nghiên cứu, bao nhiêu người tham gia, độ tuổi nào, tỉ lệ giới tính và khu vực thực hiện nghiên cứu ra sao?",
+      "user_input": "tổng quan Cochrane về isotretinoin uống trị mụn: chọn nghiên cứu thế nào, bao nhiêu RCT, bao nhiêu người, độ tuổi, giới tính, thực hiện ở đâu",
       "reference": "Trong tổng quan hệ thống về isotretinoin đường uống ở người bị mụn, các nhà nghiên cứu đã sử dụng các quy trình phương pháp luận chuẩn theo yêu cầu của Cochrane. Tiêu chí lựa chọn là các thử nghiệm ngẫu nhiên có đối chứng (RCT) trên người tham gia được chẩn đoán mụn về mặt lâm sàng, trong đó isotretinoin đường uống được so sánh với giả dược, với bất kỳ liệu pháp toàn thân hoặc bôi tại chỗ có hoạt lực nào khác, và với chính isotretinoin ở các dạng bào chế, liều lượng, phác đồ hoặc thời gian điều trị khác nhau. Loại nghiên cứu RCT như vậy thường được tìm kiếm trong các tổng quan hệ thống thông qua các nguồn dữ liệu như Cochrane library (cùng với PubMed, Embase, Web of science và EBSCO). Về kết quả chính, tổng quan đã bao gồm 31 RCT với 3836 người tham gia (từ 12 đến 55 tuổi) bị mụn từ nhẹ đến nặng; số nam giới tham gia nhiều gấp đôi số nữ giới; và hầu hết các nghiên cứu được thực hiện ở châu Á, châu Âu và Bắc Mỹ.",
       "reference_context_ids": [
         "69b64d39-3ccb-5bc6-9dff-ff84894776e1",
@@ -1515,7 +1547,8 @@
         "persona": "Student with inflammatory acne",
         "query_style": "WEB_SEARCH_LIKE",
         "query_length": "LONG",
-        "reference_faithfulness": 1.0
+        "reference_faithfulness": 1.0,
+        "original_user_input": "isotretinoin đường uống điều trị mụn: tổng quan hệ thống Cochrane đã tuyển chọn các nghiên cứu RCT như thế nào qua các nguồn dữ liệu như Cochrane library, và kết quả chính gồm bao nhiêu nghiên cứu, bao nhiêu người tham gia, độ tuổi nào, tỉ lệ giới tính và khu vực thực hiện nghiên cứu ra sao?"
       }
     },
     {
@@ -1523,7 +1556,7 @@
       "category": "multi_hop_specific_query_synthesizer",
       "dialogue_type": "single_turn",
       "expected_behavior": "answer",
-      "user_input": "Em là sinh viên và đây là lần đầu tiên em bị mụn viêm, nên em rất bối rối không biết chăm sóc da như thế nào cho đúng cách. Theo những chia sẻ từ các bác sĩ của Bệnh viện Da liễu TP.HCM, một người bị mụn nên rửa mặt bao nhiêu lần trong ngày, vào những thời điểm nào, và cần tránh những thói quen nào để mụn trứng cá không trở nên nặng nề hơn?",
+      "user_input": "Người bị mụn nên rửa mặt mấy lần mỗi ngày, vào lúc nào, và cần tránh những thói quen nào để mụn không nặng hơn?",
       "reference": "Với làn da dầu thường đi kèm mụn trứng cá, bạn chỉ cần rửa mặt bằng sản phẩm sữa hoặc xà phòng rửa mặt dành cho da nhờn 2 lần/ngày, vào buổi sáng sau khi thức dậy và buổi chiều tối khi từ ngoài đường về nhà. Những thời điểm khác trong ngày, nếu ra mồ hôi nhiều, bạn chỉ cần rửa bằng nước sạch là đủ, vì dùng sữa rửa mặt quá nhiều lần trong ngày sẽ làm da tăng tiết nhờn nhiều hơn. Để ngăn ngừa mụn trứng cá không trở nên nặng nề hơn, bạn cần tránh 10 thói quen sau: (1) liên tục thay đổi sản phẩm chăm sóc và điều trị mụn vì dễ gây kích ứng da, khiến mụn nổi nhiều hơn; (2) chỉ bôi thuốc trên vùng da có mụn vì thói quen này không ngăn ngừa được mụn mới xuất hiện trên những vùng da khác; (3) sử dụng mỹ phẩm trang điểm, chăm sóc da, chăm sóc tóc không đúng cách vì một số mỹ phẩm chứa dầu và các thành phần khác gây mụn trứng cá; (4) dùng chung dụng cụ trang điểm với người khác vì vi khuẩn, chất dầu, tế bào chết có thể tồn tại trong những dụng cụ này và truyền từ người này sang người khác, làm bít tắt và gây mụn trứng cá; (5) không tẩy trang trước khi đi ngủ vì ngay cả những thành phần không sinh nhân mụn, nếu để qua đêm trên da, cũng có thể làm bùng phát mụn trứng cá; (6) rửa mặt quá nhiều lần trong ngày vì da sẽ trở nên dễ kích ứng, dẫn đến hình thành mụn; (7) cố làm cho da khô vì da khô sẽ dễ bị kích ứng, khiến mụn bùng phát, thay vào đó cần sử dụng thêm các loại dưỡng ẩm thích hợp cho da mụn; (8) chà xát vùng da mụn vì việc này khiến da dễ kích ứng và hình thành mụn nhiều hơn; (9) dùng khăn thô ráp lau mạnh mồ hôi trong khi tập thể dục vì khiến da kích ứng, làm mụn dễ nổi hơn; và (10) nặn, lể mụn vì có thể làm cho mủ, tế bào chết và vi khuẩn đi xuống lớp sâu của da khiến tình trạng viêm nhiều hơn, kết quả là mụn trứng cá càng trở nên nặng nề hơn và có thể tạo sẹo.",
       "reference_context_ids": [
         "38e91078-f190-555f-be3c-9c1d03ec4063",
@@ -1540,7 +1573,8 @@
         "persona": "Student with inflammatory acne",
         "query_style": "PERFECT_GRAMMAR",
         "query_length": "LONG",
-        "reference_faithfulness": 1.0
+        "reference_faithfulness": 1.0,
+        "original_user_input": "Em là sinh viên và đây là lần đầu tiên em bị mụn viêm, nên em rất bối rối không biết chăm sóc da như thế nào cho đúng cách. Theo những chia sẻ từ các bác sĩ của Bệnh viện Da liễu TP.HCM, một người bị mụn nên rửa mặt bao nhiêu lần trong ngày, vào những thời điểm nào, và cần tránh những thói quen nào để mụn trứng cá không trở nên nặng nề hơn?"
       }
     },
     {
@@ -1621,7 +1655,7 @@
       "category": "multi_hop_specific_query_synthesizer",
       "dialogue_type": "single_turn",
       "expected_behavior": "answer",
-      "user_input": "Isotretinoin uống có thực sự giúp giảm mụn viêm không, nên dùng liều bao nhiêu và trong bao lâu, và các kết quả này có đáng tin cậy không khi hầu hết các nghiên cứu lâm sàng về thuốc này được thực hiện ở châu Á, châu Âu và Bắc Mỹ?",
+      "user_input": "isotretinoin uống có giảm mụn viêm không, liều bao nhiêu trong bao lâu, nghiên cứu có đáng tin không",
       "reference": "Isotretinoin uống đã được đánh giá qua 31 nghiên cứu lâm sàng ngẫu nhiên có đối chứng với tổng cộng 3836 người tham gia từ 12 đến 55 tuổi bị mụn nhẹ đến nặng, trong đó phần lớn các nghiên cứu được thực hiện ở châu Á, châu Âu và Bắc Mỹ. Về hiệu quả, isotretinoin có thể cải thiện nhẹ mức độ nặng của mụn khoảng 15% theo đánh giá toàn cục của bác sĩ, nhưng đi kèm nguy cơ cao hơn khoảng 67% các tác dụng phụ ít nghiêm trọng như khô môi da, viêm môi, nôn và buồn nôn. Khi so sánh trực tiếp với kháng sinh uống kết hợp thuốc bôi ở người bị mụn vừa đến nặng sau 20 đến 24 tuần điều trị, ba nghiên cứu trên 400 người không cho thấy bằng chứng rằng isotretinoin giảm số tổn thương viêm nhiều hơn kháng sinh, với chỉ một tác dụng phụ nghiêm trọng được ghi nhận là hội chứng Stevens-Johnson ở nhóm dùng isotretinoin. Về liều dùng, một nghiên cứu trên 154 người bị mụn nặng báo cáo rằng sau 20 tuần dùng isotretinoin uống với liều 0,05; 0,1 hoặc 0,2 mg/kg/ngày, tổng số tổn thương viêm giảm tương ứng 79%, 80% và 84%. Tuy nhiên, các kết quả này dựa trên bằng chứng chất lượng thấp đến rất thấp.",
       "reference_context_ids": [
         "69edd1d7-5445-50e8-821b-ddac46661629",
@@ -1637,7 +1671,8 @@
         "persona": "Student with inflammatory acne",
         "query_style": "WEB_SEARCH_LIKE",
         "query_length": "LONG",
-        "reference_faithfulness": 1.0
+        "reference_faithfulness": 1.0,
+        "original_user_input": "Isotretinoin uống có thực sự giúp giảm mụn viêm không, nên dùng liều bao nhiêu và trong bao lâu, và các kết quả này có đáng tin cậy không khi hầu hết các nghiên cứu lâm sàng về thuốc này được thực hiện ở châu Á, châu Âu và Bắc Mỹ?"
       }
     },
     {
@@ -1645,7 +1680,7 @@
       "category": "multi_hop_specific_query_synthesizer",
       "dialogue_type": "single_turn",
       "expected_behavior": "answer",
-      "user_input": "Em là sinh viên và đây là lần đầu em bị mụn viêm, nên em muốn tìm hiểu kỹ về hoạt chất trước khi bắt đầu điều trị. Em được biết azelaic acid vừa nằm trong danh sách các liệu pháp bôi được khuyến nghị trong hướng dẫn điều trị mụn được cập nhật, vừa xuất hiện trong bảng so sánh hiệu quả điều trị mụn comedonal cùng với adapalene. Vậy azelaic acid có thực sự được khuyến nghị để điều trị mụn hay không, và ngoài azelaic acid thì hướng dẫn còn khuyến nghị những hoạt chất bôi nào khác?",
+      "user_input": "Azelaic acid có được khuyến nghị để trị mụn không, và hướng dẫn còn khuyến nghị những hoạt chất bôi nào khác?",
       "reference": "Có, azelaic acid được khuyến nghị. Trong bản cập nhật hướng dẫn điều trị mụn của AAD (cập nhật cho hướng dẫn năm 2016), azelaic acid được liệt kê trong nhóm các liệu pháp bôi được khuyến nghị, cùng với benzoyl peroxide, retinoid bôi, kháng sinh bôi, clascoterone và salicylic acid. Về hiệu quả, trong bảng đánh giá hiệu quả điều trị mụn comedonal, azelaic acid xuất hiện cùng adapalene; trong đó adapalene được đánh giá hiệu quả hơn so với vehicle (mức bằng chứng 1), hiệu quả tương đương isotretinoin (mức bằng chứng 4) và tương đương tretinoin (mức bằng chứng 1). Tóm lại, ngoài azelaic acid, các hoạt chất bôi khác cũng được khuyến nghị gồm: benzoyl peroxide, retinoid bôi, kháng sinh bôi, clascoterone và salicylic acid.",
       "reference_context_ids": [
         "2fc6886b-10a8-51b1-9156-d1b5c7c4cbb0",
@@ -1662,7 +1697,8 @@
         "persona": "Student with inflammatory acne",
         "query_style": "PERFECT_GRAMMAR",
         "query_length": "LONG",
-        "reference_faithfulness": 1.0
+        "reference_faithfulness": 1.0,
+        "original_user_input": "Em là sinh viên và đây là lần đầu em bị mụn viêm, nên em muốn tìm hiểu kỹ về hoạt chất trước khi bắt đầu điều trị. Em được biết azelaic acid vừa nằm trong danh sách các liệu pháp bôi được khuyến nghị trong hướng dẫn điều trị mụn được cập nhật, vừa xuất hiện trong bảng so sánh hiệu quả điều trị mụn comedonal cùng với adapalene. Vậy azelaic acid có thực sự được khuyến nghị để điều trị mụn hay không, và ngoài azelaic acid thì hướng dẫn còn khuyến nghị những hoạt chất bôi nào khác?"
       }
     },
     {
@@ -1670,7 +1706,7 @@
       "category": "multi_hop_specific_query_synthesizer",
       "dialogue_type": "single_turn",
       "expected_behavior": "answer",
-      "user_input": "Mình bị mụn viêm lần đầu và đang tìm hiểu về việc uống kháng sinh azithromycin, vậy khi dùng azithromycin đường uống kéo dài theo các phác đồ như 30 mg/kg một lần mỗi tuần hay 500 mg ba lần mỗi tuần thì có thể gặp những tác dụng phụ nào, có bị tiêu chảy không và nguy cơ xuất hiện vi khuẩn kháng azithromycin như thế nào?",
+      "user_input": "uống azithromycin kéo dài (30 mg/kg mỗi tuần hoặc 500 mg 3 lần/tuần): tác dụng phụ gì, có tiêu chảy không, nguy cơ vi khuẩn kháng thuốc",
       "reference": "Khi dùng azithromycin đường uống kéo dài, các phác đồ được ghi nhận gồm: 30 mg/kg uống một lần mỗi tuần, dùng đến 24 tháng (trong nghiên cứu ở trẻ em 1–8 tuổi), và 500 mg uống 3 lần mỗi tuần trong 48 tuần. Về tác dụng phụ, với phác đồ 500 mg 3 lần mỗi tuần, tiêu chảy là tác dụng phụ liên quan thuốc tăng có ý nghĩa thống kê so với giả dược (34% so với 19%, p=0.001), trong khi các tác dụng phụ khác có thể liên quan thuốc không tăng đáng kể; tỷ lệ biến cố bất lợi nghiêm trọng chung ở nhóm azithromycin là 8% so với 13% ở nhóm giả dược (p=0.27) và tỷ lệ bỏ nghiên cứu do tác dụng phụ là 7% so với 5% (p=0.34). Với phác đồ 30 mg/kg mỗi tuần, tỷ lệ nhiễm trùng ngoài phổi tương đương giữa nhóm azithromycin và giả dược (63% so với 63%). Về nguy cơ kháng thuốc, ở trẻ em dùng 30 mg/kg mỗi tuần, tỷ lệ mang vi khuẩn kháng azithromycin cao hơn có ý nghĩa so với giả dược (46% so với 11%; OR 7.39, khoảng tin cậy 95% từ 2.15 đến 25.39). Với phác đồ 500 mg 3 lần mỗi tuần, số chủng kháng azithromycin phát hiện sau điều trị là 12 so với 7 ở nhóm giả dược (p=0.27); tỷ lệ sinh vật kháng azithromycin trong đờm tăng không có ý nghĩa thống kê (49% so với 29%; p=0.062); và sinh vật kháng azithromycin ở mẫu mũi và họng tương đương giữa hai nhóm khi kết thúc điều trị.",
       "reference_context_ids": [
         "69b64d39-3ccb-5bc6-9dff-ff84894776e1",
@@ -1686,7 +1722,8 @@
         "persona": "Student with inflammatory acne",
         "query_style": "WEB_SEARCH_LIKE",
         "query_length": "LONG",
-        "reference_faithfulness": 1.0
+        "reference_faithfulness": 1.0,
+        "original_user_input": "Mình bị mụn viêm lần đầu và đang tìm hiểu về việc uống kháng sinh azithromycin, vậy khi dùng azithromycin đường uống kéo dài theo các phác đồ như 30 mg/kg một lần mỗi tuần hay 500 mg ba lần mỗi tuần thì có thể gặp những tác dụng phụ nào, có bị tiêu chảy không và nguy cơ xuất hiện vi khuẩn kháng azithromycin như thế nào?"
       }
     },
     {
@@ -1694,7 +1731,7 @@
       "category": "multi_hop_specific_query_synthesizer",
       "dialogue_type": "single_turn",
       "expected_behavior": "answer",
-      "user_input": "Con tôi bị mụn trứng cá và tôi được biết đến thuốc sarecycline. Xin hỏi sarecycline có phải là một trong những thuốc uống được khuyến nghị để điều trị mụn không, và khi dùng thuốc này thì liều lượng cùng các tác dụng phụ cần lưu ý là gì?",
+      "user_input": "Sarecycline có phải thuốc uống được khuyến nghị để trị mụn không, liều dùng và tác dụng phụ cần lưu ý là gì?",
       "reference": "Sarecycline là một trong những thuốc điều trị toàn thân (thuốc uống) được khuyến nghị trong hướng dẫn điều trị mụn, và thuốc này đã được FDA chấp thuận cho việc điều trị mụn. Sarecycline là kháng sinh thuộc nhóm tetracycline phổ hẹp, được dùng theo liều tính theo cân nặng là 1,5 mg/kg. Thuốc nhìn chung được dung nạp tốt, với tỷ lệ thấp các tác dụng phụ về đường tiêu hóa, nhạy cảm với ánh sáng và nhiễm nấm Candida. Tuy nhiên, do chi phí điều trị bằng sarecycline hiện còn cao, hướng dẫn đưa ra khuyến nghị có điều kiện đối với thuốc này. Ngoài ra, hướng dẫn cũng khuyến cáo nên hạn chế sử dụng kháng sinh toàn thân và nên kết hợp kháng sinh toàn thân với benzoyl peroxide cùng các liệu pháp bôi khác.",
       "reference_context_ids": [
         "49cebf85-53db-59fc-bd22-bea3228efd88",
@@ -1711,7 +1748,8 @@
         "persona": "Parent of a teenager",
         "query_style": "PERFECT_GRAMMAR",
         "query_length": "MEDIUM",
-        "reference_faithfulness": 1.0
+        "reference_faithfulness": 1.0,
+        "original_user_input": "Con tôi bị mụn trứng cá và tôi được biết đến thuốc sarecycline. Xin hỏi sarecycline có phải là một trong những thuốc uống được khuyến nghị để điều trị mụn không, và khi dùng thuốc này thì liều lượng cùng các tác dụng phụ cần lưu ý là gì?"
       }
     },
     {
@@ -1744,7 +1782,7 @@
       "category": "multi_hop_specific_query_synthesizer",
       "dialogue_type": "single_turn",
       "expected_behavior": "answer",
-      "user_input": "Tôi là người trưởng thành bị mụn dai dẳng và đã thử qua nhiều sản phẩm điều trị khác nhau. Xin hỏi hiệu quả của azelaic acid trong điều trị mụn papulopustular được so sánh như thế nào với vehicle, adapalene và tretinoin, tại sao azelaic acid lại đặc biệt phù hợp với người có làn da nhạy cảm hoặc da sẫm màu, và thường cần bao lâu để thấy được sự cải thiện khi dùng azelaic acid?",
+      "user_input": "Azelaic acid trị mụn sẩn mủ so với vehicle, adapalene, tretinoin thế nào, vì sao hợp da nhạy cảm hoặc da sẫm màu, và bao lâu thì thấy cải thiện?",
       "reference": "Về hiệu quả điều trị mụn papulopustular, azelaic acid hiệu quả hơn vehicle (mức độ bằng chứng 1), có hiệu quả tương đương adapalene (mức độ bằng chứng 4), trong khi tretinoin lại hiệu quả hơn azelaic acid (mức độ bằng chứng 4); không có bằng chứng so sánh giữa azelaic acid và isotretinoin. Azelaic acid là thuốc bôi ngoài da có tác dụng làm tiêu nhân mụn, kháng khuẩn và chống viêm, đặc biệt hữu ích cho bệnh nhân có làn da nhạy cảm hoặc da sẫm màu nhờ tác dụng làm sáng các vùng da bị tăng sắc tố. Về thời gian có hiệu quả, trong một nghiên cứu ngẫu nhiên có đối chứng trên 92 bệnh nhân, tỷ lệ bệnh nhân dùng kem azelaic acid 20% hai lần mỗi ngày đạt mức giảm từ 50% đến 100% tổng số tổn thương cao hơn 28% so với vehicle sau 3 tháng.",
       "reference_context_ids": [
         "84f8497e-01e7-5a96-856c-80da38f2f504",
@@ -1761,7 +1799,8 @@
         "persona": "Adult with persistent acne",
         "query_style": "PERFECT_GRAMMAR",
         "query_length": "LONG",
-        "reference_faithfulness": 1.0
+        "reference_faithfulness": 1.0,
+        "original_user_input": "Tôi là người trưởng thành bị mụn dai dẳng và đã thử qua nhiều sản phẩm điều trị khác nhau. Xin hỏi hiệu quả của azelaic acid trong điều trị mụn papulopustular được so sánh như thế nào với vehicle, adapalene và tretinoin, tại sao azelaic acid lại đặc biệt phù hợp với người có làn da nhạy cảm hoặc da sẫm màu, và thường cần bao lâu để thấy được sự cải thiện khi dùng azelaic acid?"
       }
     },
     {
@@ -1769,7 +1808,7 @@
       "category": "multi_hop_specific_query_synthesizer",
       "dialogue_type": "single_turn",
       "expected_behavior": "answer",
-      "user_input": "em bị mụn viêm lần đầu mà trên mặt còn có mụn đầu đen nữa, cho em hỏi mụn đầu đen nó hình thành do cái gì vậy, với lại em nghe nói người da đen ít được nghiên cứu về mụn thiệt không, vậy có khuyến cáo riêng nào cho da đen không?",
+      "user_input": "mụn đầu đen hình thành do đâu vậy, nghe nói da đen ít được nghiên cứu về mụn thiệt không, có khuyến cáo riêng cho da đen không",
       "reference": "Mụn đầu đen hình thành do sự kết hợp của nhiều yếu tố: tuyến dầu (tuyến bã) nằm gần bề mặt da, vốn rất nhạy cảm với hormone, sản xuất quá nhiều dầu (bã nhờn); cùng lúc đó lớp lót bên trong lỗ chân lông dày lên, tế bào da chết tích tụ và làm tắc lỗ chân lông. Hỗn hợp dầu và tế bào da chết bịt kín lỗ chân lông chính là thứ tạo ra mụn đầu đen và mụn đầu trắng. Khi dầu tích tụ, vi khuẩn vốn vô hại trên da có môi trường lý tưởng để nhân lên và gây viêm, dẫn tới các nốt mụn đỏ, sưng hoặc có mủ. Về người da đen: một tổng quan hệ thống gần đây gồm 55 nghiên cứu về mụn ở da màu không thể đưa ra kết luận chắc chắn để hướng dẫn các quyết định riêng trong thực hành điều trị mụn ở người da màu. Chỉ có 4 trong 55 nghiên cứu đánh giá kết quả mụn ở loại da Fitzpatrick IV đến VI, và sự thiếu hụt về đại diện nghiên cứu nổi bật nhất ở nhóm người da đen, người châu Phi. Vì vậy hiện chưa thể đưa ra khuyến cáo riêng dựa trên bằng chứng cho người da đen.",
       "reference_context_ids": [
         "5b439a81-5a30-572b-9e2d-7e3a95dbc330",
@@ -1786,7 +1825,8 @@
         "persona": "Student with inflammatory acne",
         "query_style": "POOR_GRAMMAR",
         "query_length": "MEDIUM",
-        "reference_faithfulness": 1.0
+        "reference_faithfulness": 1.0,
+        "original_user_input": "em bị mụn viêm lần đầu mà trên mặt còn có mụn đầu đen nữa, cho em hỏi mụn đầu đen nó hình thành do cái gì vậy, với lại em nghe nói người da đen ít được nghiên cứu về mụn thiệt không, vậy có khuyến cáo riêng nào cho da đen không?"
       }
     },
     {
@@ -1869,7 +1909,7 @@
       "category": "multi_hop_specific_query_synthesizer",
       "dialogue_type": "single_turn",
       "expected_behavior": "answer",
-      "user_input": "Mình bị mụn viêm lần đầu, muốn hỏi benzoyl peroxid có những dạng và nồng độ nào, nên bôi vào thời điểm nào trong ngày, khi mới bắt đầu dùng cần làm thế nào để tránh kích ứng da, và cần lưu ý những tác dụng phụ gì?",
+      "user_input": "benzoyl peroxid: dạng và nồng độ nào, bôi lúc nào trong ngày, mới dùng làm sao đỡ kích ứng, tác dụng phụ cần lưu ý",
       "reference": "Benzoyl peroxid (BP) có các dạng chế phẩm là gel, kem và xà phòng rửa với nồng độ từ 2,5% đến 10% (trong điều trị tại chỗ cho mụn viêm thường dùng nồng độ 2,5%). Về cách dùng, bạn nên bôi ngày 1 lần vào buổi tối sau khi rửa mặt; hiện chưa có trường hợp kháng thuốc nào được báo cáo với hoạt chất này. Để tránh kích ứng do liệu pháp bôi, bạn nên bôi trên diện tích nhỏ, tăng dần diện tích, ban đầu bôi cách ngày và chỉ tăng tần suất khi da đã dung nạp được. Các tác dụng phụ cần lưu ý gồm: kích ứng tại chỗ, thay đổi màu sắc áo và tóc, cũng như nhạy cảm với ánh sáng.",
       "reference_context_ids": [
         "86ca6153-5051-523c-8407-2a236b79c09f",
@@ -1886,7 +1926,8 @@
         "persona": "Student with inflammatory acne",
         "query_style": "WEB_SEARCH_LIKE",
         "query_length": "LONG",
-        "reference_faithfulness": 1.0
+        "reference_faithfulness": 1.0,
+        "original_user_input": "Mình bị mụn viêm lần đầu, muốn hỏi benzoyl peroxid có những dạng và nồng độ nào, nên bôi vào thời điểm nào trong ngày, khi mới bắt đầu dùng cần làm thế nào để tránh kích ứng da, và cần lưu ý những tác dụng phụ gì?"
       }
     },
     {
@@ -1894,7 +1935,7 @@
       "category": "multi_hop_specific_query_synthesizer",
       "dialogue_type": "single_turn",
       "expected_behavior": "answer",
-      "user_input": "Con tôi ở tuổi dậy thì bị mụn và tôi đọc được rằng nấm Malassezia có liên quan đến mụn — Malassezia gây ra những tình trạng da nào như mụn mủ đầu mặt ở trẻ sơ sinh và mụn do steroid (viêm nang lông Malassezia), làm thế nào để phân biệt viêm nang lông do Malassezia với mụn trứng cá thường, và những trường hợp nào cần điều trị?",
+      "user_input": "Malassezia gây những bệnh da nào, phân biệt viêm nang lông Malassezia với mụn trứng cá thế nào, khi nào cần điều trị",
       "reference": "Malassezia liên quan đến các tình trạng da sau: (1) Ở trẻ sơ sinh: mụn mủ đầu mặt ở trẻ sơ sinh là phản ứng của da với Malassezia, biểu hiện là các mụn mủ không có nhân và thường không cần điều trị. (2) Ở vị thành niên và người lớn: mụn do steroid thường gặp nhất ở bệnh nhân vị thành niên hoặc người lớn đã dùng steroid đường uống liều trung bình hoặc cao (như prednisone hay dexamethasone) trong vài tuần, ở người có nồng độ corticosteroid tuần hoàn cao (ví dụ bệnh Cushing) hoặc đang điều trị bằng thuốc steroid toàn thân. Ở nhiều bệnh nhân, mụn do steroid chính là viêm nang lông Malassezia, do sự tăng sinh của nấm men Malassezia (còn gọi là pityrosporum), biểu hiện bằng các sẩn và mụn mủ nông gây ngứa ở ngực và lưng; mụn do steroid thường xuất hiện ở ngực nhưng cũng có thể phát triển ở mặt, cổ, lưng và cánh tay. Cách phân biệt với mụn trứng cá thường: trong viêm nang lông Malassezia, không giống mụn trứng cá vulgaris, hầu hết các tổn thương có kích thước giống nhau và thường không thấy nhân mụn (comedones); tổn thương của mụn do steroid cũng đồng đều hơn về hình dạng so với mụn trứng cá thông thường. Khi nào cần điều trị: mụn do steroid có thể tự hết dù vẫn tiếp tục dùng steroid, nhưng thường kéo dài cho đến khi ngừng thuốc steroid; mụn do steroid nặng có thể được điều trị bằng isotretinoin đường uống, loại thuốc này hiệu quả cho cả hai dạng mụn do steroid.",
       "reference_context_ids": [
         "86ca6153-5051-523c-8407-2a236b79c09f",
@@ -1911,7 +1952,8 @@
         "persona": "Parent of a teenager",
         "query_style": "WEB_SEARCH_LIKE",
         "query_length": "LONG",
-        "reference_faithfulness": 1.0
+        "reference_faithfulness": 1.0,
+        "original_user_input": "Con tôi ở tuổi dậy thì bị mụn và tôi đọc được rằng nấm Malassezia có liên quan đến mụn — Malassezia gây ra những tình trạng da nào như mụn mủ đầu mặt ở trẻ sơ sinh và mụn do steroid (viêm nang lông Malassezia), làm thế nào để phân biệt viêm nang lông do Malassezia với mụn trứng cá thường, và những trường hợp nào cần điều trị?"
       }
     },
     {

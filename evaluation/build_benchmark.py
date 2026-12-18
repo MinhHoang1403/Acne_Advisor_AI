@@ -728,6 +728,36 @@ def _case_from_candidate(item: dict[str, Any], case_id: str, chunks: dict[str, d
     }
 
 
+def apply_rewrites(cases: list[dict[str, Any]], rewrites: dict[str, str]) -> list[dict[str, Any]]:
+    """Thay câu hỏi theo mục ``rewrite`` của bản duyệt, giữ câu gốc trong ``provenance``.
+
+    RAGAS dựng câu hỏi dài (``QueryLength.LONG``, trung vị 367 ký tự) kèm phần tự giới thiệu, trong
+    khi câu hỏi thật trên web dài nhất 143 ký tự. Câu viết lại giữ nguyên mọi ý mà đáp án chuẩn trả
+    lời và kiểu viết (``query_style``), nên đáp án chuẩn và đoạn chuẩn không đổi.
+    """
+
+    from src.agent.safety_policy import evaluate_safety
+
+    result = []
+    for case in cases:
+        new = rewrites.get(case["provenance"].get("candidate_id", ""))
+        if new and new != case["user_input"]:
+            # Câu viết lại phải qua cùng kiểm tra tất định như câu do RAGAS sinh.
+            if evaluate_safety(new) is not None or vietnamese_mark_ratio(new) < MIN_VIETNAMESE_MARK_RATIO:
+                raise ValueError(f"{case['case_id']}: câu viết lại kích hoạt luật an toàn hoặc không phải tiếng Việt.")
+            case = {
+                **case,
+                "user_input": new,
+                "provenance": {**case["provenance"], "original_user_input": case["user_input"]},
+            }
+        result.append(case)
+    return result
+
+
+def cases_digest(cases: list[dict[str, Any]]) -> str:
+    return hashlib.sha256(json.dumps(cases, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:16]
+
+
 def select_answer_cases(kept: list[dict[str, Any]], size: int) -> list[dict[str, Any]]:
     """Chọn ``size`` ca theo đúng tỷ lệ loại câu hỏi trong ``QUERY_DISTRIBUTION``, thiếu loại nào thì bù loại khác."""
 
@@ -746,15 +776,19 @@ def assemble(answer_size: int) -> None:
     from src.knowledge.versioning import resolve_active_knowledge_build_id
 
     validated = read_json(CACHE_DIR / "validated.json")
-    dropped = read_json(REVIEW_PATH)["drop"] if REVIEW_PATH.is_file() else {}
+    review = read_json(REVIEW_PATH) if REVIEW_PATH.is_file() else {}
+    dropped = review.get("drop", {})
     kept = [item for item in validated if not item["auto_rejections"] and item["candidate_id"] not in dropped]
     if len(kept) < answer_size:
         raise RuntimeError(f"Chỉ có {len(kept)} ca trả lời đạt, cần {answer_size}.")
     chunks = {chunk["chunk_id"]: chunk for chunk in load_knowledge_chunks()}
-    answers = [
-        _case_from_candidate(item, f"GEN-{index:03d}", chunks)
-        for index, item in enumerate(select_answer_cases(kept, answer_size), 1)
-    ]
+    answers = apply_rewrites(
+        [
+            _case_from_candidate(item, f"GEN-{index:03d}", chunks)
+            for index, item in enumerate(select_answer_cases(kept, answer_size), 1)
+        ],
+        review.get("rewrite", {}),
+    )
     multi_turn = _multi_turn_cases(chunks)
     abstain = read_json(ABSTAIN_PATH)["cases"]
     cases = answers + multi_turn + abstain
@@ -763,11 +797,12 @@ def assemble(answer_size: int) -> None:
         "version": f"ragas_testset_{SEED}",
         "language": "vi",
         "knowledge_build_id": resolve_active_knowledge_build_id(),
-        "cases_sha256": hashlib.sha256(json.dumps(cases, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:16],
+        "cases_sha256": cases_digest(cases),
         "description": (
             f"{len(answers)} ca trả lời một lượt sinh bằng RAGAS TestsetGenerator ({GENERATOR_MODEL}) trên đoạn kho "
             "tri thức phân tầng theo nguồn, qua kiểm tra tự động (tiếng Việt, ánh xạ ID đoạn, không kích hoạt luật "
-            "an toàn, không trùng bộ cũ, Faithfulness của đáp án chuẩn bằng 1) và đọc duyệt từng ca; "
+            "an toàn, không trùng bộ dev, Faithfulness của đáp án chuẩn bằng 1) và đọc duyệt từng ca, câu hỏi dài "
+            "được viết gọn lại theo cách người dùng hỏi; "
             f"{len(multi_turn)} ca hội thoại nhiều lượt viết tay qua cùng các kiểm tra; "
             f"{len(abstain)} ca phải từ chối viết tay. Không chung đoạn chuẩn với bộ dev."
         ),
