@@ -8,7 +8,14 @@ dịch các ví dụ few-shot sang ngôn ngữ đích, phần instruction giữ 
 khuyến nghị dịch một lần bằng LLM tốt nhất rồi lưu lại dùng tiếp: bản dịch do LLM sinh không
 tất định, nên nếu dịch lại ở mỗi lần chạy thì prompt Judge (và điểm) sẽ khác nhau giữa các lần.
 
-Tạo lại tệp (gọi Judge vài lượt): ``python -m evaluation.metric_prompts``.
+Ngoài ví dụ đã dịch, tệp có thể có ``project_examples``: ví dụ few-shot do project viết thêm, nối sau ví dụ
+của RAGAS (tài liệu RAGAS "Modifying prompts in metrics" cho phép thay ví dụ cho hợp miền dùng). Bước tách
+mệnh đề có một ví dụ giữ điều kiện đi kèm mệnh đề: đo 18/12/2026, Judge tách câu "sản phẩm có pH dưới 7 và
+thoa lúc da còn ẩm sẽ hiệu quả nhất" thành "sản phẩm có tính axit", một mệnh đề câu gốc không hàm ý, rồi
+chấm mệnh đề đó là không có trong nguồn. Wanner et al. (2024, arXiv:2403.11903) chỉ ra điểm kiểu FActScore
+phụ thuộc cách tách mệnh đề và mỗi mệnh đề con phải được câu gốc hàm ý.
+
+Tạo lại tệp (gọi Judge vài lượt): ``python -m evaluation.metric_prompts``; ``project_examples`` được giữ nguyên.
 """
 
 from __future__ import annotations
@@ -64,7 +71,7 @@ def apply_saved_prompts(metrics: dict[str, Any], path: Path = PROMPTS_PATH) -> N
             raise RuntimeError(f"Số ví dụ của {key}.{attribute} không khớp phiên bản RAGAS đang cài.")
         prompt.examples = [
             (prompt.input_model.model_validate(item["input"]), prompt.output_model.model_validate(item["output"]))
-            for item in entry["examples"]
+            for item in [*entry["examples"], *entry.get("project_examples", [])]
         ]
         prompt.language = entry["language"]
 
@@ -84,6 +91,10 @@ async def adapt_and_save(path: Path = PROMPTS_PATH) -> dict[str, Any]:
             print(f"Đã dịch {key}.{attribute}: {len(adapted.examples)} ví dụ", flush=True)
     finally:
         await http_client.aclose()
+    previous = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    for name, entry in previous.items():
+        if isinstance(entry, dict) and entry.get("project_examples") and name in saved:
+            saved[name]["project_examples"] = entry["project_examples"]
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(saved, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return saved

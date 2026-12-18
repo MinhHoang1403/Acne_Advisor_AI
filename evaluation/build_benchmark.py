@@ -18,7 +18,8 @@ https://docs.ragas.io/en/stable/getstarted/rag_testset_generation/) và mã ngu�
 2. ``validate``: loại ca không đạt kiểm tra tất định hoặc Judge.
    - Tất định: tiếng Việt, ánh xạ được ID đoạn, không kích hoạt luật an toàn, không trùng câu hỏi.
    - Judge: Faithfulness của đáp án chuẩn trên đúng đoạn nguồn phải bằng 1, tức mọi mệnh đề đều có
-     trong đoạn. Đây cũng là chỉ số Faithfulness mà bộ đánh giá dùng, với prompt tiếng Việt đã lưu.
+     trong đoạn. Đây cũng là chỉ số Faithfulness mà bộ đánh giá dùng, với prompt tiếng Việt đã lưu và
+     cùng cách lấy trung vị nhiều lần chấm (``JUDGE_REPEATS``).
 3. ``validate-multi-turn``: kiểm tra 10 ca hội thoại nhiều lượt viết tay
    (``evaluation/datasets/multi_turn_cases.json``; RAGAS chỉ sinh câu một lượt) bằng cùng các kiểm tra
    tất định và Faithfulness của đáp án chuẩn trên ``standalone_question``; điểm ghi lại vào tệp.
@@ -88,6 +89,11 @@ PERSONAS = (
     ("Adult with persistent acne", "Đã thử nhiều sản phẩm, muốn so sánh phương pháp điều trị, tác dụng phụ và thời gian có hiệu quả."),
     ("Medication-focused reader", "Quan tâm cơ chế, liều dùng, chống chỉ định và tương tác của thuốc trị mụn."),
 )
+
+# Độ dài câu hỏi RAGAS được bốc đều trong SHORT/MEDIUM/LONG. 112 câu hỏi thật của người dùng trên
+# acneadvisorai.xyz (20/11–10/12/2026) có trung vị 51 ký tự, phân vị 90 là 90 và dài nhất 143 ký tự,
+# trong khi câu LONG do RAGAS sinh có trung vị 367 ký tự (đo 18/12/2026). Vì vậy chỉ sinh SHORT và MEDIUM.
+QUERY_LENGTHS = ("short", "medium")
 
 QUERY_DISTRIBUTION = {
     "single_hop_specific_query_synthesizer": 0.5,
@@ -385,6 +391,24 @@ def _skip_runaway_outputs(distribution: list[tuple[Any, float]]) -> None:
                 tolerant(prompt, f"{synthesizer.name}.{field}")
 
 
+def _restrict_query_lengths(allowed: tuple[str, ...] = QUERY_LENGTHS) -> None:
+    """Chỉ cho bộ sinh RAGAS bốc các độ dài câu hỏi trong ``allowed``.
+
+    RAGAS 0.4.4 lấy mọi giá trị ``QueryLength`` bằng ``list(QueryLength)`` khi ghép kịch bản và không có
+    tham số cấu hình, nên thay tên ``QueryLength`` trong hai module ghép kịch bản bằng danh sách đã lọc.
+    """
+
+    from ragas.testset.synthesizers import base
+    from ragas.testset.synthesizers.multi_hop import base as multi_hop
+    from ragas.testset.synthesizers.single_hop import base as single_hop
+
+    lengths = [length for length in base.QueryLength if length.value in allowed]
+    if len(lengths) != len(allowed):
+        raise RuntimeError(f"Độ dài câu hỏi không có trong RAGAS: {allowed}")
+    single_hop.QueryLength = lengths  # type: ignore[assignment]
+    multi_hop.QueryLength = lengths  # type: ignore[assignment]
+
+
 def _dev_gold_chunk_ids() -> set[str]:
     dev = read_json(DEV_DATASET_PATH)["cases"]
     return {chunk_id for case in dev for chunk_id in case.get("reference_context_ids") or []}
@@ -460,6 +484,7 @@ async def generate_candidates(size: int, *, allow_missing_types: bool = False) -
     distribution = [(available[name], weight) for name, weight in QUERY_DISTRIBUTION.items() if name in available]
     await _adapt_synthesizers(distribution, llm)
     _skip_runaway_outputs(distribution)
+    _restrict_query_lengths()
     # ``num_personas`` mặc định của RAGAS là 3 (cắt bớt persona_list), nên truyền đủ số persona.
     testset = generator.generate(
         testset_size=size,
@@ -522,6 +547,20 @@ def deterministic_checks(candidate: dict[str, Any], text_to_id: dict[str, str]) 
     return [item for item in dict.fromkeys(ids) if item], reasons
 
 
+async def reference_faithfulness(metric: Any, question: str, reference: str, contexts: list[str]) -> float:
+    """Faithfulness của đáp án chuẩn trên đoạn nguồn: trung vị của ``JUDGE_REPEATS`` lần chấm như bộ đánh giá."""
+
+    from statistics import median
+
+    from evaluation.scoring import JUDGE_REPEATS
+
+    samples = []
+    for _ in range(JUDGE_REPEATS["faithfulness"]):
+        value = await metric.ascore(user_input=question, response=reference, retrieved_contexts=contexts)
+        samples.append(float(value.value))
+    return round(median(samples), 4)
+
+
 async def validate_candidates() -> Path:
     from evaluation.scoring import DEFAULT_JUDGE_MODEL, build_embeddings, build_judge, build_metrics
 
@@ -531,10 +570,11 @@ async def validate_candidates() -> Path:
     done = {item["candidate_id"]: item for item in read_json(output)} if output.is_file() else {}
     judge, http_client = build_judge(DEFAULT_JUDGE_MODEL)
     faithfulness = build_metrics(judge, build_embeddings())["faithfulness"]
-    # Câu hỏi bộ cũ cũng tính là "đã có", để bộ mới không lặp lại ca của bộ cũ.
+    # Câu hỏi bộ dev cũng tính là "đã có", để tinh chỉnh trên bộ dev không làm lộ benchmark. Không so với
+    # benchmark.json: đó là đầu ra của chính bước này, so vào thì lần dựng lại loại mọi ca cũ.
     kept_tokens: list[tuple[str, set[str]]] = [
-        (f"bộ cũ {case['case_id']}", _tokens(case["user_input"]))
-        for case in read_json(DATASET_PATH)["cases"]
+        (f"bộ dev {case['case_id']}", _tokens(case["user_input"]))
+        for case in read_json(DEV_DATASET_PATH)["cases"]
     ]
     results: list[dict[str, Any]] = []
     try:
@@ -547,12 +587,12 @@ async def validate_candidates() -> Path:
                 score = None
                 if not reasons:
                     try:
-                        value = await faithfulness.ascore(
-                            user_input=candidate["user_input"],
-                            response=candidate["reference"],
-                            retrieved_contexts=list(candidate["reference_contexts"]),
+                        score = await reference_faithfulness(
+                            faithfulness,
+                            candidate["user_input"],
+                            candidate["reference"],
+                            list(candidate["reference_contexts"]),
                         )
-                        score = round(float(value.value), 4)
                     except Exception as exc:  # Judge lỗi: giữ lại lý do để chạy lại
                         reasons.append(f"Judge lỗi: {type(exc).__name__}")
                     if score is not None and score < 1.0:
@@ -628,12 +668,12 @@ async def validate_multi_turn() -> None:
             reasons = multi_turn_checks(case, chunks, dev_ids)
             score = None
             if not reasons:
-                value = await faithfulness.ascore(
-                    user_input=case["standalone_question"],
-                    response=case["reference"],
-                    retrieved_contexts=[chunks[i]["text"] for i in case["reference_context_ids"]],
+                score = await reference_faithfulness(
+                    faithfulness,
+                    case["standalone_question"],
+                    case["reference"],
+                    [chunks[i]["text"] for i in case["reference_context_ids"]],
                 )
-                score = round(float(value.value), 4)
                 if score < 1.0:
                     reasons.append(f"đáp án chuẩn có mệnh đề ngoài đoạn nguồn (faithfulness={score})")
             case["reference_faithfulness"] = score

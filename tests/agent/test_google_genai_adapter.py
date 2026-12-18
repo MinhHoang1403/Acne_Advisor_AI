@@ -376,3 +376,40 @@ def test_runtime_source_has_no_legacy_google_sdk_references() -> None:
 
 def test_google_genai_version_marker() -> None:
     assert google_genai.GOOGLE_GENAI_SDK_VERSION == "google_genai_sdk_v1"
+
+
+@pytest.mark.parametrize(
+    ("decision_level", "answer_level"),
+    [("minimal", "minimal"), ("low", "high"), ("medium", "medium")],
+)
+def test_gemini3_thinking_level_is_explicit_for_decision_and_answer(
+    monkeypatch: pytest.MonkeyPatch, decision_level: str, answer_level: str
+) -> None:
+    monkeypatch.setenv("GEMINI_DECISION_THINKING_LEVEL", decision_level)
+    monkeypatch.setenv("GEMINI_ANSWER_THINKING_LEVEL", answer_level)
+
+    decision = google_genai._generation_config(
+        model_name="gemini-3.5-flash-lite", temperature=0.0, response_schema={"type": "object"}
+    )
+    answer = google_genai._generation_config(model_name="gemini-3.5-flash-lite", temperature=0.0)
+
+    assert decision.thinking_config.thinking_level == getattr(types.ThinkingLevel, decision_level.upper())
+    assert answer.thinking_config.thinking_level == getattr(types.ThinkingLevel, answer_level.upper())
+    # Gemini 3 giữ temperature mặc định của nhà cung cấp.
+    assert decision.temperature is None and answer.temperature is None
+
+
+def test_invalid_thinking_level_falls_back_to_default(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("GEMINI_ANSWER_THINKING_LEVEL", "max")
+
+    assert google_genai.gemini_thinking_level("answer") == google_genai.GEMINI_THINKING_DEFAULTS["answer"]
+
+
+def test_gemini25_keeps_zero_thinking_budget_only_for_decision() -> None:
+    decision = google_genai._generation_config(
+        model_name="gemini-2.5-flash", temperature=0.0, response_schema={"type": "object"}
+    )
+    answer = google_genai._generation_config(model_name="gemini-2.5-flash", temperature=0.0)
+
+    assert decision.thinking_config.thinking_budget == 0
+    assert answer.thinking_config is None

@@ -96,3 +96,16 @@ def test_truncated_answers_are_not_stored():
 
     assert builder._is_complete(body("stop"))
     assert not builder._is_complete(body("length"))
+
+
+def test_query_lengths_are_restricted_to_short_and_medium():
+    from ragas.testset.synthesizers.multi_hop import base as multi_hop
+    from ragas.testset.synthesizers.single_hop import base as single_hop
+
+    original = (single_hop.QueryLength, multi_hop.QueryLength)
+    try:
+        builder._restrict_query_lengths()
+        for module in (single_hop, multi_hop):
+            assert sorted(length.value for length in list(module.QueryLength)) == ["medium", "short"]
+    finally:
+        single_hop.QueryLength, multi_hop.QueryLength = original

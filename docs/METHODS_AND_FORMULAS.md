@@ -529,6 +529,7 @@ nghĩa phương pháp đã tối ưu hoặc được xác nhận hiệu quả l�
 | Đóng gói sau rerank | `src/retrieval/rrf.py`, `src/retrieval/service.py` | `cormack_clarke_buettcher_rrf_2009`, `bge_reranker_v2_m3_model_card` (điểm không hiệu chỉnh) | `IMPLEMENTED_RESEARCH_METHOD` + `EMPIRICAL_PROJECT_DECISION` | Đóng gói theo RRF của thứ hạng cross-encoder và thứ hạng tầng truy hồi (k=60, trọng số bằng nhau). Bộ dev: MRR 0.542 -> 0.596, Recall@Pack 0.762 -> 0.825. Đã gỡ `NEXT_CHUNK`, sắp theo độ phủ điểm neo và lọc đuôi theo điểm rerank. |
 | Local cross-encoder | `src/retrieval/reranker.py`, `src/retrieval/service.py` | `bge_reranker_v2_m3_model_card`, `sentence_transformers_cross_encoder_api_2026`, `anthropic_contextual_retrieval_2024` | `OFFICIAL_PROVIDER_CONTRACT` + `ENGINEERING_POLICY` + `EMPIRICAL_PROJECT_DECISION` | Passage = tên tài liệu + mục + chunk (Recall@3 bộ dev 0.700 -> 0.713). API chính thức hỗ trợ `device`, `local_files_only` và `model_kwargs.torch_dtype`. Project dùng BF16 chỉ trên CUDA có hỗ trợ, full candidate union (benchmark đo ở batch 4; cấu hình hiện tại dùng batch 16, chưa đo lại) và fallback FP32 có telemetry trung thực. Model card/API không chứng minh chất lượng BF16 cho miền mụn. |
 | Whole-chunk packing | `src/retrieval/context_packer.py` | `lost_in_the_middle_2024` chỉ là related context | `EMPIRICAL_PROJECT_DECISION` | Giữ nguyên chunk và provenance, tối đa 9 item và 10000 ký tự; đo 11/12/2026: hạ về 7000 ký tự mất đoạn chuẩn ở 5/80 ca mỗi bộ. Không tuyên bố semantic sufficiency hoặc optimality. |
+| Gemini thinking level | `src/integrations/google_genai.py` | `google_gemini_thinking_2026` | `OFFICIAL_PROVIDER_CONTRACT` + `EMPIRICAL_PROJECT_DECISION` | Bước quyết định `minimal`, bước sinh câu trả lời `medium`, đặt tường minh vì mặc định của 3.5 Flash-Lite là `minimal`. Đo trên 12 lượt mỗi mức, không phải đánh giá đầy đủ. |
 | Bounded Agent actions | `src/agent/action_decision.py`, `src/agent/nodes/workflow.py` | `yao_react_2023`, `jiang_active_rag_2023`, `jeong_adaptive_rag_2024` | `ENGINEERING_POLICY` | Bốn action `retrieve/retry/generate/abstain`, tối đa hai lần retrieval. Project không tái hiện prompt, classifier hoặc strategy set của các paper. |
 | Purposeful evidence retry | `src/agent/action_decision.py`, `src/agent/nodes/workflow.py`, `src/retrieval/service.py` | `rewrite_retrieve_read_2023`, `conqrr_2022`, `itercqr_2024` là related literature; project empirical result `b6e1fd6` | `ENGINEERING_POLICY` | Một retry khi có evidence gap cụ thể; dùng targeted retry query cho acquisition và rerank trên full retained+acquired union, rồi dedupe/repack bounded. Fixed-input study cải thiện packed reviewed evidence từ 0/6 lên 1/6 mà không giảm per-case reviewed metric; không có dedicated query rewriter. |
 | Structure-aware chunking | `src/ingestion/chunking.py`, `src/ingestion/parser.py` | `wang_segmentation_2025` | `RELATED_LITERATURE` + `ENGINEERING_POLICY` | Block, list lead-in và table row; cap 2400 Unicode chars, overlap 0. Không triển khai PIC và không tuyên bố cap tối ưu. |
@@ -699,6 +700,19 @@ clinical sources are deliberately separated.
   recommends placing the query at the end of the prompt, after the documents, so
   the generation prompt renders `<EVIDENCE>` before `<CURRENT_QUESTION>`. Neither
   page measures answer quality on this corpus.
+- Google AI for Developers, *Gemini thinking*, and Google Cloud, *Gemini 3.5
+  Flash-Lite* model page. Verified 2026-12-18.
+  <https://ai.google.dev/gemini-api/docs/thinking>
+  <https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/gemini/3-5-flash-lite>
+  3.5 Flash-Lite supports `thinking_level` minimal/low/medium/high and defaults to
+  minimal; thinking tokens are billed as output tokens. Every Gemini 3 call now sets
+  the level explicitly (`GEMINI_DECISION_THINKING_LEVEL`, `GEMINI_ANSWER_THINKING_LEVEL`).
+  Before 18/12/2026 the answer step set none and so ran at minimal. The chosen
+  levels (decision minimal, answer medium) are an `EMPIRICAL_PROJECT_DECISION`: on
+  6 cases × 2 runs × 4 levels, minimal/low answers mis-applied an age condition that
+  medium/high answered correctly; medium added about 760 thinking tokens and 6 s per
+  answer; high cost more without a better answer; higher decision levels did not make
+  the action choice repeatable.
 - LlamaIndex, `llama-parse` 0.6.94 package contract. Verified 2026-08-14.
   <https://pypi.org/project/llama-parse/0.6.94/>
 

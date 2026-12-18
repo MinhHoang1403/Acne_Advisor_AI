@@ -55,7 +55,7 @@ evaluation/
     - Hệ thống nhận cả lịch sử; Judge chấm theo `standalone_question`.
     - Đáp án chuẩn đạt Faithfulness 1 trên đoạn nguồn; đoạn nguồn không trùng đoạn chuẩn của bộ dev.
   - 20 ca phải từ chối lấy từ `abstain_cases.json`: 8 ca an toàn có mức độ, 6 ca thiếu bằng chứng (đã dò trên toàn kho), 6 ca ngoài phạm vi.
-  - Không trùng câu hỏi với bộ cũ, không chung đoạn chuẩn với bộ dev. Bộ cũ (80 ca viết tay) còn trong lịch sử Git.
+  - Không trùng câu hỏi, không chung đoạn chuẩn với bộ dev. Bộ cũ (80 ca viết tay) còn trong lịch sử Git.
 - **`dev.json`**: 110 ca (seed `20261204`), chỉ dùng để tinh chỉnh và hiệu chỉnh, không dùng để báo cáo.
   Lệnh chạy: `python -m evaluation.run_all --dataset evaluation/datasets/dev.json --results-dir <thư mục tạm>`.
 - **`safety_holdout.json`**: 96 ca cho 13 luật an toàn.
@@ -68,6 +68,16 @@ evaluation/
    Answer Correctness (75% sự kiện + 25% ngữ nghĩa).
    - **Judge:** `nvidia/nemotron-3.5-super-vl-120b-a12b`, khác họ với System LLM Gemini để tránh tự thiên vị (Zheng et al., 2023). Dùng một Judge cố định cho cả lần chạy.
    - **Prompt Judge** dùng ví dụ tiếng Việt, nên điểm không so trực tiếp với các lần chạy trước 15/12/2026.
+     Từ 18/12/2026 bước tách mệnh đề (Faithfulness, Answer Correctness) có thêm một ví dụ giữ điều kiện đi kèm
+     mệnh đề (`project_examples` trong `prompts/metric_prompts_vietnamese.json`). Trước đó Judge có lúc tách
+     "sản phẩm có pH dưới 7… sẽ hiệu quả nhất" thành "sản phẩm có tính axit" rồi chấm là sai nguồn
+     (Wanner et al., 2024).
+   - **Chấm lặp, lấy trung vị** (`JUDGE_REPEATS`): Judge NIM không tất định, kể cả khi cố định `seed` và
+     temperature 0 (đo 18/12/2026). Mỗi chỉ số được chấm 3 lần rồi lấy trung vị; riêng Answer Relevancy
+     chấm một lần vì chỉ dao động 0,02. Đo 8 ca × 3 lần, chênh lệch lớn nhất trong một ca là:
+     Faithfulness 0,25, Context Precision 1,0, Context Recall 0,5, Answer Correctness 0,14. Các lần chấm
+     được lưu ở `ragas_score_samples` trong `scored_records.json`.
+   - Judge được gửi tối đa 4 lượt song song, trần 24 RPM (`JUDGE_CONCURRENCY`, `JUDGE_RPM`).
    - Ca phải trả lời mà hệ thống từ chối hoặc lỗi nhận 0 ở chỉ số sinh, không bị loại khỏi mẫu số.
    - **Ngữ cảnh đưa cho Judge:**
      - Faithfulness chấm trên đúng các đoạn LLM sinh đã nhận (`retrieved_contexts`).

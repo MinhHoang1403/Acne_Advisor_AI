@@ -44,7 +44,14 @@ def _log_token_usage(response: Any, model_name: str) -> None:
             output_tokens=output_tokens,
             total_tokens=total,
         )
-        logger.info("Google token usage: model=%s input_tokens=%d output_tokens_including_thinking=%d", model_name, prompt, output_tokens)
+        thoughts = _get_field(usage, "thoughts_token_count")
+        logger.info(
+            "Google token usage: model=%s input_tokens=%d output_tokens_including_thinking=%d thinking_tokens=%s",
+            model_name,
+            prompt,
+            output_tokens,
+            thoughts if isinstance(thoughts, int) else 0,
+        )
 
 
 def get_google_api_key(api_key: str | None = None) -> str:
@@ -162,16 +169,41 @@ def _generation_config(
     if response_schema is not None:
         kwargs["response_mime_type"] = "application/json"
         kwargs["response_schema"] = response_schema
-        # Giảm độ trễ suy luận thừa ở bước chọn action JSON có cấu trúc (tiết kiệm 2-4s/lượt),
-        # vẫn giữ nguyên toàn bộ năng lực suy luận cho bước sinh câu trả lời y khoa cuối cùng.
-        if os.getenv("GEMINI_MINIMAL_DECISION_THINKING", "true").strip().lower() in {"1", "true", "yes", "on"}:
-            if model_name.startswith("gemini-3"):
-                kwargs["thinking_config"] = types.ThinkingConfig(
-                    thinking_level=types.ThinkingLevel.MINIMAL
-                )
-            elif model_name.startswith("gemini-2.5"):
-                kwargs["thinking_config"] = types.ThinkingConfig(thinking_budget=0)
+    # Bước chọn action (có schema JSON) và bước sinh câu trả lời đặt mức suy luận riêng. Phải đặt
+    # tường minh: mặc định của 3.5 Flash-Lite là "minimal" cho mọi lời gọi (tài liệu Gemini
+    # thinking), nên không đặt thì bước sinh câu trả lời cũng gần như không suy luận.
+    if model_name.startswith("gemini-3"):
+        level = gemini_thinking_level("decision" if response_schema is not None else "answer")
+        kwargs["thinking_config"] = types.ThinkingConfig(
+            thinking_level=getattr(types.ThinkingLevel, level.upper())
+        )
+    elif model_name.startswith("gemini-2.5") and response_schema is not None:
+        kwargs["thinking_config"] = types.ThinkingConfig(thinking_budget=0)
     return types.GenerateContentConfig(**kwargs)
+
+
+# Mức suy luận Gemini 3 hỗ trợ (https://ai.google.dev/gemini-api/docs/thinking). Token suy luận tính
+# phí như token đầu ra và làm tăng độ trễ, nhưng không làm tăng số request.
+GEMINI_THINKING_LEVELS = ("minimal", "low", "medium", "high")
+# Đo 18/12/2026 trên 6 ca × 2 lần × 4 mức (3.5 Flash-Lite):
+# - Bước sinh: minimal/low suy luận sai điều kiện tuổi ở MT-05 (thuốc chấp thuận từ 12 tuổi cho trẻ
+#   11 tuổi), medium/high trả lời đúng. Medium thêm ~760 token suy luận và ~6 s/câu; high ~990 token,
+#   chậm nhất 30 s, không tốt hơn medium trên mẫu này.
+# - Bước quyết định: mức cao hơn không làm quyết định ổn định hơn (GEN-012 vẫn đổi giữa các lần) nên
+#   giữ minimal để không tăng độ trễ.
+GEMINI_THINKING_DEFAULTS = {"decision": "minimal", "answer": "medium"}
+
+
+def gemini_thinking_level(step: str) -> str:
+    """Mức suy luận của ``step`` ("decision" hoặc "answer") từ biến môi trường, sai giá trị thì dùng mặc định."""
+
+    default = GEMINI_THINKING_DEFAULTS[step]
+    name = f"GEMINI_{step.upper()}_THINKING_LEVEL"
+    raw = os.getenv(name, default).strip().lower()
+    if raw in GEMINI_THINKING_LEVELS:
+        return raw
+    logger.warning("%s=%r không hợp lệ, dùng %s", name, raw, default)
+    return default
 
 
 async def generate_text_async(
