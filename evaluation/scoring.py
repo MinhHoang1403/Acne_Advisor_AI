@@ -19,6 +19,7 @@ import json
 import math
 import os
 from pathlib import Path
+import statistics
 import time
 from typing import Any
 
@@ -37,9 +38,24 @@ DEFAULT_JUDGE_MODEL = "nvidia/nemotron-3.5-super-vl-120b-a12b"
 NVIDIA_BASE_URL = "https://integrate.api.nvidia.com/v1"
 JUDGE_RPM = 24
 JUDGE_MIN_GAP_SECONDS = 2.6
+# Mỗi lượt Judge mất khoảng 8 s nên gửi tuần tự chỉ đạt ~5 RPM, xa trần JUDGE_RPM. Bộ sinh benchmark
+# chạy NIM ổn định với 4 lượt song song ở 20 RPM (evaluation/build_benchmark.py, đo 14/12/2026).
+JUDGE_CONCURRENCY = 4
 JUDGE_MAX_TOKENS = 8192
 EMBEDDING_RPM = 60
 METRIC_TIMEOUT_SECONDS = 300.0
+# Số lần chấm mỗi chỉ số; điểm của ca là trung vị các lần. Judge NIM không tất định kể cả khi cố định
+# seed và temperature 0 (đo 18/12/2026), nên chấm lặp rồi lấy trung vị để một lần chấm lệch không quyết
+# định điểm (cùng ý với self-consistency, Wang et al., 2023, arXiv:2203.11171). Đo 8 ca × 3 lần cùng ngày:
+# chênh lệch lớn nhất trong một ca là Faithfulness 0,25, Context Precision 1,0, Context Recall 0,5,
+# Answer Correctness 0,14, còn Answer Relevancy chỉ 0,02 (đã tự sinh 3 câu hỏi mỗi lần) nên chấm một lần.
+JUDGE_REPEATS: dict[str, int] = {
+    "faithfulness": 3,
+    "answer_relevancy": 1,
+    "context_precision": 3,
+    "context_recall": 3,
+    "answer_correctness": 3,
+}
 INFRA_FAILURE_REASONS = {"provider_unavailable", "retrieval_unavailable", "generation_unavailable"}
 
 
@@ -65,34 +81,38 @@ class SlidingWindowLimiter:
             await asyncio.sleep(wait)
 
 
-class SerialJudgeTransport(httpx.AsyncBaseTransport):
-    """Gửi tuần tự từng request tới Judge, giãn cách tối thiểu và thử lại khi 429/5xx."""
+class JudgeTransport(httpx.AsyncBaseTransport):
+    """Giới hạn số lượt song song và RPM tới Judge, giãn cách lúc gửi, thử lại khi 429/5xx."""
 
     _RETRYABLE = {429, 500, 502, 503, 504}
 
-    def __init__(self, limiter: SlidingWindowLimiter, max_retries: int = 6) -> None:
+    def __init__(self, limiter: SlidingWindowLimiter, concurrency: int, max_retries: int = 6) -> None:
         self._inner = httpx.AsyncHTTPTransport(retries=1)
         self._limiter = limiter
+        self._slots = asyncio.Semaphore(max(1, concurrency))
         self._max_retries = max_retries
-        self._lock = asyncio.Lock()
-        self._last_finished = 0.0
+        self._start_lock = asyncio.Lock()
+        self._last_started = 0.0
+
+    async def _wait_turn(self) -> None:
+        async with self._start_lock:
+            gap = self._last_started + JUDGE_MIN_GAP_SECONDS - time.perf_counter()
+            if gap > 0:
+                await asyncio.sleep(gap)
+            await self._limiter.acquire()
+            self._last_started = time.perf_counter()
 
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
-        async with self._lock:
+        async with self._slots:
             for attempt in range(self._max_retries + 1):
-                gap = self._last_finished + JUDGE_MIN_GAP_SECONDS - time.perf_counter()
-                if gap > 0:
-                    await asyncio.sleep(gap)
-                await self._limiter.acquire()
+                await self._wait_turn()
                 try:
                     response = await self._inner.handle_async_request(request)
                 except (httpx.TimeoutException, httpx.TransportError):
-                    self._last_finished = time.perf_counter()
                     if attempt >= self._max_retries:
                         raise
                     await asyncio.sleep(3.0 * (attempt + 1))
                     continue
-                self._last_finished = time.perf_counter()
                 if response.status_code not in self._RETRYABLE or attempt >= self._max_retries:
                     return response
                 try:
@@ -153,7 +173,7 @@ def build_judge(model: str) -> tuple[Any, httpx.AsyncClient]:
     if not api_key:
         raise RuntimeError("Thiếu NVIDIA_API_KEY cho Judge RAGAS.")
     http_client = httpx.AsyncClient(
-        transport=SerialJudgeTransport(SlidingWindowLimiter(JUDGE_RPM)), timeout=75.0
+        transport=JudgeTransport(SlidingWindowLimiter(JUDGE_RPM), JUDGE_CONCURRENCY), timeout=75.0
     )
     client = AsyncOpenAI(
         api_key=api_key,
@@ -311,6 +331,7 @@ def score_signature(record: dict[str, Any], judge_model: str | None) -> str:
     }
     payload["judge_model"] = judge_model
     if judge_model is not None:
+        payload["judge_repeats"] = JUDGE_REPEATS
         payload["judge_prompts"] = (
             hashlib.sha256(PROMPTS_PATH.read_bytes()).hexdigest()[:16] if PROMPTS_PATH.is_file() else None
         )
@@ -353,7 +374,7 @@ async def score_records(
     semaphore = asyncio.Semaphore(max(1, concurrency))
     done = 0
 
-    async def run_metric(key: str, record: dict[str, Any], response: str) -> tuple[float | None, str | None]:
+    async def run_once(key: str, record: dict[str, Any], response: str) -> tuple[float | None, str | None]:
         last_error: str | None = None
         for attempt in range(max_retries + 1):
             async with semaphore:
@@ -364,6 +385,19 @@ async def score_records(
             if attempt < max_retries:
                 await asyncio.sleep(6.0 * 2**attempt)
         return None, last_error
+
+    async def run_metric(
+        key: str, record: dict[str, Any], response: str
+    ) -> tuple[float | None, list[float | None], str | None]:
+        """Chấm ``JUDGE_REPEATS[key]`` lần; thiếu một lần nào thì báo lỗi để lần chạy sau chấm lại."""
+
+        samples: list[float | None] = []
+        for _ in range(JUDGE_REPEATS[key]):
+            value, error = await run_once(key, record, response)
+            if error or value is None:
+                return None, samples, error or "Judge không trả điểm."
+            samples.append(value)
+        return round(statistics.median(samples), 4), samples, None
 
     async def score_one(record: dict[str, Any]) -> dict[str, Any]:
         nonlocal done
@@ -399,10 +433,13 @@ async def score_records(
                 # Câu trả lời sinh ra mà không có ngữ cảnh thì không chấm được: báo lỗi thay vì bỏ qua.
                 errors["retrieved_contexts"] = "Câu trả lời không có ngữ cảnh truy hồi để chấm."
             results = await asyncio.gather(*(run_metric(k, record, response) for k in keys))
-            for key, (value, error) in zip(keys, results, strict=True):
+            samples: dict[str, list[float | None]] = {}
+            for key, (value, values, error) in zip(keys, results, strict=True):
                 scores[key] = value
+                samples[key] = values
                 if error:
                     errors[key] = error
+            scored["ragas_score_samples"] = samples
             if not use_judge:
                 scores = dict.fromkeys(RAGAS_METRICS)
         scored["ragas_scores"] = scores

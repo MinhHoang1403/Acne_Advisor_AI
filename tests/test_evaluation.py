@@ -385,3 +385,38 @@ def test_collect_rejects_answers_from_fallback_models(monkeypatch) -> None:
     assert used_fallback_model({"actual_model": "qwen3:8b"}, primary) is True
     # Ca bị luật an toàn chặn không gọi model nào nên không bị coi là dùng model dự phòng.
     assert used_fallback_model({"actual_model": None}, primary) is False
+
+
+@pytest.mark.asyncio
+async def test_repeated_judge_scores_use_the_median(monkeypatch) -> None:
+    from evaluation import scoring
+
+    calls: dict[str, int] = {}
+    # Lần chấm thứ hai của Faithfulness lệch hẳn; trung vị của 3 lần phải bỏ qua nó.
+    faithfulness_runs = iter([0.9, 0.1, 0.8])
+
+    class FakeMetric:
+        def __init__(self, key: str) -> None:
+            self.key = key
+
+        async def ascore(self, **_: object) -> float:
+            calls[self.key] = calls.get(self.key, 0) + 1
+            return next(faithfulness_runs) if self.key == "faithfulness" else 0.5
+
+    class FakeClient:
+        async def aclose(self) -> None:
+            return None
+
+    monkeypatch.setattr(scoring, "build_judge", lambda model: (object(), FakeClient()))
+    monkeypatch.setattr(scoring, "build_embeddings", lambda: object())
+    monkeypatch.setattr(scoring, "build_metrics", lambda judge, emb: {k: FakeMetric(k) for k in scoring.RAGAS_METRICS})
+    record = {
+        "case_id": "GEN", "expected_behavior": "answer", "action": "generate", "judge_question": "q",
+        "reference": "r", "response": "trả lời", "retrieved_contexts": ["c"], "reference_context_ids": ["c1"],
+    }
+
+    scored = (await scoring.score_records([record], verbose=False))[0]
+
+    assert scored["ragas_scores"]["faithfulness"] == 0.8
+    assert scored["ragas_score_samples"]["faithfulness"] == [0.9, 0.1, 0.8]
+    assert calls == scoring.JUDGE_REPEATS

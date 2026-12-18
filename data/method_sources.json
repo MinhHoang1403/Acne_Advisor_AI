@@ -646,6 +646,36 @@
       "project_method": "Deterministic evidence gate after the first retrieval: when every packed chunk has a cross-encoder score, the best score is at least 0.72 and every requested active ingredient or brand appears in the packed context, the Agent goes straight to generation without the second LLM decision (src/agent/evidence_gate.py).",
       "date_verified": "2026-12-10",
       "limitations": "The project uses its existing BGE cross-encoder score instead of training the paper's evaluator. The threshold is a project empirical decision: tau = ceil(2 x the highest score among 21 must-abstain questions) = 0.72, measured on the real retrieval path (evaluation/calibration/evidence_gate.json); dev and new questions use the raw question as query."
+    },
+    {
+      "source_id": "google_gemini_thinking_2026",
+      "title": "Gemini thinking (thinking_level) and Gemini 3.5 Flash-Lite model page",
+      "authors_or_organization": "Google",
+      "publication_date": "2026",
+      "venue_or_publisher": "Google AI for Developers; Google Cloud documentation",
+      "doi": null,
+      "url": "https://ai.google.dev/gemini-api/docs/thinking",
+      "source_type": "official_provider_documentation",
+      "role": "llm_provider_contract",
+      "claim_supported": "Gemini 3.5 Flash-Lite supports thinking_level minimal/low/medium/high and defaults to minimal; thinking tokens are billed as output tokens; custom temperature is not supported on 3.5 Flash-Lite.",
+      "project_method": "Explicit GEMINI_DECISION_THINKING_LEVEL and GEMINI_ANSWER_THINKING_LEVEL in src/integrations/google_genai.py",
+      "date_verified": "2026-12-18",
+      "limitations": "Provider documentation does not state that a higher level improves determinism or medical answer quality; the chosen levels rest on this project's own measurement."
+    },
+    {
+      "source_id": "wanner_claim_decomposition_2024",
+      "title": "A Closer Look at Claim Decomposition",
+      "authors_or_organization": "Wanner, Ebner, Jiang, Dredze, Van Durme",
+      "publication_date": "2024",
+      "venue_or_publisher": "*SEM 2024",
+      "doi": null,
+      "url": "https://arxiv.org/abs/2403.11903",
+      "source_type": "peer_reviewed_paper",
+      "role": "evaluation_method_related_literature",
+      "claim_supported": "Decomposition-based factuality scores depend on how text is split into subclaims; subclaims should be supported by the original claim (DecompScore).",
+      "project_method": "Condition-preserving few-shot example for the RAGAS statement generator in evaluation/prompts/metric_prompts_vietnamese.json",
+      "date_verified": "2026-12-18",
+      "limitations": "The paper studies FActScore decompositions in English; it does not validate this Vietnamese few-shot example or the NVIDIA Judge."
     }
   ]
 }

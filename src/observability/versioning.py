@@ -58,6 +58,14 @@ _SECRET_KEY_MARKERS = (
 )
 
 
+def _thinking_level(value: Any, step: str) -> str:
+    from src.integrations.google_genai import GEMINI_THINKING_DEFAULTS, GEMINI_THINKING_LEVELS
+
+    default = GEMINI_THINKING_DEFAULTS[step]
+    raw = str(value(f"GEMINI_{step.upper()}_THINKING_LEVEL", default) or default).strip().lower()
+    return raw if raw in GEMINI_THINKING_LEVELS else default
+
+
 def build_pipeline_version_manifest(
     settings: Mapping[str, Any] | None = None,
     *,
@@ -158,6 +166,9 @@ def build_pipeline_version_manifest(
         "google_genai_sdk_version": value("GOOGLE_GENAI_SDK_VERSION", "google_genai_sdk_v1"),
         # Họ Gemini 3 giữ temperature mặc định của nhà cung cấp (src/integrations/google_genai.py).
         "gemini_sampling_policy": "gemini3_provider_default_temperature",
+        # Mức suy luận đổi chất lượng câu trả lời nên phải phân vùng cache theo nó.
+        "gemini_decision_thinking_level": _thinking_level(value, "decision"),
+        "gemini_answer_thinking_level": _thinking_level(value, "answer"),
         "google_model": value("GOOGLE_MODEL", "gemini-3.5-flash-lite")
         or "gemini-3.5-flash-lite",
         "google_fallback_models": _csv_list(

@@ -20,6 +20,20 @@
           ]
         }
       }
+    ],
+    "project_examples": [
+      {
+        "input": {
+          "question": "Nên sơn lại tường phòng ngủ thế nào cho đẹp?",
+          "answer": "Bạn nên dùng sơn gốc nước cho phòng ngủ. Loại sơn có độ bóng thấp, được lăn khi tường đã khô hoàn toàn sẽ cho màu đều nhất."
+        },
+        "output": {
+          "statements": [
+            "Nên dùng sơn gốc nước cho phòng ngủ.",
+            "Sơn có độ bóng thấp, được lăn khi tường đã khô hoàn toàn sẽ cho màu đều nhất."
+          ]
+        }
+      }
     ]
   },
   "faithfulness.nli_statement_prompt": {
@@ -224,6 +238,20 @@
             "Albert Einstein được công nhận là một trong những nhà vật lý vĩ đại và có ảnh hưởng nhất mọi thời đại.",
             "Albert Einstein được biết đến nhất với việc phát triển lý thuyết tương đối.",
             "Albert Einstein có những đóng góp quan trọng cho sự phát triển của lý thuyết cơ học lượng tử."
+          ]
+        }
+      }
+    ],
+    "project_examples": [
+      {
+        "input": {
+          "question": "Nên sơn lại tường phòng ngủ thế nào cho đẹp?",
+          "answer": "Bạn nên dùng sơn gốc nước cho phòng ngủ. Loại sơn có độ bóng thấp, được lăn khi tường đã khô hoàn toàn sẽ cho màu đều nhất."
+        },
+        "output": {
+          "statements": [
+            "Nên dùng sơn gốc nước cho phòng ngủ.",
+            "Sơn có độ bóng thấp, được lăn khi tường đã khô hoàn toàn sẽ cho màu đều nhất."
           ]
         }
       }
