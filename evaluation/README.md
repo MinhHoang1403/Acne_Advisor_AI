@@ -83,7 +83,7 @@ evaluation/
      chấm một lần vì chỉ dao động 0,02. Đo 8 ca × 3 lần, chênh lệch lớn nhất trong một ca là:
      Faithfulness 0,25, Context Precision 1,0, Context Recall 0,5, Answer Correctness 0,14. Các lần chấm
      được lưu ở `ragas_score_samples` trong `scored_records.json`.
-   - Judge được gửi tối đa 4 lượt song song, trần 24 RPM (`JUDGE_CONCURRENCY`, `JUDGE_RPM`).
+   - Judge được gửi tối đa 2 lượt song song, trần 24 RPM (`JUDGE_CONCURRENCY`, `JUDGE_RPM`); 4 lượt song song bị NIM trả 429 liên tục (đo 18/12/2026).
    - Chi phí một lần chạy đầy đủ (ước tính): khoảng 45 lượt Judge cho mỗi ca trả lời, phần lớn là Context
      Precision (một lượt cho mỗi đoạn, tối đa 9 đoạn, × 3 lần chấm). 90 ca trả lời là khoảng 4.000 lượt, gần
      3 giờ ở 24 RPM. Bước collect tốn khoảng 3 lượt Gemini mỗi ca, khoảng 40 phút cho 110 ca.

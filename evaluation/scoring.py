@@ -38,9 +38,9 @@ DEFAULT_JUDGE_MODEL = "nvidia/nemotron-3.5-super-vl-120b-a12b"
 NVIDIA_BASE_URL = "https://integrate.api.nvidia.com/v1"
 JUDGE_RPM = 24
 JUDGE_MIN_GAP_SECONDS = 2.6
-# Mỗi lượt Judge mất khoảng 8 s nên gửi tuần tự chỉ đạt ~5 RPM, xa trần JUDGE_RPM. Bộ sinh benchmark
-# chạy NIM ổn định với 4 lượt song song ở 20 RPM (evaluation/build_benchmark.py, đo 14/12/2026).
-JUDGE_CONCURRENCY = 4
+# Mỗi lượt Judge mất khoảng 8 s nên gửi tuần tự chỉ đạt ~5 RPM, xa trần JUDGE_RPM. Đo 18/12/2026 trên
+# Nemotron: 4 lượt song song bị NIM trả 429 liên tục (4/15 ca lỗi chỉ số sau khi đã thử lại), nên giữ 2.
+JUDGE_CONCURRENCY = 2
 JUDGE_MAX_TOKENS = 8192
 EMBEDDING_RPM = 60
 # Context Precision gọi Judge tuần tự cho từng đoạn (tối đa 9 đoạn, ``CONTEXT_MAX_ITEMS``), mỗi lượt
