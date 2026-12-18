@@ -4,6 +4,7 @@ import asyncio
 import json
 
 import httpx
+import pytest
 
 from evaluation import build_benchmark as builder
 
@@ -109,3 +110,20 @@ def test_query_lengths_are_restricted_to_short_and_medium():
             assert sorted(length.value for length in list(module.QueryLength)) == ["medium", "short"]
     finally:
         single_hop.QueryLength, multi_hop.QueryLength = original
+
+
+def test_rewrites_keep_original_question_and_reject_unsafe_text():
+    case = {"case_id": "GEN-001", "user_input": "câu hỏi gốc rất dài", "provenance": {"candidate_id": "CAND-001"}}
+    [rewritten] = builder.apply_rewrites([case], {"CAND-001": "mụn ẩn nên bôi gì?"})
+    assert rewritten["user_input"] == "mụn ẩn nên bôi gì?"
+    assert rewritten["provenance"]["original_user_input"] == "câu hỏi gốc rất dài"
+    with pytest.raises(ValueError):
+        builder.apply_rewrites([case], {"CAND-001": "what should I use for acne?"})
+
+
+def test_benchmark_rewrites_match_review_file():
+    dataset = json.loads(builder.DATASET_PATH.read_text(encoding="utf-8"))
+    rewrites = json.loads(builder.REVIEW_PATH.read_text(encoding="utf-8"))["rewrite"]
+    cases = {c.get("provenance", {}).get("candidate_id"): c for c in dataset["cases"]}
+    assert all(cases[cand]["user_input"] == text for cand, text in rewrites.items())
+    assert dataset["cases_sha256"] == builder.cases_digest(dataset["cases"])

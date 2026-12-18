@@ -134,10 +134,12 @@ def validate_against_knowledge(cases: list[EvaluationCase], expected_build_id: s
 
     from qdrant_client import QdrantClient
 
-    url = os.getenv("QDRANT_URL") or "http://127.0.0.1:6333"
-    collection = os.getenv("QDRANT_COLLECTION_NAME") or "acne_knowledge"
+    from src.database.vector_store import QDRANT_COLLECTION_NAME, qdrant_client_kwargs
+
+    # Cùng cách kết nối với hệ thống (kể cả API key) để kiểm đúng kho mà agent sẽ truy hồi.
+    collection = os.getenv("QDRANT_COLLECTION_NAME") or QDRANT_COLLECTION_NAME
     gold = sorted({gid for case in cases for gid in case.reference_context_ids})
-    client = QdrantClient(url=url)
+    client = QdrantClient(**qdrant_client_kwargs())
     try:
         points = client.retrieve(collection, ids=gold, with_payload=True, with_vectors=False)
     finally:

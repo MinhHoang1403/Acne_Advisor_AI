@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 
 import pytest
@@ -420,3 +421,47 @@ async def test_repeated_judge_scores_use_the_median(monkeypatch) -> None:
     assert scored["ragas_scores"]["faithfulness"] == 0.8
     assert scored["ragas_score_samples"]["faithfulness"] == [0.9, 0.1, 0.8]
     assert calls == scoring.JUDGE_REPEATS
+
+
+@pytest.mark.asyncio
+async def test_resume_rescores_only_failed_metrics(monkeypatch, tmp_path) -> None:
+    from evaluation import scoring
+
+    calls: dict[str, int] = {}
+    failing = {"context_precision"}
+
+    class FakeMetric:
+        def __init__(self, key: str) -> None:
+            self.key = key
+
+        async def ascore(self, **_: object) -> float:
+            calls[self.key] = calls.get(self.key, 0) + 1
+            if self.key in failing:
+                raise RuntimeError("Judge quá tải")
+            return 0.5
+
+    class FakeClient:
+        async def aclose(self) -> None:
+            return None
+
+    monkeypatch.setattr(scoring, "build_judge", lambda model: (object(), FakeClient()))
+    monkeypatch.setattr(scoring, "build_embeddings", lambda: object())
+    monkeypatch.setattr(scoring, "build_metrics", lambda judge, emb: {k: FakeMetric(k) for k in scoring.RAGAS_METRICS})
+    real_sleep = asyncio.sleep
+    monkeypatch.setattr(scoring.asyncio, "sleep", lambda *_: real_sleep(0))
+    record = {
+        "case_id": "GEN", "expected_behavior": "answer", "action": "generate", "judge_question": "q",
+        "reference": "r", "response": "trả lời", "retrieved_contexts": ["c"], "reference_context_ids": ["c1"],
+    }
+    checkpoint = tmp_path / "scored.json"
+
+    first = (await scoring.score_records([record], checkpoint=checkpoint, verbose=False))[0]
+    assert list(first["metric_errors"]) == ["context_precision"]
+
+    # Lần chạy tiếp: chỉ Context Precision được chấm lại, các chỉ số đã đủ số lần chấm được giữ.
+    failing.clear()
+    calls.clear()
+    second = (await scoring.score_records([record], checkpoint=checkpoint, verbose=False))[0]
+    assert calls == {"context_precision": scoring.JUDGE_REPEATS["context_precision"]}
+    assert second["metric_errors"] == {}
+    assert all(value == 0.5 for value in second["ragas_scores"].values())

@@ -24,7 +24,7 @@ evaluation/
 │   ├── benchmark.json        # bộ đề chính thức 110 ca
 │   ├── multi_turn_cases.json # 10 ca hội thoại nhiều lượt viết tay (nguồn của benchmark.json)
 │   ├── abstain_cases.json    # 20 ca phải từ chối viết tay (nguồn của benchmark.json)
-│   ├── benchmark_review.json # ca RAGAS sinh bị loại khi đọc duyệt, kèm lý do
+│   ├── benchmark_review.json # đọc duyệt: ca bị loại (kèm lý do) và câu hỏi viết gọn lại
 │   ├── dev.json              # bộ phát triển 110 ca, tách rời bộ chính thức
 │   └── safety_holdout.json   # 96 ca cho luật an toàn
 ├── prompts/            # ví dụ few-shot tiếng Việt của prompt Judge
@@ -39,7 +39,7 @@ evaluation/
 | `metric_prompts.py` | Dịch ví dụ few-shot của prompt Judge sang tiếng Việt bằng `prompt.adapt()` theo hướng dẫn RAGAS và lưu cố định. Mã băm tệp prompt nằm trong chữ ký chấm điểm. |
 | `run_all.py` | Điều phối 5 bước `safety, collect, score, ablation, report`. Tùy chọn: `--stages`, `--dataset`, `--limit`, `--cases`, `--no-judge`, `--results-dir`. |
 | `collect.py` | Chạy `run_clinical_agent` thật. Checkpoint theo fingerprint pipeline và mã `src/`; điều tiết 15 RPM của Gemini (tính cả lượt thử lại); dừng hẳn sau 3 ca lỗi hạ tầng liên tiếp. Chỉ nhận câu trả lời của model chính `GOOGLE_MODEL`: ca rơi sang model dự phòng (Gemini 3.1, Ollama) được thử lại và không lưu checkpoint, nên kết quả không trộn model; `summary.json` ghi `system_models`. |
-| `scoring.py` | 5 chỉ số RAGAS với Judge NVIDIA NIM, chỉ số theo ID đoạn chuẩn, độ đúng khi từ chối. Checkpoint theo chữ ký gồm câu hỏi, đáp án chuẩn, câu trả lời, ngữ cảnh và Judge. |
+| `scoring.py` | 5 chỉ số RAGAS với Judge NVIDIA NIM, chỉ số theo ID đoạn chuẩn, độ đúng khi từ chối. Checkpoint theo chữ ký gồm câu hỏi, đáp án chuẩn, câu trả lời, ngữ cảnh, Judge, prompt và số lần chấm. Chạy lại sau lỗi chỉ chấm lại chỉ số còn lỗi, giữ chỉ số đã đủ số lần chấm. |
 | `safety.py` | Recall và tỷ lệ báo động nhầm của luật an toàn, chạy offline. |
 | `ablation.py` | 3 cấu hình truy hồi lồng nhau, chấm Recall@K, MRR, NDCG. |
 | `evidence_gate_calibration.py` | Đo điểm reranker trên bộ dev để chọn ngưỡng cổng bằng chứng; ghi `calibration/evidence_gate.json`. |
@@ -50,6 +50,12 @@ evaluation/
 
 - **`benchmark.json`**: 110 ca tiếng Việt, ghim build `4ebb569e53c6117ca1b5`.
   - 80 ca trả lời một lượt do RAGAS sinh; mỗi ca có `reference_context_ids` và `provenance`.
+    - 42 câu hỏi dài (trên 200 ký tự, hoặc gắn lời khuyên với tên người cụ thể) được viết gọn lại theo cách
+      người dùng hỏi, ghi ở mục `rewrite` của `benchmark_review.json`; câu gốc giữ ở `provenance.original_user_input`.
+    - Câu viết lại giữ mọi ý mà đáp án chuẩn trả lời và giữ kiểu viết của RAGAS (sai chính tả, văn nói, kiểu gõ
+      tìm kiếm), nên đáp án chuẩn và đoạn chuẩn không đổi; `assemble` kiểm tra lại luật an toàn và tiếng Việt.
+    - Lý do: 112 câu hỏi thật trên web (20/11–10/12/2026) có trung vị 51 ký tự, dài nhất 143; trước khi viết lại,
+      câu hỏi của bộ đề có trung vị 210 ký tự, dài nhất 594. Sau khi viết lại: trung vị 122, dài nhất 198.
   - 10 ca hội thoại nhiều lượt viết tay lấy từ `multi_turn_cases.json` (RAGAS `TestsetGenerator` chỉ sinh câu một lượt).
     - Mỗi ca có một lượt hỏi đáp trước (`conversation_history`) và câu hỏi nối tiếp dùng đại từ hoặc tỉnh lược.
     - Hệ thống nhận cả lịch sử; Judge chấm theo `standalone_question`.
@@ -78,6 +84,9 @@ evaluation/
      Faithfulness 0,25, Context Precision 1,0, Context Recall 0,5, Answer Correctness 0,14. Các lần chấm
      được lưu ở `ragas_score_samples` trong `scored_records.json`.
    - Judge được gửi tối đa 4 lượt song song, trần 24 RPM (`JUDGE_CONCURRENCY`, `JUDGE_RPM`).
+   - Chi phí một lần chạy đầy đủ (ước tính): khoảng 45 lượt Judge cho mỗi ca trả lời, phần lớn là Context
+     Precision (một lượt cho mỗi đoạn, tối đa 9 đoạn, × 3 lần chấm). 90 ca trả lời là khoảng 4.000 lượt, gần
+     3 giờ ở 24 RPM. Bước collect tốn khoảng 3 lượt Gemini mỗi ca, khoảng 40 phút cho 110 ca.
    - Ca phải trả lời mà hệ thống từ chối hoặc lỗi nhận 0 ở chỉ số sinh, không bị loại khỏi mẫu số.
    - **Ngữ cảnh đưa cho Judge:**
      - Faithfulness chấm trên đúng các đoạn LLM sinh đã nhận (`retrieved_contexts`).
