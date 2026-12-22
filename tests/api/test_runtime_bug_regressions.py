@@ -19,6 +19,17 @@ from src.ingestion.manifest import load_build_manifest
 from src.quality.answer_verifier import verify_answer_quality
 
 
+def test_cache_reason_keeps_recorded_reason_without_cache_lookup():
+    from src.api.chat_routes import _cache_reason
+
+    # Câu hỏi trúng luật an toàn tất định: guard ghi lý do nhưng không tra cache.
+    assert _cache_reason({"cache_reason": "deterministic_safety_override"}, None) == "deterministic_safety_override"
+    assert _cache_reason({"cache_checked": False, "cache_reason": "bypassed"}, True) == "bypassed"
+    assert _cache_reason({"cache_checked": True, "cache_reason": "miss"}, True) == "miss"
+    assert _cache_reason({}, False) == "out_of_domain"
+    assert _cache_reason({}, True) == "skipped"
+
+
 def test_resolve_cache_model_key_normalizes_provider_aliases():
     provider, model = _resolve_cache_model_key(
         {"llm_provider": "local", "llm_model": "qwen3.5:9b"}

@@ -318,6 +318,42 @@ async def test_evidence_retriever_fails_open_when_neo4j_channel_errors(monkeypat
     assert trace["channels"]["graph"]["error"] == "ConnectionError"
 
 
+@pytest.mark.asyncio
+async def test_graph_manifest_error_degrades_graph_without_losing_dense_evidence(monkeypatch) -> None:
+    async def fake_embed_query(text: str) -> list[float]:
+        return [0.1, 0.2, 0.3]
+
+    def broken_manifest(*_: object, **__: object) -> str:
+        raise ValueError("Knowledge-build manifest is not activated")
+
+    monkeypatch.setattr("src.retrieval.service.embed_query", fake_embed_query)
+    monkeypatch.setattr("src.knowledge.versioning.resolve_active_knowledge_build_id", broken_manifest)
+    vstore = _FakeVectorStore(
+        dense=[
+            {
+                "id": "dense-1",
+                "chunk_id": "dense-1",
+                "source_id": "vn_moh_dermatology_4416_2023_acne",
+                "score": 0.92,
+                "text": "Hướng dẫn Bộ Y tế về điều trị mụn trứng cá thông thường.",
+            }
+        ],
+        sparse=[],
+    )
+    retriever = EvidenceRetriever(
+        vector_store=vstore,  # type: ignore[arg-type]
+        graph_store=_FakeGraphStore(result=GraphSearchResult(status="ok")),
+        reranker_enabled=False,
+    )
+
+    result = await retriever.retrieve("Điều trị mụn bằng isotretinoin", top_k=3)
+    assert result.metadata["retrieval_status"] == "ok"
+    assert len(result.vector_contexts) == 1
+    trace = result.metadata["retrieval_trace"]
+    assert trace["channels"]["graph"]["status"] == "degraded"
+    assert trace["channels"]["graph"]["error"] == "ValueError"
+
+
 def test_offline_unit_test_with_fake_vector_store_disables_live_neo4j_by_default() -> None:
     retriever = EvidenceRetriever(
         vector_store=_FakeVectorStore(),  # type: ignore[arg-type]
