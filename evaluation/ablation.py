@@ -5,11 +5,7 @@ Truy vấn đầu vào là câu truy vấn song ngữ mà agent thật đã dùn
 (lấy từ bước collect); nếu chưa có thì dùng câu hỏi độc lập của ca.
 
 Độ đo: Recall@K (Manning, Raghavan & Schütze, 2008, ch. 8), MRR (Voorhees, 1999),
-NDCG (Järvelin & Kekäläinen, 2002), kèm CI95 bootstrap.
-
-Ngoài số trung bình, mỗi cấu hình còn được so từng ca với cấu hình liền trước (ca nào đoạn
-chuẩn lên hạng, ca nào tụt hạng), tách theo nhóm câu hỏi, và kèm thời gian từng chặng truy
-xuất để biết thay đổi nào tốn thời gian ở đâu.
+NDCG (Järvelin & Kekäläinen, 2002), kèm CI95 bootstrap và thời gian trung vị mỗi truy vấn.
 """
 
 from __future__ import annotations
@@ -44,17 +40,6 @@ ABLATION_CONFIGS: dict[str, dict[str, Any]] = {
     },
 }
 IR_METRICS = ("recall_at_3", "recall_at_5", "recall_packed", "mrr", "ndcg_packed")
-# Các chặng thời gian do EvidenceRetriever ghi trong metadata["timings"].
-STAGE_TIMINGS = (
-    "embedding_ms",
-    "dense_ms",
-    "bm25_ms",
-    "graph_ms",
-    "reranker_ms",
-    "reranker_queue_ms",
-    "packing_ms",
-    "retrieval_total_ms",
-)
 CONTEXT_MAX_ITEMS = 9
 # Embedding của Gemini không tất định: cùng một câu, hai lần gọi có thể lệch (đo được cosine
 # 0,998), đủ làm đổi thứ tự kênh dense và làm ablation dao động giữa các lần chạy. Vì vậy
@@ -158,61 +143,6 @@ def prewarm_embeddings(
     return calls
 
 
-def _hit_rank(row: dict[str, Any]) -> float:
-    rank = row.get("first_hit_rank")
-    return float(rank) if rank else math.inf
-
-
-def compare_rows(base: dict[str, Any], other: dict[str, Any]) -> dict[str, Any]:
-    """So từng ca giữa hai cấu hình theo hạng của đoạn chuẩn đầu tiên (nhỏ hơn là tốt hơn)."""
-
-    base_rows = {r["case_id"]: r for r in base["rows"]}
-    better: list[dict[str, Any]] = []
-    worse: list[dict[str, Any]] = []
-    for row in other["rows"]:
-        before = base_rows.get(row["case_id"])
-        if before is None:
-            continue
-        old, new = _hit_rank(before), _hit_rank(row)
-        if old == new:
-            continue
-        entry = {
-            "case_id": row["case_id"],
-            "category": row.get("category"),
-            "rank_before": before.get("first_hit_rank"),
-            "rank_after": row.get("first_hit_rank"),
-        }
-        (better if new < old else worse).append(entry)
-    return {
-        "base": base["config"],
-        "config": other["config"],
-        "better": better,
-        "worse": worse,
-        "unchanged": len(other["rows"]) - len(better) - len(worse),
-    }
-
-
-def _by_category(rows: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
-    groups: dict[str, list[dict[str, Any]]] = {}
-    for row in rows:
-        groups.setdefault(str(row.get("category")), []).append(row)
-    return {
-        category: {
-            "cases": len(items),
-            **{m: round(statistics.fmean(r[m] for r in items), 4) for m in ("recall_at_3", "recall_packed", "mrr")},
-        }
-        for category, items in sorted(groups.items())
-    }
-
-
-def _stage_p50(rows: list[dict[str, Any]]) -> dict[str, float | None]:
-    result: dict[str, float | None] = {}
-    for key in STAGE_TIMINGS:
-        values = [r["stage_ms"][key] for r in rows if r["stage_ms"].get(key) is not None]
-        result[key] = percentile(values, 0.5) if values else None
-    return result
-
-
 async def run_config(name: str, cases: list[EvaluationCase], queries: dict[str, str], verbose: bool) -> dict[str, Any]:
     from src.retrieval.service import EvidenceRetriever
 
@@ -231,17 +161,12 @@ async def run_config(name: str, cases: list[EvaluationCase], queries: dict[str, 
                 payload = item.get("payload") if isinstance(item.get("payload"), dict) else item
                 if payload.get("chunk_id") or item.get("item_id"):
                     ranked.append(str(payload.get("chunk_id") or item.get("item_id")))
-            timings = result.metadata.get("timings") or {}
             rows.append(
                 {
                     "case_id": case.case_id,
-                    "category": case.category,
-                    "dialogue_type": case.dialogue_type,
                     "query": queries[case.case_id],
                     "retrieved_ids": ranked,
                     "latency_ms": latency_ms,
-                    "stage_ms": {key: timings.get(key) for key in STAGE_TIMINGS},
-                    "reranker_candidates": timings.get("reranker_candidates"),
                     **ir_metrics(ranked, list(case.reference_context_ids)),
                 }
             )
@@ -255,16 +180,10 @@ async def run_config(name: str, cases: list[EvaluationCase], queries: dict[str, 
         "description": config["description"],
         "cases": len(rows),
         "metrics": {m: describe([r[m] for r in rows]) for m in IR_METRICS},
-        "brand_bridge_recall_packed": describe(
-            [r["recall_packed"] for r in rows if r["dialogue_type"] == "brand_bridge"]
-        )["mean"],
         "latency_ms": {
             "mean": round(statistics.fmean(latencies), 1) if latencies else None,
             "p50": percentile(latencies, 0.5),
-            "p95": percentile(latencies, 0.95),
         },
-        "stage_ms_p50": _stage_p50(rows),
-        "by_category": _by_category(rows),
         "rows": rows,
     }
     if verbose:
@@ -297,15 +216,6 @@ async def run_ablation(
     if unknown:
         raise ValueError(f"Cấu hình ablation không hợp lệ: {sorted(unknown)}")
     configs = [await run_config(name, answer_cases, queries, verbose) for name in names]
-    # Mỗi cấu hình so với cấu hình liền trước theo thứ tự đã chọn.
-    comparisons = [compare_rows(base, other) for base, other in zip(configs, configs[1:])]
-    if verbose:
-        for item in comparisons:
-            print(
-                f"[ablation] {item['config']} so với {item['base']}: tốt hơn {len(item['better'])} ca, "
-                f"tệ hơn {len(item['worse'])} ca, giữ nguyên {item['unchanged']} ca",
-                flush=True,
-            )
     return {
         "answer_cases": len(answer_cases),
         "query_source": "agent_acquisition_query" if records else "standalone_question",
@@ -315,5 +225,4 @@ async def run_ablation(
         # Mã băm tệp vector truy vấn đã dùng: hai lần đo chỉ so được với nhau khi trùng mã này.
         "query_embeddings_sha256": _file_sha256(QUERY_EMBEDDING_CACHE_PATH),
         "configs": configs,
-        "comparisons": comparisons,
     }

@@ -7,20 +7,19 @@ import json
 
 import pytest
 
-from evaluation.ablation import _by_category, _stage_p50, ablation_queries, compare_rows, ir_metrics
-from evaluation.collect import build_record, context_ids, first_acquisition_query, llm_call_count
+from evaluation.ablation import ablation_queries, ir_metrics
+from evaluation.collect import build_record, first_acquisition_query, llm_call_count
 from evaluation.common import DATASET_PATH, DEV_DATASET_PATH, bootstrap_ci, describe, load_dataset
 from evaluation.report import build_summary, render_markdown
 from evaluation.safety import evaluate_safety_cases, load_safety_cases
-from evaluation.scoring import abstention_verdict, id_scores, observed_abstention
+from evaluation.scoring import abstention_verdict, observed_abstention
 
 
 def test_dataset_loads_with_expected_shape() -> None:
     raw, cases = load_dataset(DATASET_PATH)
-    assert len(cases) == 110
-    assert sum(c.expected_behavior == "answer" for c in cases) == 90
-    multi_turn = [c for c in cases if c.dialogue_type == "multi_turn"]
-    assert len(multi_turn) == 10 and all(c.conversation_history and c.standalone_question for c in multi_turn)
+    assert len(cases) == 100
+    assert sum(c.expected_behavior == "answer" for c in cases) == 80
+    assert sum(c.expected_behavior == "abstain" for c in cases) == 20
     assert all(c.reference_context_ids for c in cases if c.expected_behavior == "answer")
     assert {c.expected_abstention for c in cases if c.expected_behavior == "abstain"} == {
         "safety", "insufficient_evidence", "out_of_scope"}
@@ -55,19 +54,6 @@ def test_bootstrap_is_reproducible_and_bounds_mean() -> None:
     assert bootstrap_ci(values) == (low, high)
     assert low <= describe(values)["mean"] <= high
     assert describe([])["mean"] is None
-
-
-def test_id_scores_use_gold_overlap() -> None:
-    record = {
-        "reference_context_ids": ["g1", "g2"],
-        "retrieval_context_ids": ["g1", "x", "g2"],
-        "generation_context_ids": ["g1", "x"],
-    }
-    assert id_scores(record) == {
-        "id_recall_retrieval": 1.0,
-        "id_recall_generation": 0.5,
-        "id_precision_generation": 0.5,
-    }
 
 
 def test_abstention_requires_matching_type_and_severity() -> None:
@@ -116,7 +102,6 @@ def test_agent_result_extraction() -> None:
     # Cổng bằng chứng quyết định thay LLM ở lượt 2: chỉ còn 1 lượt quyết định + 1 lượt sinh.
     gated = {**result, "performance_timings": {"agent_decision_1": 800.0}}
     assert llm_call_count(gated) == 2
-    assert context_ids(result) == (["r1", "g1"], ["g1"])
     assert first_acquisition_query(result) == "acne isotretinoin"
 
     _, cases = load_dataset(DATASET_PATH)
@@ -254,48 +239,6 @@ def test_dev_dataset_is_disjoint_from_official_benchmark() -> None:
     assert official_gold.isdisjoint(dev_gold)
 
 
-def _ablation_row(case_id: str, category: str, rank: int | None, **stage: float) -> dict:
-    return {
-        "case_id": case_id,
-        "category": category,
-        "first_hit_rank": rank,
-        "recall_at_3": 1.0 if rank and rank <= 3 else 0.0,
-        "recall_packed": 1.0 if rank else 0.0,
-        "mrr": round(1 / rank, 4) if rank else 0.0,
-        "stage_ms": stage,
-    }
-
-
-def test_compare_rows_lists_cases_that_moved() -> None:
-    base = {"config": "a", "rows": [_ablation_row("X", "c1", 4), _ablation_row("Y", "c1", 1), _ablation_row("Z", "c2", None)]}
-    other = {"config": "b", "rows": [_ablation_row("X", "c1", 1), _ablation_row("Y", "c1", 1), _ablation_row("Z", "c2", None)]}
-    worse = {"config": "c", "rows": [_ablation_row("X", "c1", None), _ablation_row("Y", "c1", 2), _ablation_row("Z", "c2", 3)]}
-
-    gained = compare_rows(base, other)
-    assert [e["case_id"] for e in gained["better"]] == ["X"]
-    assert gained["worse"] == [] and gained["unchanged"] == 2
-
-    mixed = compare_rows(base, worse)
-    # Mất hẳn đoạn chuẩn (None) tính là tệ hơn mọi hạng; tìm ra đoạn chuẩn từ None là tốt hơn.
-    assert {e["case_id"] for e in mixed["worse"]} == {"X", "Y"}
-    assert [e["case_id"] for e in mixed["better"]] == ["Z"]
-
-
-def test_ablation_groups_metrics_by_category_and_stage() -> None:
-    rows = [
-        _ablation_row("A", "safety", 1, reranker_ms=100.0),
-        _ablation_row("B", "safety", None, reranker_ms=300.0),
-        _ablation_row("C", "care", 2, reranker_ms=200.0),
-    ]
-
-    groups = _by_category(rows)
-    assert groups["safety"]["cases"] == 2 and groups["safety"]["recall_packed"] == 0.5
-    assert groups["care"]["mrr"] == 0.5
-    stages = _stage_p50(rows)
-    assert stages["reranker_ms"] == 200.0
-    assert stages["graph_ms"] is None
-
-
 def test_ablation_reuses_stored_query_embeddings(tmp_path, monkeypatch) -> None:
     import src.database.vector_store as vector_store
     import src.integrations.google_genai as google_genai
@@ -389,12 +332,10 @@ def test_collect_rejects_answers_from_fallback_models(monkeypatch) -> None:
 
 
 @pytest.mark.asyncio
-async def test_repeated_judge_scores_use_the_median(monkeypatch) -> None:
+async def test_each_metric_is_scored_once(monkeypatch) -> None:
     from evaluation import scoring
 
     calls: dict[str, int] = {}
-    # Lần chấm thứ hai của Faithfulness lệch hẳn; trung vị của 3 lần phải bỏ qua nó.
-    faithfulness_runs = iter([0.9, 0.1, 0.8])
 
     class FakeMetric:
         def __init__(self, key: str) -> None:
@@ -402,7 +343,7 @@ async def test_repeated_judge_scores_use_the_median(monkeypatch) -> None:
 
         async def ascore(self, **_: object) -> float:
             calls[self.key] = calls.get(self.key, 0) + 1
-            return next(faithfulness_runs) if self.key == "faithfulness" else 0.5
+            return 0.5
 
     class FakeClient:
         async def aclose(self) -> None:
@@ -418,13 +359,13 @@ async def test_repeated_judge_scores_use_the_median(monkeypatch) -> None:
 
     scored = (await scoring.score_records([record], verbose=False))[0]
 
-    assert scored["ragas_scores"]["faithfulness"] == 0.8
-    assert scored["ragas_score_samples"]["faithfulness"] == [0.9, 0.1, 0.8]
-    assert calls == scoring.JUDGE_REPEATS
+    assert calls == dict.fromkeys(scoring.RAGAS_METRICS, 1)
+    assert scored["metric_errors"] == {}
+    assert all(value == 0.5 for value in scored["ragas_scores"].values())
 
 
 @pytest.mark.asyncio
-async def test_resume_rescores_only_failed_metrics(monkeypatch, tmp_path) -> None:
+async def test_case_with_metric_error_is_rescored_on_resume(monkeypatch, tmp_path) -> None:
     from evaluation import scoring
 
     calls: dict[str, int] = {}
@@ -458,10 +399,10 @@ async def test_resume_rescores_only_failed_metrics(monkeypatch, tmp_path) -> Non
     first = (await scoring.score_records([record], checkpoint=checkpoint, verbose=False))[0]
     assert list(first["metric_errors"]) == ["context_precision"]
 
-    # Lần chạy tiếp: chỉ Context Precision được chấm lại, các chỉ số đã đủ số lần chấm được giữ.
+    # Ca còn lỗi chỉ số không được lưu vào checkpoint: lần chạy tiếp chấm lại cả ca.
     failing.clear()
     calls.clear()
     second = (await scoring.score_records([record], checkpoint=checkpoint, verbose=False))[0]
-    assert calls == {"context_precision": scoring.JUDGE_REPEATS["context_precision"]}
+    assert calls == dict.fromkeys(scoring.RAGAS_METRICS, 1)
     assert second["metric_errors"] == {}
     assert all(value == 0.5 for value in second["ragas_scores"].values())

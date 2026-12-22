@@ -218,9 +218,9 @@ quality, but it cannot change runtime state, source labels, or benchmark truth.
 Deterministic checks remain authoritative for safety outcomes, evidence-gap
 classification, citation IDs, provenance, pipeline identity, retry accounting,
 provider/fallback identity, latency, and runtime errors. Quantitative RAG
-evaluation uses RAGAS (`evaluation/`, one command `python -m evaluation.run_all`) with one
-fixed, independent NVIDIA NIM judge (`nvidia/nemotron-3.5-super-vl-120b-a12b`);
-historical research studies are kept at Git tag `research-archive`.
+evaluation uses RAGAS (`evaluation/`, one command `python -m evaluation.run_all`; retrieval ablation
+runs separately with `--stages ablation`) with one fixed, independent NVIDIA NIM judge
+(`nvidia/nemotron-3.5-super-vl-120b-a12b`); historical research studies are kept at Git tag `research-archive`.
 
 PostgreSQL stores accounts, roles, sessions, guest quotas and chat history, Redis stores versioned eligible answers,
 Qdrant serves read-only Dense + BM25 runtime evidence, and Neo4j serves both the

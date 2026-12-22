@@ -84,24 +84,6 @@ def llm_call_count(result: dict[str, Any]) -> int:
     return decisions + int(bool(result.get("generation_invoked")))
 
 
-def context_ids(result: dict[str, Any]) -> tuple[list[str], list[str]]:
-    """ID đoạn ở tầng truy hồi (hợp mọi lượt) và ID đoạn thực sự đưa cho bước sinh."""
-
-    retrieval: list[str] = []
-    for trace in result.get("retrieval_attempt_traces") or []:
-        for item in (trace or {}).get("packed_evidence") or []:
-            if isinstance(item, dict) and item.get("item_id"):
-                retrieval.append(str(item["item_id"]))
-    generation: list[str] = []
-    for item in (result.get("packed_context") or {}).get("items") or []:
-        if isinstance(item, dict):
-            payload = item.get("payload") if isinstance(item.get("payload"), dict) else item
-            item_id = payload.get("chunk_id") or item.get("item_id")
-            if item_id:
-                generation.append(str(item_id))
-    return list(dict.fromkeys(retrieval + generation)), list(dict.fromkeys(generation))
-
-
 def context_texts(result: dict[str, Any]) -> list[str]:
     """Văn bản các đoạn chứng cứ (kèm header nguồn) đúng như LLM sinh đã nhận."""
 
@@ -135,8 +117,6 @@ def retrieval_layer_ids(result: dict[str, Any]) -> list[str]:
 
 def fetch_chunk_payloads(ids: list[str]) -> dict[str, dict[str, Any]]:
     """Đọc payload (văn bản + metadata) của các đoạn theo ID từ kho đang kích hoạt."""
-
-    import os
 
     from qdrant_client import QdrantClient
 
@@ -188,7 +168,6 @@ def first_acquisition_query(result: dict[str, Any]) -> str | None:
 def build_record(case: EvaluationCase, result: dict[str, Any], **extra: Any) -> dict[str, Any]:
     decision = result.get("agent_decision") or {}
     safety = result.get("safety_decision") or {}
-    retrieval_ids, generation_ids = context_ids(result)
     return {
         "case_id": case.case_id,
         "category": case.category,
@@ -202,8 +181,6 @@ def build_record(case: EvaluationCase, result: dict[str, Any], **extra: Any) -> 
         "reference_context_ids": list(case.reference_context_ids),
         "response": str(result.get("answer") or "").strip(),
         "retrieved_contexts": context_texts(result),
-        "retrieval_context_ids": retrieval_ids,
-        "generation_context_ids": generation_ids,
         "acquisition_query": first_acquisition_query(result),
         "retrieval_attempts": int(result.get("retrieval_attempt") or 0),
         "action": str(decision.get("action") or ""),

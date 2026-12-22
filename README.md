@@ -46,10 +46,10 @@ Người dùng đặt câu hỏi tiếng Việt trên giao diện web. Hệ th�
 
 ## 2. Kết quả đánh giá
 
-Bộ đánh giá trong [`evaluation/`](evaluation/README.md) đo hệ thống trên **110 ca tiếng Việt** (80 ca trả lời một lượt, 10 ca hội thoại nhiều lượt, 20 ca phải từ chối) theo khung **RAGAS** (Es et al., 2024). Judge là `nvidia/nemotron-3.5-super-vl-120b-a12b` qua NVIDIA NIM, khác với LLM của hệ thống để tránh tự thiên vị; ví dụ trong prompt Judge đã được chuyển sang tiếng Việt. Mỗi chỉ số kèm khoảng tin cậy 95% (bootstrap 2.000 lần).
+Bộ đánh giá trong [`evaluation/`](evaluation/README.md) đo hệ thống trên **100 ca tiếng Việt** (80 ca trả lời một lượt, 20 ca phải từ chối) theo khung **RAGAS** (Es et al., 2024). Judge là `nvidia/nemotron-3.5-super-vl-120b-a12b` qua NVIDIA NIM, khác với LLM của hệ thống để tránh tự thiên vị; ví dụ trong prompt Judge đã được chuyển sang tiếng Việt. Mỗi chỉ số kèm khoảng tin cậy 95% (bootstrap 2.000 lần). Mỗi chỉ số RAGAS được chấm một lần theo mặc định của RAGAS; ablation truy hồi chạy riêng bằng `--stages ablation`.
 
 > [!NOTE]
-> Từ 15/12/2026 benchmark chính thức là **bộ đề mới**: 80 ca trả lời do `TestsetGenerator` của RAGAS sinh trên kho tri thức (đã lọc tự động và đọc duyệt từng ca), 10 ca hội thoại nhiều lượt và 20 ca từ chối viết tay. Đánh giá đầy đủ trên bộ đề này **chưa chạy**; số dưới đây là lần chạy 11/12/2026 trên bộ đề cũ (80 ca viết tay), không so trực tiếp được với lần chạy tới.
+> Từ 15/12/2026 benchmark chính thức là **bộ đề mới**: 80 ca trả lời do `TestsetGenerator` của RAGAS sinh trên kho tri thức (đã lọc tự động và đọc duyệt từng ca) và 20 ca từ chối viết tay. Từ 22/12/2026 bộ đề còn đúng 100 ca (bỏ 10 ca hội thoại nhiều lượt để gọn và nhanh). Đánh giá đầy đủ trên bộ đề này **chưa chạy**; số dưới đây là lần chạy 11/12/2026 trên bộ đề cũ (80 ca viết tay), không so trực tiếp được với lần chạy tới.
 
 Lần chạy gần nhất ([báo cáo tại commit `d5a7984`](https://github.com/MinhHoang1403/Acne_Advisor_AI/blob/d5a7984/evaluation/results/REPORT.md), 11/12/2026, build `7f5511b8dda3979a5552`, bộ đề cũ):
 
@@ -63,7 +63,7 @@ Lần chạy gần nhất ([báo cáo tại commit `d5a7984`](https://github.com
 | Từ chối đúng (20 ca) | 100% · 1 ca trả lời bị từ chối nhầm |
 | Luật an toàn, tập holdout | Recall 100% (38/38) · báo động nhầm 0% |
 
-Context Precision/Recall từ lần chạy này chấm trên gói đoạn ở tầng truy hồi, nên không so trực tiếp với các lần trước đó. Ngoài RAGAS, báo cáo còn có chỉ số truy hồi theo đoạn chuẩn (Recall@K, MRR, NDCG), ablation 3 cấu hình truy xuất, độ trễ và số lượt gọi LLM (2,22 lượt/ca). Bộ phát triển riêng [`evaluation/datasets/dev.json`](evaluation/datasets/dev.json) (110 ca, không chung đoạn chuẩn với bộ chính thức) dùng để tinh chỉnh, nên benchmark chính thức không bị dùng để chọn cấu hình.
+Context Precision/Recall từ lần chạy này chấm trên gói đoạn ở tầng truy hồi, nên không so trực tiếp với các lần trước đó. Ngoài RAGAS, báo cáo còn có độ đúng khi từ chối, luật an toàn offline và (khi chạy riêng) ablation 3 cấu hình truy xuất. Bộ phát triển riêng [`evaluation/datasets/dev.json`](evaluation/datasets/dev.json) (110 ca, không chung đoạn chuẩn với bộ chính thức) dùng để tinh chỉnh, nên benchmark chính thức không bị dùng để chọn cấu hình.
 
 ---
 
@@ -255,7 +255,7 @@ docker compose stop
 
 **Bước 1 — Tạo `.venv` và cài thư viện.** Dự án có 2 file khóa phụ thuộc:
 
-- [`requirements.txt`](requirements.txt): khóa chính xác **212 gói** (backend, ingestion, kiểm thử, đánh giá), là bộ CI dùng; chạy trên Windows và Linux/macOS.
+- [`requirements.txt`](requirements.txt): khóa chính xác **186 gói** (backend, ingestion, kiểm thử, đánh giá), là bộ CI dùng; chạy trên Windows và Linux/macOS.
 - [`requirements-runtime.txt`](requirements-runtime.txt): bộ tối giản **127 gói** cho image Docker backend.
 
 Phụ thuộc trực tiếp theo dải phiên bản nằm trong [`pyproject.toml`](pyproject.toml) (nhóm `ingestion`, `evaluation`, `dev`).
@@ -388,7 +388,7 @@ Chạy nhanh khi phát triển: `pytest -q` (bỏ test nặng đánh dấu `slow
 .\.venv\Scripts\python.exe -m evaluation.run_all
 ```
 
-Lệnh này chạy toàn bộ: thu thập câu trả lời, chấm RAGAS, đo luật an toàn, ablation truy xuất và viết báo cáo kèm biểu đồ vào `evaluation/results/`. Tinh chỉnh trên bộ phát triển bằng `--dataset evaluation/datasets/dev.json`. Chi tiết: [evaluation/README.md](evaluation/README.md).
+Lệnh này chạy 4 bước chính: đo luật an toàn (offline), thu thập câu trả lời, chấm RAGAS và viết `REPORT.md` vào `evaluation/results/`. Ablation truy xuất chạy riêng bằng `--stages ablation`. Tinh chỉnh trên bộ phát triển bằng `--dataset evaluation/datasets/dev.json`. Chi tiết: [evaluation/README.md](evaluation/README.md).
 
 ---
 
@@ -419,7 +419,7 @@ acne-agent-system/
 ├── docs/                 # Tài liệu kỹ thuật
 ├── docker/               # Dockerfile backend, compose.gpu.yml
 ├── docker-compose.yml    # Stack 6 container (+ Cloudflare Tunnel khi bật profile public)
-├── requirements.txt      # Khóa 212 gói (CI)
+├── requirements.txt      # Khóa 186 gói (CI)
 ├── requirements-runtime.txt  # Khóa 127 gói cho image backend
 ├── pyproject.toml        # Phụ thuộc trực tiếp, cấu hình Ruff/Pytest
 └── .env.example          # Mẫu biến môi trường

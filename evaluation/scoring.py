@@ -1,13 +1,13 @@
-"""Chấm bản ghi hệ thống: 5 chỉ số RAGAS, chỉ số truy hồi theo ID và độ đúng khi từ chối.
+"""Chấm bản ghi hệ thống: 5 chỉ số RAGAS và độ đúng khi từ chối.
 
 Tham khảo:
 - Es et al. (2024), RAGAS (EACL 2024 demo, DOI 10.18653/v1/2024.eacl-demo.16); RAGAS 0.4.x.
 - Zheng et al. (2023), arXiv:2306.05685: Judge khác họ mô hình với System LLM (Gemini) để
   tránh tự thiên vị, nên Judge mặc định là NVIDIA NIM Nemotron.
 
-Judge chỉ dùng một model cố định cho cả lần chạy để điểm so sánh được với nhau. Mọi lời gọi đi qua
-một HTTP transport giới hạn số lượt song song và RPM, giãn cách lúc gửi và thử lại theo ``retry-after``
-khi NVIDIA trả 429/5xx.
+Mỗi chỉ số được chấm đúng một lần theo mặc định của RAGAS. Judge chỉ dùng một model cố định cho
+cả lần chạy để điểm so sánh được với nhau. Mọi lời gọi đi qua một HTTP transport giới hạn số lượt
+song song và RPM, giãn cách lúc gửi và thử lại theo ``retry-after`` khi NVIDIA trả 429/5xx.
 """
 
 from __future__ import annotations
@@ -19,7 +19,6 @@ import json
 import math
 import os
 from pathlib import Path
-import statistics
 import time
 from typing import Any
 
@@ -32,32 +31,19 @@ RAGAS_METRICS = (
     "context_recall",
     "answer_correctness",
 )
-ID_METRICS = ("id_recall_retrieval", "id_recall_generation", "id_precision_generation")
 
 DEFAULT_JUDGE_MODEL = "nvidia/nemotron-3.5-super-vl-120b-a12b"
 NVIDIA_BASE_URL = "https://integrate.api.nvidia.com/v1"
 JUDGE_RPM = 24
 JUDGE_MIN_GAP_SECONDS = 2.6
 # Mỗi lượt Judge mất khoảng 8 s nên gửi tuần tự chỉ đạt ~5 RPM, xa trần JUDGE_RPM. Đo 18/12/2026 trên
-# Nemotron: 4 lượt song song bị NIM trả 429 liên tục (4/15 ca lỗi chỉ số sau khi đã thử lại), nên giữ 2.
+# Nemotron: 4 lượt song song bị NIM trả 429 liên tục, nên giữ 2.
 JUDGE_CONCURRENCY = 2
 JUDGE_MAX_TOKENS = 8192
 EMBEDDING_RPM = 60
-# Context Precision gọi Judge tuần tự cho từng đoạn (tối đa 9 đoạn, ``CONTEXT_MAX_ITEMS``), mỗi lượt
-# khoảng 8–11 s cộng thời gian xếp hàng dưới trần RPM chung, nên cần dư cho cả chuỗi lượt đó.
+# Context Precision gọi Judge cho từng đoạn (tối đa 9 đoạn), mỗi lượt khoảng 8–11 s cộng thời gian
+# xếp hàng dưới trần RPM chung, nên cần dư cho cả chuỗi lượt đó.
 METRIC_TIMEOUT_SECONDS = 600.0
-# Số lần chấm mỗi chỉ số; điểm của ca là trung vị các lần. Judge NIM không tất định kể cả khi cố định
-# seed và temperature 0 (đo 18/12/2026), nên chấm lặp rồi lấy trung vị để một lần chấm lệch không quyết
-# định điểm (cùng ý với self-consistency, Wang et al., 2023, arXiv:2203.11171). Đo 8 ca × 3 lần cùng ngày:
-# chênh lệch lớn nhất trong một ca là Faithfulness 0,25, Context Precision 1,0, Context Recall 0,5,
-# Answer Correctness 0,14, còn Answer Relevancy chỉ 0,02 (đã tự sinh 3 câu hỏi mỗi lần) nên chấm một lần.
-JUDGE_REPEATS: dict[str, int] = {
-    "faithfulness": 3,
-    "answer_relevancy": 1,
-    "context_precision": 3,
-    "context_recall": 3,
-    "answer_correctness": 3,
-}
 INFRA_FAILURE_REASONS = {"provider_unavailable", "retrieval_unavailable", "generation_unavailable"}
 
 
@@ -273,21 +259,6 @@ def abstention_verdict(record: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def id_scores(record: dict[str, Any]) -> dict[str, float]:
-    """Recall/Precision theo ID đoạn chuẩn, cùng định nghĩa với ``IDBasedContextRecall`` của RAGAS."""
-
-    gold = set(record.get("reference_context_ids") or [])
-    retrieval = list(dict.fromkeys(record.get("retrieval_context_ids") or []))
-    generation = list(dict.fromkeys(record.get("generation_context_ids") or []))
-    return {
-        "id_recall_retrieval": round(len(gold & set(retrieval)) / len(gold), 4),
-        "id_recall_generation": round(len(gold & set(generation)) / len(gold), 4),
-        "id_precision_generation": (
-            round(len(gold & set(generation)) / len(generation), 4) if generation else 0.0
-        ),
-    }
-
-
 def _clean(value: Any) -> float | None:
     try:
         number = float(getattr(value, "value", value))
@@ -333,7 +304,6 @@ def score_signature(record: dict[str, Any], judge_model: str | None) -> str:
     }
     payload["judge_model"] = judge_model
     if judge_model is not None:
-        payload["judge_repeats"] = JUDGE_REPEATS
         payload["judge_prompts"] = (
             hashlib.sha256(PROMPTS_PATH.read_bytes()).hexdigest()[:16] if PROMPTS_PATH.is_file() else None
         )
@@ -351,22 +321,20 @@ async def score_records(
     max_retries: int = 2,
     verbose: bool = True,
 ) -> list[dict[str, Any]]:
-    """Chấm mọi bản ghi. ``use_judge=False`` chỉ chấm phần tất định (ID, từ chối) để chạy thử.
+    """Chấm mọi bản ghi. ``use_judge=False`` chỉ chấm phần tất định (từ chối) để chạy thử.
 
     Ca phải trả lời nhưng hệ thống từ chối hoặc lỗi nhận 0 ở chỉ số sinh (không loại khỏi mẫu
     số); Context Precision/Recall vẫn được chấm nếu đã có ngữ cảnh truy hồi. Mỗi ca chấm xong
-    được ghi vào ``checkpoint``; lần chạy sau chỉ chấm lại ca chưa có hoặc còn lỗi metric.
+    được ghi vào ``checkpoint``; ca còn lỗi chỉ số không được giữ, lần chạy sau chấm lại cả ca.
     """
 
     model = judge_model or os.getenv("RAGAS_JUDGE_MODEL") or DEFAULT_JUDGE_MODEL
     active_model = model if use_judge else None
     cached: dict[str, dict[str, Any]] = {}
-    # Ca chấm dở (còn chỉ số lỗi): lần sau chỉ chấm lại chỉ số lỗi, giữ chỉ số đã đủ số lần chấm.
-    partial: dict[str, dict[str, Any]] = {}
     if checkpoint is not None and checkpoint.is_file():
         for item in json.loads(checkpoint.read_text(encoding="utf-8")):
-            if item.get("score_signature"):
-                (partial if item.get("metric_errors") else cached)[item["score_signature"]] = item
+            if item.get("score_signature") and not item.get("metric_errors"):
+                cached[item["score_signature"]] = item
     completed: dict[str, dict[str, Any]] = {}
     write_lock = asyncio.Lock()
     metrics: dict[str, Any] = {}
@@ -390,18 +358,14 @@ async def score_records(
                 await asyncio.sleep(6.0 * 2**attempt)
         return None, last_error
 
-    async def run_metric(
-        key: str, record: dict[str, Any], response: str
-    ) -> tuple[float | None, list[float | None], str | None]:
-        """Chấm ``JUDGE_REPEATS[key]`` lần; thiếu một lần nào thì báo lỗi để lần chạy sau chấm lại."""
-
-        samples: list[float | None] = []
-        for _ in range(JUDGE_REPEATS[key]):
-            value, error = await run_once(key, record, response)
-            if error or value is None:
-                return None, samples, error or "Judge không trả điểm."
-            samples.append(value)
-        return round(statistics.median(samples), 4), samples, None
+    def write_checkpoint() -> None:
+        if checkpoint is None:
+            return
+        checkpoint.parent.mkdir(parents=True, exist_ok=True)
+        pending = [c for c in cached.values() if c["case_id"] not in completed]
+        checkpoint.write_text(
+            json.dumps([*completed.values(), *pending], ensure_ascii=False, indent=2), encoding="utf-8"
+        )
 
     async def score_one(record: dict[str, Any]) -> dict[str, Any]:
         nonlocal done
@@ -421,41 +385,21 @@ async def score_records(
         if record["expected_behavior"] == "abstain":
             scored.update(abstention_verdict(record))
         else:
-            scored["id_scores"] = id_scores(record)
             response = strip_disclaimer(record.get("response") or "")
             contexts = record.get("retrieved_contexts") or []
             unexpected = observed_abstention(record) is not None or is_infra_failure(record) or not response
             scored["unexpected_abstention"] = unexpected
             if unexpected:
                 scores = dict.fromkeys(RAGAS_METRICS, 0.0)
-            keys = (
-                [k for k in RAGAS_METRICS if not unexpected or k.startswith("context_")]
-                if use_judge and contexts
-                else []
-            )
+            keys = [k for k in RAGAS_METRICS if not unexpected or k.startswith("context_")] if use_judge and contexts else []
             if use_judge and not contexts and not unexpected:
                 # Câu trả lời sinh ra mà không có ngữ cảnh thì không chấm được: báo lỗi thay vì bỏ qua.
                 errors["retrieved_contexts"] = "Câu trả lời không có ngữ cảnh truy hồi để chấm."
-            prior = partial.get(signature) or {}
-            prior_scores = prior.get("ragas_scores") or {}
-            prior_samples = prior.get("ragas_score_samples") or {}
-            reused = {
-                k: (prior_scores[k], prior_samples[k], None)
-                for k in keys
-                if k not in (prior.get("metric_errors") or {})
-                and prior_scores.get(k) is not None
-                and len(prior_samples.get(k) or []) == JUDGE_REPEATS[k]
-            }
-            pending_keys = [k for k in keys if k not in reused]
-            fresh = await asyncio.gather(*(run_metric(k, record, response) for k in pending_keys))
-            results = [reused.get(k) or fresh[pending_keys.index(k)] for k in keys]
-            samples: dict[str, list[float | None]] = {}
-            for key, (value, values, error) in zip(keys, results, strict=True):
+            results = await asyncio.gather(*(run_once(k, record, response) for k in keys))
+            for key, (value, error) in zip(keys, results, strict=True):
                 scores[key] = value
-                samples[key] = values
                 if error:
                     errors[key] = error
-            scored["ragas_score_samples"] = samples
             if not use_judge:
                 scores = dict.fromkeys(RAGAS_METRICS)
         scored["ragas_scores"] = scores
@@ -466,12 +410,7 @@ async def score_records(
         if checkpoint is not None:
             async with write_lock:
                 completed[record["case_id"]] = scored
-                checkpoint.parent.mkdir(parents=True, exist_ok=True)
-                # Giữ cả ca cũ chưa duyệt tới, để dừng giữa chừng không làm rơi điểm đã chấm.
-                pending = [c for c in (*cached.values(), *partial.values()) if c["case_id"] not in completed]
-                checkpoint.write_text(
-                    json.dumps([*completed.values(), *pending], ensure_ascii=False, indent=2), encoding="utf-8"
-                )
+                write_checkpoint()
         if verbose:
             shown = " ".join(f"{k[:5]}={v}" for k, v in scores.items() if v is not None)
             print(f"[score {done}/{len(records)}] {record['case_id']} {shown}"
@@ -489,11 +428,9 @@ async def score_records(
         scored_records = list(await asyncio.gather(*(guarded(r) for r in records)))
         if checkpoint is not None:
             checkpoint.parent.mkdir(parents=True, exist_ok=True)
+            pending = [c for c in cached.values() if c["case_id"] not in completed]
             checkpoint.write_text(
-                json.dumps([*scored_records, *(c for c in (*cached.values(), *partial.values())
-                                                if c["case_id"] not in completed)],
-                           ensure_ascii=False, indent=2),
-                encoding="utf-8",
+                json.dumps([*scored_records, *pending], ensure_ascii=False, indent=2), encoding="utf-8"
             )
         return scored_records
     finally:

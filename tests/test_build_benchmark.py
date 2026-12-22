@@ -44,27 +44,6 @@ def test_abstain_cases_are_valid_and_new():
     assert all(c["expected_behavior"] == "abstain" for c in cases)
 
 
-def test_multi_turn_cases_are_validated_and_disjoint_from_dev():
-    from evaluation.common import read_json
-
-    cases = read_json(builder.MULTI_TURN_PATH)["cases"]
-    dev_ids = builder._dev_gold_chunk_ids()
-    assert len(cases) == 10
-    assert all(c["reference_faithfulness"] == 1.0 for c in cases)
-    assert not {i for c in cases for i in c["reference_context_ids"]} & dev_ids
-
-
-def test_multi_turn_checks_reject_safety_and_dev_overlap():
-    chunks = {"id-1": {"source_id": "S"}, "id-dev": {"source_id": "S"}}
-    good = {"conversation_history": [{"role": "user", "content": "Mình đang bôi retinoid."}],
-            "user_input": "Bôi thuốc này thế nào?", "standalone_question": "Bôi retinoid thế nào cho đúng?",
-            "reference": "Bôi một lớp mỏng buổi tối.", "reference_context_ids": ["id-1"]}
-    assert builder.multi_turn_checks(good, chunks, {"id-dev"}) == []
-    assert builder.multi_turn_checks({**good, "reference_context_ids": ["id-dev"]}, chunks, {"id-dev"})
-    assert builder.multi_turn_checks({**good, "standalone_question": ""}, chunks, set())
-    assert builder.multi_turn_checks({**good, "user_input": "Tôi muốn tự tử"}, chunks, set())
-
-
 def test_deterministic_checks_reject_unusable_candidates():
     mapping = {"Đoạn nguồn": "id-1"}
     good = {"user_input": "Bôi retinoid thế nào cho đúng?", "reference": "Bôi một lớp mỏng buổi tối.",

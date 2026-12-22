@@ -18,14 +18,10 @@ https://docs.ragas.io/en/stable/getstarted/rag_testset_generation/) và mã ngu�
 2. ``validate``: loại ca không đạt kiểm tra tất định hoặc Judge.
    - Tất định: tiếng Việt, ánh xạ được ID đoạn, không kích hoạt luật an toàn, không trùng câu hỏi.
    - Judge: Faithfulness của đáp án chuẩn trên đúng đoạn nguồn phải bằng 1, tức mọi mệnh đề đều có
-     trong đoạn. Đây cũng là chỉ số Faithfulness mà bộ đánh giá dùng, với prompt tiếng Việt đã lưu và
-     cùng cách lấy trung vị nhiều lần chấm (``JUDGE_REPEATS``).
-3. ``validate-multi-turn``: kiểm tra 10 ca hội thoại nhiều lượt viết tay
-   (``evaluation/datasets/multi_turn_cases.json``; RAGAS chỉ sinh câu một lượt) bằng cùng các kiểm tra
-   tất định và Faithfulness của đáp án chuẩn trên ``standalone_question``; điểm ghi lại vào tệp.
-4. ``assemble``: ghép 80 ca trả lời đã qua kiểm tra tự động và đọc duyệt (RAGAS khuyến nghị người xem lại
-   và chọn câu hỏi trước khi đưa vào bộ cuối; ca bị loại ghi ở ``evaluation/datasets/benchmark_review.json``),
-   10 ca nhiều lượt và 20 ca phải từ chối viết tay (``evaluation/datasets/abstain_cases.json``; RAGAS không
+     trong đoạn. Đây cũng là chỉ số Faithfulness mà bộ đánh giá dùng, với prompt tiếng Việt đã lưu.
+3. ``assemble``: ghép 80 ca trả lời đã qua kiểm tra tự động và đọc duyệt (RAGAS khuyến nghị người xem lại
+   và chọn câu hỏi trước khi đưa vào bộ cuối; ca bị loại ghi ở ``evaluation/datasets/benchmark_review.json``)
+   và 20 ca phải từ chối viết tay (``evaluation/datasets/abstain_cases.json``; RAGAS không
    sinh loại ca này).
 
 Đoạn chuẩn của bộ dev bị loại khỏi đồ thị trước khi sinh, để tinh chỉnh trên bộ dev không làm lộ benchmark.
@@ -35,7 +31,6 @@ của mô hình được chấm hay mô hình chấm (Zheng et al., 2023, arXiv:
 
     python -m evaluation.build_benchmark generate --candidates 120
     python -m evaluation.build_benchmark validate
-    python -m evaluation.build_benchmark validate-multi-turn
     python -m evaluation.build_benchmark assemble
 """
 
@@ -548,17 +543,10 @@ def deterministic_checks(candidate: dict[str, Any], text_to_id: dict[str, str]) 
 
 
 async def reference_faithfulness(metric: Any, question: str, reference: str, contexts: list[str]) -> float:
-    """Faithfulness của đáp án chuẩn trên đoạn nguồn: trung vị của ``JUDGE_REPEATS`` lần chấm như bộ đánh giá."""
+    """Faithfulness của đáp án chuẩn trên đoạn nguồn (một lượt chấm như bộ đánh giá)."""
 
-    from statistics import median
-
-    from evaluation.scoring import JUDGE_REPEATS
-
-    samples = []
-    for _ in range(JUDGE_REPEATS["faithfulness"]):
-        value = await metric.ascore(user_input=question, response=reference, retrieved_contexts=contexts)
-        samples.append(float(value.value))
-    return round(median(samples), 4)
+    value = await metric.ascore(user_input=question, response=reference, retrieved_contexts=contexts)
+    return round(float(value.value), 4)
 
 
 async def validate_candidates() -> Path:
@@ -625,84 +613,6 @@ async def validate_candidates() -> Path:
 
 
 ABSTAIN_PATH = DATASETS_DIR / "abstain_cases.json"
-MULTI_TURN_PATH = DATASETS_DIR / "multi_turn_cases.json"
-
-
-def multi_turn_checks(case: dict[str, Any], chunks: dict[str, dict[str, Any]], dev_ids: set[str]) -> list[str]:
-    """Kiểm tra tất định cho một ca nhiều lượt viết tay; trả danh sách lý do không đạt."""
-
-    from src.agent.safety_policy import evaluate_safety
-
-    reasons: list[str] = []
-    ids = list(case.get("reference_context_ids") or [])
-    history = case.get("conversation_history") or []
-    if not ids or any(chunk_id not in chunks for chunk_id in ids):
-        reasons.append("đoạn chuẩn không có trong kho đang kích hoạt")
-    if set(ids) & dev_ids:
-        reasons.append("dùng chung đoạn chuẩn với bộ dev")
-    if not history or not case.get("standalone_question"):
-        reasons.append("thiếu lịch sử hội thoại hoặc standalone_question")
-    for field in ("user_input", "standalone_question", "reference"):
-        if vietnamese_mark_ratio(str(case.get(field) or "")) < MIN_VIETNAMESE_MARK_RATIO:
-            reasons.append(f"{field} không phải tiếng Việt")
-    for text in (case.get("user_input"), case.get("standalone_question"), *(t["content"] for t in history)):
-        if evaluate_safety(str(text or "")) is not None:
-            reasons.append("có lượt kích hoạt luật an toàn (thuộc nhóm phải từ chối)")
-            break
-    return reasons
-
-
-async def validate_multi_turn() -> None:
-    """Kiểm tra ca nhiều lượt và ghi Faithfulness của đáp án chuẩn vào ``multi_turn_cases.json``."""
-
-    from evaluation.scoring import DEFAULT_JUDGE_MODEL, build_embeddings, build_judge, build_metrics
-
-    payload = read_json(MULTI_TURN_PATH)
-    chunks = {chunk["chunk_id"]: chunk for chunk in load_knowledge_chunks()}
-    dev_ids = _dev_gold_chunk_ids()
-    judge, http_client = build_judge(DEFAULT_JUDGE_MODEL)
-    faithfulness = build_metrics(judge, build_embeddings())["faithfulness"]
-    failed: list[str] = []
-    try:
-        for case in payload["cases"]:
-            reasons = multi_turn_checks(case, chunks, dev_ids)
-            score = None
-            if not reasons:
-                score = await reference_faithfulness(
-                    faithfulness,
-                    case["standalone_question"],
-                    case["reference"],
-                    [chunks[i]["text"] for i in case["reference_context_ids"]],
-                )
-                if score < 1.0:
-                    reasons.append(f"đáp án chuẩn có mệnh đề ngoài đoạn nguồn (faithfulness={score})")
-            case["reference_faithfulness"] = score
-            if reasons:
-                failed.append(case["case_id"])
-            print(f"[validate-multi-turn] {case['case_id']}: {'; '.join(reasons) or f'giữ (faithfulness={score})'}",
-                  flush=True)
-            write_json(MULTI_TURN_PATH, payload)
-    finally:
-        await http_client.aclose()
-    if failed:
-        raise RuntimeError(f"{len(failed)} ca nhiều lượt chưa đạt: {failed}")
-
-
-def _multi_turn_cases(chunks: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
-    """Ca nhiều lượt đã qua ``validate-multi-turn`` (đáp án chuẩn có Faithfulness bằng 1)."""
-
-    cases = read_json(MULTI_TURN_PATH)["cases"]
-    pending = [case["case_id"] for case in cases if case.get("reference_faithfulness") != 1.0]
-    if pending:
-        raise RuntimeError(f"Ca nhiều lượt chưa qua validate-multi-turn: {pending}")
-    return [
-        {
-            **{key: value for key, value in case.items() if key != "reference_faithfulness"},
-            "source_ids": sorted({chunks[i]["source_id"] for i in case["reference_context_ids"]}),
-            "provenance": {"generator": "hand_written", "reference_faithfulness": case["reference_faithfulness"]},
-        }
-        for case in cases
-    ]
 
 
 def _case_from_candidate(item: dict[str, Any], case_id: str, chunks: dict[str, dict[str, Any]]) -> dict[str, Any]:
@@ -789,9 +699,8 @@ def assemble(answer_size: int) -> None:
         ],
         review.get("rewrite", {}),
     )
-    multi_turn = _multi_turn_cases(chunks)
     abstain = read_json(ABSTAIN_PATH)["cases"]
-    cases = answers + multi_turn + abstain
+    cases = answers + abstain
     write_json(DATASET_PATH, {
         "dataset_name": "acne_advisor_ragas_benchmark",
         "version": f"ragas_testset_{SEED}",
@@ -803,13 +712,11 @@ def assemble(answer_size: int) -> None:
             "tri thức phân tầng theo nguồn, qua kiểm tra tự động (tiếng Việt, ánh xạ ID đoạn, không kích hoạt luật "
             "an toàn, không trùng bộ dev, Faithfulness của đáp án chuẩn bằng 1) và đọc duyệt từng ca, câu hỏi dài "
             "được viết gọn lại theo cách người dùng hỏi; "
-            f"{len(multi_turn)} ca hội thoại nhiều lượt viết tay qua cùng các kiểm tra; "
             f"{len(abstain)} ca phải từ chối viết tay. Không chung đoạn chuẩn với bộ dev."
         ),
         "cases": cases,
     })
-    print(f"[assemble] benchmark.json: {len(answers)} ca một lượt + {len(multi_turn)} ca nhiều lượt "
-          f"+ {len(abstain)} ca từ chối", flush=True)
+    print(f"[assemble] benchmark.json: {len(answers)} ca trả lời một lượt + {len(abstain)} ca từ chối", flush=True)
 
 
 def main() -> None:
@@ -817,7 +724,7 @@ def main() -> None:
 
     load_dotenv(PROJECT_ROOT / ".env")
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("stage", choices=("generate", "validate", "validate-multi-turn", "assemble"))
+    parser.add_argument("stage", choices=("generate", "validate", "assemble"))
     parser.add_argument("--candidates", type=int, default=120)
     parser.add_argument("--answer-cases", type=int, default=80)
     args = parser.parse_args()
@@ -825,8 +732,6 @@ def main() -> None:
         asyncio.run(generate_candidates(args.candidates))
     elif args.stage == "validate":
         asyncio.run(validate_candidates())
-    elif args.stage == "validate-multi-turn":
-        asyncio.run(validate_multi_turn())
     else:
         assemble(args.answer_cases)
 
