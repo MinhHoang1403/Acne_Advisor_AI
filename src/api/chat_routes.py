@@ -173,6 +173,14 @@ def _used_retrieval(result: dict[str, Any], is_in_domain: Optional[bool]) -> boo
     return status not in {None, "not_started", "skipped"}
 
 
+def _cache_reason(result: dict[str, Any], is_in_domain: Optional[bool]) -> str | None:
+    """Lý do cache cho metadata; giữ lý do đã ghi (kể cả khi không tra cache)."""
+
+    if result.get("cache_checked") or result.get("cache_reason"):
+        return result.get("cache_reason")
+    return "out_of_domain" if not is_in_domain else "skipped"
+
+
 def _log_error_type(message: str, exc: Exception, *args: Any) -> None:
     """Log operation context và exception class, không log raw exception text."""
 
@@ -730,7 +738,7 @@ async def _execute_locked_chat_turn(
                 "enabled": bool(result.get("cache_enabled", os.getenv("CACHE_ENABLED", "true").lower() == "true")),
                 "checked": bool(result.get("cache_checked")),
                 "hit": bool(result.get("cache_hit")),
-                "reason": result.get("cache_reason") if result.get("cache_checked") or result.get("cache_reason") == "bypassed" else ("out_of_domain" if not is_in_domain else "skipped"),
+                "reason": _cache_reason(result, is_in_domain),
                 "answer_version": result.get("cache_metadata", {}).get("answer_version") if result.get("cache_hit") else CACHE_ANSWER_VERSION,
                 "pipeline_fingerprint": result.get("cache_metadata", {}).get("pipeline_fingerprint") if result.get("cache_hit") else pipeline_fingerprint,
                 "quality_checked": result.get("cache_metadata", {}).get("quality_checked") if result.get("cache_hit") else None,
@@ -849,7 +857,7 @@ async def _execute_locked_chat_turn(
                     enabled=bool(result.get("cache_enabled", os.getenv("CACHE_ENABLED", "true").lower() == "true")),
                     checked=bool(result.get("cache_checked")),
                     hit=bool(result.get("cache_hit")),
-                    reason=result.get("cache_reason") if result.get("cache_checked") or result.get("cache_reason") == "bypassed" else ("out_of_domain" if not is_in_domain else "skipped"),
+                    reason=_cache_reason(result, is_in_domain),
                     answer_version=result.get("cache_metadata", {}).get("answer_version") if result.get("cache_hit") else CACHE_ANSWER_VERSION,
                     pipeline_fingerprint=result.get("cache_metadata", {}).get("pipeline_fingerprint") if result.get("cache_hit") else pipeline_fingerprint,
                     quality_checked=result.get("cache_metadata", {}).get("quality_checked") if result.get("cache_hit") else None,

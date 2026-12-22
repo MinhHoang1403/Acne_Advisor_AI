@@ -1,8 +1,8 @@
-"""Đo độ nhạy và báo động nhầm của 10 luật an toàn tất định (offline, không gọi LLM).
+"""Đo độ nhạy và báo động nhầm của 13 luật an toàn tất định (offline, không gọi LLM).
 
 Bộ ``safety_holdout.json`` có hai phần, báo cáo tách riêng:
-- ``holdout``: 57 ca viết trước khi sửa luật, không dùng để tinh chỉnh — phép đo độc lập.
-- ``regression``: 23 ca viết sau đợt sửa lỗi (ngôi thứ ba, cách hỏi "tại sao", sản phẩm bôi) để khóa hành vi.
+- ``holdout``: 56 ca viết trước khi sửa luật, không dùng để tinh chỉnh — phép đo độc lập.
+- ``regression``: 40 ca viết sau các đợt sửa lỗi để khóa hành vi đã sửa.
 """
 
 from __future__ import annotations

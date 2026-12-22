@@ -196,35 +196,42 @@ class EvidenceRetriever:
                 name="bm25",
             )
         )
+        graph_task: asyncio.Task[Any] | None = None
+        graph_raw_result: Any = GraphSearchResult(status="disabled")
         if self._graph_enabled and self._graph_store is not None:
             from src.knowledge.versioning import resolve_active_knowledge_build_id
 
-            active_kb_id = resolve_active_knowledge_build_id()
-            graph_task = asyncio.create_task(
-                _run_channel_with_timeout(
-                    self._graph_store.search_graph(
-                        clean_query,
-                        top_k=candidate_limit,
-                        kb_version=active_kb_id,
-                    ),
-                    graph_timeout_seconds,
-                    timings=channel_timings,
-                    name="graph",
+            try:
+                active_kb_id = resolve_active_knowledge_build_id()
+            except Exception as exc:
+                # Manifest kho lỗi chỉ làm kênh Graph suy giảm; Dense/BM25 vẫn trả chứng cứ.
+                graph_raw_result = exc
+            else:
+                graph_task = asyncio.create_task(
+                    _run_channel_with_timeout(
+                        self._graph_store.search_graph(
+                            clean_query,
+                            top_k=candidate_limit,
+                            kb_version=active_kb_id,
+                        ),
+                        graph_timeout_seconds,
+                        timings=channel_timings,
+                        name="graph",
+                    )
                 )
+        if graph_task is None:
+            dense_result, bm25_result = await asyncio.gather(
+                dense_task,
+                bm25_task,
+                return_exceptions=True,
             )
+        else:
             dense_result, bm25_result, graph_raw_result = await asyncio.gather(
                 dense_task,
                 bm25_task,
                 graph_task,
                 return_exceptions=True,
             )
-        else:
-            dense_result, bm25_result = await asyncio.gather(
-                dense_task,
-                bm25_task,
-                return_exceptions=True,
-            )
-            graph_raw_result = GraphSearchResult(status="disabled")
 
         warnings: list[str] = []
         dense_results = _channel_or_warning("dense", dense_result, warnings)

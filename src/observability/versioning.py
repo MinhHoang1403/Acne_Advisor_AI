@@ -28,7 +28,7 @@ from src.retrieval.contracts import (
 from src.retrieval.graph_retriever import GRAPH_RAG_ENABLED_DEFAULT
 from src.retrieval.reranker import canonical_reranker_precision
 
-DEFAULT_ANSWER_CACHE_VERSION = "v11"
+DEFAULT_ANSWER_CACHE_VERSION = "v12"
 DEFAULT_ANSWER_FORMATTING_CONTRACT_VERSION = (
     "bounded_list_and_terminal_qualifier_formatting"
 )
@@ -36,7 +36,7 @@ DEFAULT_SAFE_FALLBACK_FLOW_VERSION = "safe_fallback_flow_v5"
 DEFAULT_PROMPT_VERSION = "evidence_then_question_medical_prompt"
 DEFAULT_EVIDENCE_GROUNDING_VERSION = "evidence_grounded_runtime_v2"
 DEFAULT_SOURCE_NORMALIZATION_VERSION = "source_normalization_v2"
-LEGACY_ANSWER_CACHE_VERSIONS = {f"v{version}" for version in range(1, 11)}
+LEGACY_ANSWER_CACHE_VERSIONS = {f"v{version}" for version in range(1, 12)}
 LEGACY_ANSWER_FORMATTING_CONTRACT_VERSIONS = {
     f"answer_formatting_contract_v{version}" for version in range(1, 17)
 }

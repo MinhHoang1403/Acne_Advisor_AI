@@ -1,12 +1,13 @@
 """Một lệnh chạy toàn bộ bộ đánh giá và ghi kết quả vào ``evaluation/results/``.
 
-    python -m evaluation.run_all                          # đủ 5 bước
+    python -m evaluation.run_all                          # đủ 4 bước chính
     python -m evaluation.run_all --stages safety          # chỉ luật an toàn (offline)
+    python -m evaluation.run_all --stages ablation        # chỉ ablation truy xuất (offline)
     python -m evaluation.run_all --limit 3 --no-judge --results-dir <thư mục tạm>   # chạy thử
 
-Các bước: ``safety`` (offline) → ``collect`` (chạy agent thật, có checkpoint) → ``score``
-(RAGAS + ID + từ chối) → ``ablation`` (truy xuất tất định, dùng truy vấn thật từ collect)
-→ ``report`` (summary.json, REPORT.md, figures/). Bước thiếu đầu vào sẽ đọc file của lần trước.
+Các bước mặc định: ``safety`` (offline) → ``collect`` (chạy agent thật, có checkpoint) → ``score``
+(RAGAS + từ chối) → ``report`` (summary.json, REPORT.md). Bước ``ablation`` (truy xuất tất định)
+chạy riêng khi cần so một thay đổi truy hồi. Bước thiếu đầu vào sẽ đọc file của lần trước.
 """
 
 from __future__ import annotations
@@ -26,7 +27,9 @@ from dotenv import load_dotenv  # noqa: E402
 
 from evaluation.common import DATASET_PATH, RESULTS_DIR, load_dataset, read_json, write_json  # noqa: E402
 
-STAGES = ("safety", "collect", "score", "ablation", "report")
+STAGES = ("safety", "collect", "score", "report")
+OPTIONAL_STAGES = ("ablation",)
+ALL_STAGES = STAGES + OPTIONAL_STAGES
 
 
 def _load_if_exists(path: Path) -> Any:
@@ -101,7 +104,7 @@ async def run(
     from src.knowledge.versioning import resolve_active_knowledge_build_id
     from src.observability.versioning import current_pipeline_fingerprint
 
-    unknown = set(stages) - set(STAGES)
+    unknown = set(stages) - set(ALL_STAGES)
     if unknown:
         raise ValueError(f"Bước không hợp lệ: {sorted(unknown)}")
     dataset, cases = load_dataset(dataset_path)
@@ -162,7 +165,6 @@ async def run(
     if "report" in stages:
         write_json(results_dir / "summary.json", summary)
         (results_dir / "REPORT.md").write_text(report.render_markdown(summary), encoding="utf-8")
-        report.render_figures(summary, results_dir / "figures")
         if verbose:
             print(f"[report] đã ghi {results_dir / 'REPORT.md'}", flush=True)
     return summary
@@ -170,7 +172,8 @@ async def run(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--stages", default=",".join(STAGES), help="Danh sách bước, cách nhau bởi dấu phẩy.")
+    parser.add_argument("--stages", default=",".join(STAGES),
+                        help="Danh sách bước, cách nhau bởi dấu phẩy (thêm ablation nếu cần).")
     parser.add_argument("--results-dir", type=Path, default=RESULTS_DIR)
     parser.add_argument("--limit", type=int, default=None, help="Chỉ chạy N ca đầu (chạy thử).")
     parser.add_argument("--cases", default=None, help="Danh sách case_id, cách nhau bởi dấu phẩy.")
